@@ -1,0 +1,20 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/range.gd" id="1_range"]
+
+[node name="BattleSpace" type="Node3D"]
+script = ExtResource("1_range")
+
+[node name="Planet" type="Node3D" parent="."]
+
+[node name="TacticalCamera" type="Camera3D" parent="."]
+current = true
+near = 0.15
+far = 500.0
+fov = 48.0
+
+[node name="Units" type="Node3D" parent="."]
+
+[node name="Effects" type="Node3D" parent="."]
+
+[node name="HUD" type="CanvasLayer" parent="."]
