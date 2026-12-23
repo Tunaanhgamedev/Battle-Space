@@ -1,0 +1,11 @@
+# Temporary work, bake intermediates, and verification logs
+.range_work/
+.work/
+
+# Godot local cache and temporary files
+.godot/
+*.tmp
+
+# Python cache
+__pycache__/
+*.pyc
