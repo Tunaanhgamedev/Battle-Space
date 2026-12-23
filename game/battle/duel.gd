@@ -391,8 +391,26 @@ func _cancel() -> void:
 		var id := board.factory if board.show_units and board.factory>=0 else board.inspected
 		if id<0:
 			return
+		var target: State.Body = state.bodies.get(id)
+		var was_demolishing := target!=null and target.demolishing
 		state.cancel(0,id)
-		board.notify("Đã hủy lệnh và hoàn kim loại chưa dùng.")
+		board.notify("Đã hủy tháo dỡ %s." % R.NAMES[target.kind] if was_demolishing else "Đã hủy lệnh và hoàn kim loại chưa dùng.")
+	audio.cue("select")
+
+func _demolish() -> void:
+	var id := board.factory if board.show_units and board.factory>=0 else board.inspected
+	if id<0:
+		return
+	var target: State.Body = state.bodies.get(id)
+	if not target:
+		return
+	var building_name: String = R.NAMES[target.kind]
+	var error := state.demolish(0,id)
+	if error!="":
+		audio.cue("deny")
+		_message(error)
+		return
+	board.notify("Đang tháo dỡ %s (%ds)." % [building_name,ceili(state.demolish_seconds(target))])
 	audio.cue("select")
 
 func _combatants() -> Array:
@@ -463,6 +481,7 @@ func _action(id: String) -> void:
 		"next": _production(true)
 		"harbor": _harbor()
 		"cancel": _cancel()
+		"demolish": _demolish()
 		"home","player_hp": view.focus(state.commander(0).up,true)
 		"enemy","ai_hp": view.focus(state.commander(1).up,true)
 		"upgrade":

@@ -443,41 +443,57 @@ func _bottom() -> void:
 	_panel(Rect2(bottom,Vector2(833,34)),BG)
 	var label := "Drone đang chờ lệnh"
 	var can_cancel := false
+	var can_demolish := false
 	if show_units:
 		label = "Cần nhà máy đã hoàn thành"
 		if plant_ready(item):
-			label = "%s %d/%d · C%d    " % [R.NAMES[item.kind],plants.find(item.id)+1,plants.size(),item.level]
-			if item.jobs.is_empty():
-				label += "Hàng đợi trống"
+			if item.demolishing:
+				var left := ceili((1.-item.demolish_progress)*state.demolish_seconds(item))
+				label = "%s · tháo dỡ %d%% (%ds · +%d KL)" % [R.NAMES[item.kind],int(item.demolish_progress*100),left,roundi(state.demolish_refund(item))]
+				can_cancel = true
+				if plants.size()>1:
+					_tiny_button("next",Rect2(bottom+Vector2(574,0),Vector2(108,34)),"Đổi xưởng",false,14)
 			else:
-				label += "%s %d%% · %d/8" % [R.NAMES[item.jobs[0]],int(item.progress*100),item.jobs.size()]
-				can_cancel = true
-			var spot := Rect2(bottom+Vector2(438,0),Vector2(163,34))
-			var cost := state.upgrade_cost(item)
-			if item.upgrading:
-				can_cancel = true
-				_label("Tạm dừng · lên C%d" % (item.level+1),spot.position+Vector2(8,23),14,CYAN,true)
-			elif cost>0:
-				_tiny_button("upgrade",spot,"[U] Nâng · %d KL" % cost,side.metal>=cost,14)
-			if plants.size()>1:
-				_tiny_button("next",Rect2(bottom+Vector2(607,0),Vector2(108,34)),"Đổi xưởng",false,14)
+				can_demolish = not watching and item.team==0
+				label = "%s %d/%d · C%d    " % [R.NAMES[item.kind],plants.find(item.id)+1,plants.size(),item.level]
+				if item.jobs.is_empty():
+					label += "Hàng đợi trống"
+				else:
+					label += "%s %d%% · %d/8" % [R.NAMES[item.jobs[0]],int(item.progress*100),item.jobs.size()]
+					can_cancel = true
+				var spot := Rect2(bottom+Vector2(345 if can_demolish else 438,0),Vector2(158 if can_demolish else 163,34))
+				var cost := state.upgrade_cost(item)
+				if item.upgrading:
+					can_cancel = true
+					_label("Tạm dừng · lên C%d" % (item.level+1),spot.position+Vector2(8,23),14,CYAN,true)
+				elif cost>0:
+					_tiny_button("upgrade",spot,"[U] Nâng · %d KL" % cost,side.metal>=cost,14)
+				if plants.size()>1:
+					_tiny_button("next",Rect2(bottom+Vector2(509 if can_demolish else 607,0),Vector2(96 if can_demolish else 108,34)),"Đổi xưởng",false,14)
 	elif placing>=0:
 		label = "Đang đặt "+R.NAMES[placing]
+		can_cancel = true
+	elif item and item.demolishing:
+		var left := ceili((1.-item.demolish_progress)*state.demolish_seconds(item))
+		label = "%s · tháo dỡ %d%% (%ds · +%d KL)" % [R.NAMES[item.kind],int(item.demolish_progress*100),left,roundi(state.demolish_refund(item))]
 		can_cancel = true
 	elif item and not item.complete():
 		label = "%s  %d%%    •    %d drone    •    Chọn drone rồi nhấp phải để hỗ trợ" % [R.NAMES[item.kind],int(item.built*100),item.builders.size()]
 		can_cancel = true
 	elif item and item.upgrading:
-		label = "%s    •    đang lên cấp %d    •    Chọn drone rồi nhấp phải để làm nhanh" % [R.NAMES[item.kind],item.level+1]
+		can_demolish = not watching and item.team==0 and R.building(item.kind)
+		label = "%s · đang lên cấp %d · nhấp phải drone hỗ trợ" % [R.NAMES[item.kind],item.level+1]
 		can_cancel = true
 	elif item and item.kind in [R.FACTORY,R.DOCK]:
+		can_demolish = not watching and item.team==0
 		label = "%s  ·  Cấp %d/3  ·  giảm %d giây/đơn vị" % [R.NAMES[item.kind],item.level,R.TRAINING_REDUCTION*(item.level-1)]
 		var cost := state.upgrade_cost(item)
 		if cost>0:
-			_tiny_button("upgrade",Rect2(bottom+Vector2(582,0),Vector2(251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
+			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
 		else:
 			label += "    •    Tối đa"
 	elif item and item.kind in [R.MINE,R.POWER]:
+		can_demolish = not watching and item.team==0
 		var mine := item.kind==R.MINE
 		var output := R.METAL_MINE if mine else R.POWER_PLANT
 		var unit := "KL/s" if mine else "điện/s"
@@ -485,7 +501,7 @@ func _bottom() -> void:
 		var cost := state.upgrade_cost(item)
 		if cost>0:
 			label += "   →   %.1f %s" % [output*(item.level+1),unit]
-			_tiny_button("upgrade",Rect2(bottom+Vector2(582,0),Vector2(251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
+			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
 		else:
 			label += "    •    Tối đa"
 	elif sites>0:
@@ -496,8 +512,14 @@ func _bottom() -> void:
 	_label(label,bottom+Vector2(15,23),15,SUB,true)
 	if can_cancel:
 		var wide := show_units and plant_ready(item)
-		var text := "Hủy nâng cấp" if item and item.upgrading else ("Hủy lệnh cuối" if show_units else "Hủy")
-		_tiny_button("cancel",Rect2(bottom+Vector2(721 if wide else 688,0),Vector2(112 if wide else 145,34)),text,false,14)
+		var text := "Hủy tháo dỡ" if item and item.demolishing else ("Hủy nâng cấp" if item and item.upgrading else ("Hủy lệnh cuối" if show_units else "Hủy"))
+		var cancel_x := 611 if (wide and can_demolish) else (594 if can_demolish else (721 if wide else 688))
+		var cancel_w := 114 if (wide and can_demolish) else (131 if can_demolish else (112 if wide else 145))
+		_tiny_button("cancel",Rect2(bottom+Vector2(cancel_x,0),Vector2(cancel_w,34)),text,false,14)
+	if can_demolish:
+		var demo_rect := Rect2(bottom+Vector2(731,0),Vector2(102,34))
+		_button("demolish",demo_rect)
+		_label("Tháo dỡ",demo_rect.get_center()+Vector2(0,14*.33),14,RED,true,1)
 	buttons["strip"] = bar.grow(4)
 	var c := o+Vector2(1028,0)
 	var workers := state.drones(0).size()

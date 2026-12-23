@@ -45,6 +45,8 @@ class Body:
 	var upgrading := false
 	var upgrade_progress := 0.
 	var upgrade_speed := 1.
+	var demolishing := false
+	var demolish_progress := 0.
 	var mend := -1   # đơn vị mà drone đang sửa
 	var queue: Array[int] = []   # các việc drone sẽ chuyển sang sau việc hiện tại
 	var builders: Array[int] = []
@@ -443,7 +445,7 @@ func can_rescue(team: int) -> bool:
 
 func train(team: int,factory: int,kind: int) -> String:
 	var b: Body = bodies.get(factory)
-	if winner>=0 or not b or b.team!=team or not b.complete():
+	if winner>=0 or not b or b.team!=team or not b.complete() or b.demolishing:
 		return "Chọn nhà máy đã hoàn thành."
 	var allowed := (b.kind==Rules.DOCK and kind in Rules.NAVAL_LINE) or (b.kind==Rules.FACTORY and kind in Rules.LAND_LINE)
 	var rescue := b.kind==Rules.COMMANDER and kind==Rules.DRONE and can_rescue(team) and b.jobs.is_empty()
@@ -468,7 +470,11 @@ func cancel(team: int,id: int) -> void:
 	if not b or b.team!=team or winner>=0:
 		return
 	var base := sides[team]
-	if not b.complete():
+	if b.demolishing:
+		b.demolishing = false
+		b.demolish_progress = 0.
+		_income(team)
+	elif not b.complete():
 		base.metal += Rules.PRICE[b.kind]*(1.-b.built)
 		_erase(b,false)
 	elif b.upgrading:
@@ -482,8 +488,40 @@ func cancel(team: int,id: int) -> void:
 		if b.jobs.is_empty():
 			b.progress = 0.
 
+func demolish_seconds(b: Body) -> float:
+	return maxf(1.,Rules.SECONDS[b.kind]*maxf(.2,b.built))
+
+func demolish_refund(b: Body) -> float:
+	var invested: float = Rules.PRICE[b.kind]*b.built
+	for lvl in range(1,b.level):
+		invested += Rules.PRICE[b.kind]*lvl
+	return invested*.25
+
+func demolish(team: int,id: int) -> String:
+	var b: Body = bodies.get(id)
+	if winner>=0 or not b or b.team!=team or not Rules.building(b.kind):
+		return "Chọn công trình của bạn để tháo dỡ."
+	if b.demolishing:
+		return "Công trình này đang được tháo dỡ."
+	var base := sides[team]
+	if b.upgrading:
+		base.metal += Rules.PRICE[b.kind]*b.level*(1.-b.upgrade_progress)
+		b.upgrading = false
+		b.upgrade_progress = 0.
+	if not b.jobs.is_empty():
+		for j in b.jobs.size():
+			var kind: int = b.jobs[j]
+			base.metal += Rules.PRICE[kind]*(1.-b.progress if j==0 else 1.)
+		base.queued -= b.jobs.size()
+		b.jobs.clear()
+		b.progress = 0.
+	b.demolishing = true
+	b.demolish_progress = 0.
+	_income(team)
+	return ""
+
 func upgrade_cost(b: Body) -> int:
-	if not b or not b.complete() or b.upgrading or b.kind not in [Rules.MINE,Rules.POWER,Rules.FACTORY,Rules.DOCK] or b.level>=3:
+	if not b or not b.complete() or b.upgrading or b.demolishing or b.kind not in [Rules.MINE,Rules.POWER,Rules.FACTORY,Rules.DOCK] or b.level>=3:
 		return 0
 	return Rules.PRICE[b.kind]*b.level
 
@@ -507,9 +545,11 @@ func _income(team: int) -> void:
 	base.income = commander(team).commander_metal()
 	base.generation = commander(team).commander_power()
 	for id in building_ids(team,Rules.MINE):
-		base.income += Rules.METAL_MINE*bodies[id].level*mult
+		if not bodies[id].demolishing:
+			base.income += Rules.METAL_MINE*bodies[id].level*mult
 	for id in building_ids(team,Rules.POWER):
-		base.generation += Rules.POWER_PLANT*bodies[id].level*mult
+		if not bodies[id].demolishing:
+			base.generation += Rules.POWER_PLANT*bodies[id].level*mult
 
 func _economy(team: int,dt: float) -> void:
 	var base := sides[team]
@@ -572,6 +612,8 @@ func _economy(team: int,dt: float) -> void:
 				message.emit("%s đã lên cấp %d." % [Rules.NAMES[target.kind],target.level])
 	for id in active:
 		var site: Body = bodies[id]
+		if site.demolishing:
+			continue
 		var step := minf(1.-site.built,build_work*active[id]/Rules.SECONDS[site.kind])
 		site.built = minf(1.,site.built+step)
 		site.hp = minf(site.maximum,site.hp+.80*site.maximum*step)
@@ -599,6 +641,20 @@ func _economy(team: int,dt: float) -> void:
 			_spawn(team,kind,next)
 			if team==0:
 				message.emit("%s đã sẵn sàng." % Rules.NAMES[kind])
+	for id in base.buildings.duplicate():
+		var target: Body = bodies.get(id)
+		if not target or not target.demolishing:
+			continue
+		target.demolish_progress += dt/demolish_seconds(target)
+		if target.demolish_progress>=1.:
+			var removed_name: String = Rules.NAMES[target.kind]
+			var refund := demolish_refund(target)
+			if not target.complete():
+				refund += Rules.PRICE[target.kind]*(1.-target.built)
+			base.metal += refund
+			_erase(target,false)
+			if team==0:
+				message.emit("Đã tháo dỡ %s (+%d KL)." % [removed_name,roundi(refund)])
 
 func _rally_point(factory: Body,kind: int) -> Vector3:
 	var best := Vector3.ZERO
