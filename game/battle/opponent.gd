@@ -170,21 +170,6 @@ func _command(sim,army: Array) -> void:
 	var enemy = sim.commander(1-team)
 	if cmd.transition>0:
 		return
-	if cmd.level>=3 and not cmd.titan and sim.time>=cmd.missile:
-		var point: Vector3 = enemy.up
-		var best := 0.
-		for id in sim.sides[1-team].units:
-			var p: Vector3 = sim.bodies[id].up
-			var urgency := R.dist(cmd.up,p)
-			if urgency<R.STRIKE_MIN or urgency>R.STRIKE_RANGE:
-				continue
-			var score := 0.
-			for uid in sim.sides[1-team].units:
-				score += maxf(0.,1.-R.dist(p,sim.bodies[uid].up)/R.BLAST)
-			if score>best:
-				point = p
-				best = score
-		sim.launch(team,point)
 	if cmd.level<5:
 		return
 	if not cmd.titan:

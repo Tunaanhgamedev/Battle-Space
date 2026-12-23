@@ -737,6 +737,8 @@ func transform_commander(team: int) -> String:
 	return ""
 
 func launch(team: int,p: Vector3) -> String:
+	if team!=0:
+		return "Tên lửa là vũ khí độc quyền của Commander phe xanh."
 	var cmd := commander(team)
 	if winner>=0 or cmd.titan or cmd.transition>0 or cmd.level<3 or cmd.missile>time:
 		return "Tên lửa cần dạng trụ cấp 3 và đủ thời gian hồi."
