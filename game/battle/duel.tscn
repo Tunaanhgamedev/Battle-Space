@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://nux7qfytr6wv"]
+
+[ext_resource type="Script" uid="uid://c2vsudn05o3s1" path="res://battle/duel.gd" id="1_duel"]
+
+[node name="BattleSpaceDuel" type="Node3D" unique_id=1340613919]
+script = ExtResource("1_duel")
+
+[node name="Planet" type="Node3D" parent="." unique_id=403043111]
+
+[node name="TacticalCamera" type="Camera3D" parent="." unique_id=1088263339]
+current = true
+fov = 48.0
+near = 0.15
+far = 500.0
+
+[node name="Units" type="Node3D" parent="." unique_id=780534919]
+
+[node name="Effects" type="Node3D" parent="." unique_id=1664345354]
+
+[node name="HUD" type="CanvasLayer" parent="." unique_id=303372691]
