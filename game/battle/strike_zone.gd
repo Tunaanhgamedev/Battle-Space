@@ -18,7 +18,7 @@ func reset() -> void:
 	_last = Vector3.ZERO
 
 func refresh(cmd, terrain, aiming: bool) -> void:
-	visible = aiming and not cmd.titan
+	visible = aiming
 	if not visible or cmd.up.is_equal_approx(_last):
 		return
 	_last = cmd.up
