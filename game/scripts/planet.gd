@@ -27,6 +27,7 @@ func build(root: Node3D,duel:=false,atlas: Resource=null,planet:=0) -> void:
 	env.ambient_light_energy = .44
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	var sun := DirectionalLight3D.new()
+	sun.name = "KeyLight"
 	root.add_child(sun)
 	sun.rotation_degrees = Vector3(-53,-38,0)
 	sun.light_color = Color("fff2d7")
