@@ -156,7 +156,7 @@ func _draw() -> void:
 	_label("BATTLE SPACE",Vector2(87,43),27,PAPER,true)
 	_label("BÃI TẬP   /   01",Vector2(88,64),14,CYAN,true)
 	_button("duel",Rect2(298,22,145,46))
-	_label("Đấu với AI",Vector2(370,51),17,CYAN,true,1)
+	_label("Cốt truyện",Vector2(370,51),17,CYAN,true,1)
 	_reticle(Vector2(x-355,46),11,RED)
 	_label("BIA ĐÃ HẠ",Vector2(x-330,51),15,SUB,true)
 	_label("%02d" % sim.score,Vector2(x-232,54),25,PAPER,true)
@@ -250,7 +250,7 @@ func _help() -> void:
 		["Tấn công","Nhấp bia đỏ. Robot tự áp sát nếu mục tiêu ngoài tầm."],
 		["Bắn thử   F","Mỗi súng chọn bia gần nhất. Bia hồi lại sau 4 giây."],
 		["Dừng   S","Hủy lệnh di chuyển và ngừng bắn."],
-		["Camera","Kéo chuột giữa hoặc kéo phải, dùng phím mũi tên để xoay."],
+		["Camera","Kéo giữa ngang để xoay, dọc để nghiêng. Kéo phải để đi quanh."],
 		["Thu phóng","Cuộn chuột hoặc chụm hai ngón. Tab xem toàn hành tinh."],
 		["Tìm quân","Space đưa camera về nhóm đã chọn. Home về bãi tập."],
 		["Đặt lại   R","Khôi phục vị trí ban đầu, bia và điểm số. M bật hoặc tắt tiếng."]]
