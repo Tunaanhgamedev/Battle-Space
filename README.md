@@ -115,12 +115,6 @@ Dạng trụ có 7.000 HP. Titan có 10.000 HP, di chuyển 7 m/s trên đất b
 
 Chạy `godot --headless --path game --script res://battle/broadcast.gd -- 1 900 1` để xem thông số trận AI trên Oceanis. Các tham số lần lượt là chỉ số hành tinh 0–3, số giây tối đa, độ khó 0–2 và số quân bổ sung tùy chọn mỗi bên. Công cụ [skirmish.gd](tools/skirmish.gd) cho phép nhập lệnh mô phỏng cục bộ, dùng `help` để xem lệnh.
 
-## Sân tập
-
-Chọn **Sân tập** ở màn hình đầu để dùng lại chế độ bắn bia. Các phím bên dưới chỉ áp dụng cho sân tập. Ảnh và phim ở phần này được ghi trước khi tăng bán kính hành tinh.
-
-[Ảnh sân tập](art/gameplay/range.png) · [Góc nhìn toàn hành tinh](art/gameplay/planet.png) · [Đoạn bắn thử](art/gameplay/BattleSpace.mp4)
-
 ## Thử trong một phút
 
 1. Cả năm robot đã được chọn. Nhấn **F** hoặc **Bắn thử** để mỗi vũ khí tìm bia gần nhất phù hợp. Bia đỏ không phản công và tự hồi sau 4 giây.
