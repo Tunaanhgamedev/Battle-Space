@@ -8,6 +8,28 @@ Mở **[Battle Space.cmd](Battle%20Space.cmd)** trên máy Windows này hoặc m
 
 Dùng hai mũi tên ở góc trên bên phải để xem cặp Commander và Titan. Với tám Titan mới, nhấn **Xem ảnh mô hình Blender** để đổi giữa [ảnh gốc](art/gameplay/commander-zeus.png) và ảnh render mô hình. Trò chơi mặc định dùng Titan gốc. Các mã dòng lệnh 0–7 vẫn chỉ tám Titan có tên, mã 8 chọn bản gốc. Zeus sử dụng trực tiếp bộ mô hình và chân dung từ BattleSpace_CommandHQ và BattleSpace_Zeus. Bảy trụ khác có thiết kế riêng dựa trên bộ khung này.
 
+### Pipeline 3D Titan & Command HQ
+
+Các tệp nguồn Blender nằm trong `art/blender/sources/`:
+
+- **Thư viện lõi:** `titan_core.py` cung cấp khung xương chuẩn dùng chung, hệ 4 vật liệu (`BS_Alloy`, `BS_Team`, `BS_Optic` + vật liệu phụ riêng) và hàm xuất 3 mức LOD (`export_unit`, `run_build`).
+- **Tổng Hành Dinh dùng chung:** `commander_hq.py` dựng mô hình HQ đa tầng và nhúng clip hoạt ảnh riêng theo từng Titan (`deploy_<id>`, `fold_<id>`, `fire_<id>`) qua bảng `TITAN_ANIMS` (hiện cấu hình sẵn `zeus`).
+- **Biến thể HQ & script gộp:** `command_variants.py` (tạo 7 biến thể trụ `hq_*` và dựng lại `classic`) và `titan.py` (dựng gộp 8 Titan trên pipeline `forge`/`studio`).
+- **8 script Titan độc lập:** `titan_achilles.py`, `titan_anubis.py`, `titan_hades.py`, `titan_poseidon.py`, `titan_thor.py`, `titan_vigilante.py`, `titan_wukong.py`, `titan_zeus.py`.
+
+Lệnh chạy Blender CLI (từ thư mục gốc dự án) để xuất 3 mức LOD (`<tên>_lod0.glb` – `<tên>_lod2.glb`) vào `game/assets/robots/<tên>/` và lưu tệp `.blend` tương ứng. Thêm `-- --no-render` để bỏ qua bước render ảnh xem trước khi test nhanh:
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python art/blender/sources/titan_zeus.py -- --no-render
+blender --background --factory-startup --python-exit-code 1 --python art/blender/sources/commander_hq.py -- --no-render
+godot --headless --path game --import
+```
+
+### Quy chuẩn kích thước & biến hình Commander → Titan
+
+- Toàn bộ tám Titan mới dùng chung khung xương chuẩn từ `titan_core.py`, đồng bộ đường dẫn xuất GLB tại `game/assets/robots/<tên_titan>/<tên_titan>_lod{0,1,2}.glb`.
+- Hệ số scale khi hiển thị và chuyển dạng Commander → Titan được đồng nhất qua `TitanArt.default_scale()` trong [titan_art.gd](game/battle/titan_art.gd): nhóm tám Titan mới dùng `1.03` (Commander) → `1.85` (Titan), còn cặp **Titan gốc** (`classic`) dùng `2.06` (Commander) → `2.86` (Titan).
+
 Nhấp trạm sửa để xem vòng xanh ngọc bán kính 38 m. Mỗi trạm làm một việc trong một thời điểm. Chọn trạm rồi **nhấp phải** vào đồng minh bị hỏng để sửa, công trường để phụ xây hoặc công trình đang nâng cấp để tăng tốc. Tia xanh ngọc chỉ sửa chữa, xanh lam chỉ xây dựng và vàng chỉ nâng cấp. Mỗi nhịp hồi máu tốn 4 điện.
 
 **Alt + kéo** để chọn nhiều trạm rồi nhấp phải vào cùng một mục tiêu. Từng trạm trong tầm cộng thêm sức hỗ trợ độc lập với drone. Hai trạm cấp 1 và một drone trong tầm nâng cấp đạt tốc độ ×7 khi đủ điện. Trạm bám mục tiêu tới khi hết việc, bị đổi lệnh hoặc mục tiêu rời tầm, rồi tự chọn việc gần nhất. Lệnh ngoài tầm giữ nguyên việc cũ. Trạm không tự sửa chính nó. Trạm có thể phụ xây ngay cả khi drone chưa đến. Việc thi công phụ thuộc điện khả dụng.
