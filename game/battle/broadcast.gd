@@ -62,7 +62,10 @@ func _initialize() -> void:
 	var duration := int(options[1]) if options.size()>1 else 900
 	var difficulty := clampi(int(options[2]),0,2) if options.size()>2 else 1
 	var game := State.new(difficulty,map_id)
-	if options.size()>3:
+	if "--titans" in options:
+		game.sides[0].variant = map_id*2
+		game.sides[1].variant = map_id*2+1
+	if options.size()>3 and options[3].is_valid_int():
 		for team in 2:
 			game.deploy_reserves(team,int(options[3]))
 			print("P",team," starting units ",game.sides[team].units.size(),"/",Rules.LIMIT)
