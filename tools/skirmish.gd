@@ -12,6 +12,8 @@ var opponent := false
 func _initialize() -> void:
     var args := OS.get_cmdline_user_args()
     sim = State.new(1,clampi(int(args[0]),0,3) if not args.is_empty() else 0)
+    if args.size()>2:
+        sim.sides[0].variant = clampi(int(args[2]),0,R.TITANS.size()-1)
     sim.message.connect(func(text):print(text))
     print("Battle Space / ",R.PLANETS[sim.planet],"   help for commands")
     var commands := args[1].split("|") if args.size()>1 else PackedStringArray()
@@ -41,12 +43,28 @@ func _initialize() -> void:
             "ore": point = sim.deposits[id]
             "coast": point = sim.terrain.points[sim.terrain.ports[sim.terrain.dock(point)]]
             "build": print(sim.construct(team,id,point,selected))
+            "repair": print(sim.repair(team,selected,id)," assigned")
+            "service": print(sim.direct_stations(team,selected,id))
+            "jobs":
+                for uid in sim.building_ids(team,R.REPAIR):
+                    var tower: State.Body = sim.bodies[uid]
+                    print("station ",uid," target ",tower.service_target," active ",tower.service_active)
+                for uid in base.buildings:
+                    var site: State.Body = sim.bodies[uid]
+                    if site.upgrading or not site.complete():
+                        print("site ",uid," built ",site.built," upgrade ",site.upgrade_progress," speed ",site.upgrade_speed)
             "assist": print(sim.assist(team,selected,id)," assigned")
+            "ammo": print(sim.fabricate(team,id))
+            "launch": print(sim.fire_ammo(team,id,point))
+            "upgradegroup": print(sim.upgrade_group(team,selected))
+            "load": print(sim.load_troops(team,id,selected)," boarded")
+            "unload": print(sim.unload(team,id)," unloaded")
             "upgrade": print(sim.upgrade(team,id))
             "cancel": sim.cancel(team,id)
             "train": print(sim.train(team,id,int(parts[2])))
             "move": print(sim.order(team,selected,R.TRAVEL,point)," moving")
             "stop": sim.order(team,selected,R.HOLD)
+            "skill": print(sim.use_skill(team,point))
             "fire": print(sim.launch(team,point))
             "form": print(sim.transform_commander(team))
             "pause": c.paused = not c.paused
@@ -66,8 +84,10 @@ func _initialize() -> void:
                     if b.team==team:
                         print("%d %s hp %.2f built %.3f workers %s site %d queue %s dist %.1f sea %s" % [b.id,R.NAMES[b.kind],b.hp,b.built,b.builders,b.site,b.jobs,R.dist(b.up,R.HOMES[team]),sim.terrain.sample(b.up).x<0])
             "status":
+                print(R.TITANS[base.variant]," / ",base.skill.title)
+                print("Capacity %d/%d ammo %d/%d units %d queued %d" % [base.metal_cap,base.power_cap,base.ammo,base.slots,base.units.size(),base.queued])
                 print("t %.2f team %d metal %.3f income %.1f grid %.2f in %.2f out %.2f rate %.3f" % [sim.time,team,base.metal,base.income,base.power,base.generation,base.drain,base.rate])
-                print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f missile %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,c.missile-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
+                print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f skill %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,c.skill_time-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
             _:
-                print("team ID, select IDs, point ID, point X Y, ore ID, coast, build KIND, assist ID, upgrade ID, cancel ID, train ID KIND, move, stop, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
+                print("team ID, select IDs, point ID, point X Y, ore ID, coast, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, skill, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
     quit()
