@@ -1,6 +1,7 @@
 extends "res://scripts/interface.gd"
 const State = preload("res://battle/state.gd")
 const R = preload("res://battle/rules.gd")
+const Story = preload("res://battle/story.gd")
 const GOLD = Color("ffd16b")
 const BLUE = Color("62aaff")
 const BG = Color("081728f5")
@@ -17,16 +18,56 @@ var planet := 0
 var aiming := false
 var aim := Vector3.ZERO
 var watching := false
+var pads: Array = []
+var pad := -1
 var portraits := {}
+var offsets := [0,0]
+var variant := R.CLASSIC
+const TitanArt = preload("res://battle/titan_art.gd")
+var bases := []
+var heroes := []
+var skill_titles := []
+var paired := {}
+var reference := true
+var launcher := -1
+var group: Array = []
+
+func scroll_cards(step: int) -> void:
+	var pages := ceili(lineup().size()/6.) if show_units else ceili(R.BUILD.size()/4.)
+	offsets[int(show_units)] = posmod(offsets[int(show_units)]+step,pages)
+
+func missile_zone() -> bool:
+	return aiming and (launcher >= 0 or state.sides[0].variant == R.CLASSIC)
+
+func aiming_body() -> State.Body:
+	return state.bodies.get(launcher,state.commander(0))
 
 func _ready() -> void:
 	super._ready()
-	for kind in R.NAVAL_LINE:
+	for i in R.ASSETS.size():
+		portraits[15+i] = load("res://assets/expansion/%s.png" % R.ASSETS[i])
+	for index in R.TITANS.size():
+		var slug: String = R.HQ[index] if index < R.HQ.size() else R.HQ[R.CLASSIC]
+		var base := load("res://assets/portraits/%s.png" % slug) as Texture2D
+		var hero: Texture2D = portraits[35+index] if index < 7 else load("res://assets/portraits/zeus.png" if index == 7 else "res://assets/portraits/titan.png")
+		bases.append(TitanArt.portrait(index,"commander",base))
+		heroes.append(TitanArt.portrait(index,"titan",hero))
+		skill_titles.append(R.new_skill(index).title)
+		var pair := TitanArt.portrait(index,"pair",null)
+		if not pair and index < R.CLASSIC:
+			pair = load("res://assets/pairs/%s.png" % R.TITANS[index].to_lower())
+		if pair:
+			paired[index] = pair
+	for kind in [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN]:
 		portraits[kind] = load("res://assets/portraits/%s.png" % R.spec(kind).id)
 
+func action_at(p: Vector2) -> String:
+	var hit := super.action_at(p)
+	return "" if page in ["start","story","landing","drop"] and hit=="dismiss" else hit
+	
 func lineup() -> Array:
 	var b: State.Body = state.bodies.get(factory)
-	return R.NAVAL_LINE+[R.DRONE] if b and b.kind==R.DOCK else R.LAND_LINE
+	return R.line(b.kind) if b else R.LAND_LINE
 
 func _start_menu() -> void:
 	var o := Vector2((size.x-1440.)*.5+64,(size.y-660.)*.5)
@@ -41,20 +82,38 @@ func _start_menu() -> void:
 	for i in 3:
 		_tiny_button("level"+str(i),Rect2(o+Vector2(36+i*141,350),Vector2(130,49)),R.LEVELS[i],level==i,18)
 	_label("Đợt tiến công đầu tiên sau khoảng %d giây." % R.FIRST_WAVE[level],o+Vector2(36,433),16,SUB)
-	_tiny_button("start",Rect2(o+Vector2(36,471),Vector2(412,66)),"BẮT ĐẦU TRẬN ĐẤU",true,21)
+	_tiny_button("start",Rect2(o+Vector2(36,471),Vector2(412,66)),"BẮT ĐẦU CỐT TRUYỆN",true,21)
 	_tiny_button("guide",Rect2(o+Vector2(36,555),Vector2(142,48)),"Hướng dẫn")
 	_tiny_button("watch",Rect2(o+Vector2(188,555),Vector2(134,48)),"Xem AI đấu")
 	_tiny_button("range",Rect2(o+Vector2(332,555),Vector2(116,48)),"Sân tập")
 	_label("1 ĐẤU 1      /      NGOẠI TUYẾN      /      480 VỈA QUẶNG",o+Vector2(242,634),13,SUB,true,1)
-	var t := Vector2(size.x*.5+262,size.y*.5+280)
+	var panel := Vector2(size.x-401,35)
+	var show_pair := reference and paired.has(variant)
+	_panel(Rect2(panel,Vector2(375,356 if paired.has(variant) else 312)),BG,BORDER,16)
+	_label("COMMANDER",panel+Vector2(96,28),14,CYAN,true,1)
+	_label("TITAN  /  CẤP 5",panel+Vector2(278,28),14,CYAN,true,1)
+	if show_pair:
+		draw_texture_rect(paired[variant],Rect2(panel+Vector2(11,39),Vector2(352,198)),false)
+	else:
+		draw_texture_rect(bases[variant],Rect2(panel+Vector2(8,51),Vector2(172,172)),false)
+		_label("›",panel+Vector2(187,145),24,CYAN,true,1)
+		draw_texture_rect(heroes[variant],Rect2(panel+Vector2(195,51),Vector2(172,172)),false)
+	_tiny_button("prevhero",Rect2(panel+Vector2(11,249),Vector2(44,43)),"‹",false,24)
+	_tiny_button("nexthero",Rect2(panel+Vector2(320,249),Vector2(44,43)),"›",false,24)
+	_label(R.TITANS[variant],panel+Vector2(187,265),19,PAPER,true,1)
+	_label(skill_titles[variant],panel+Vector2(187,291),14,SUB,true,1)
+	if paired.has(variant):
+		_tiny_button("togglepair",Rect2(panel+Vector2(65,307),Vector2(245,36)),"Xem ảnh mô hình Blender" if reference else "Xem ảnh gốc",false,15)
+	var t := Vector2(size.x*.5+75,size.y*.5+280)
 	_label("0%d    /    %s" % [planet+1,R.PLANETS[planet].to_upper()],t,34,PAPER,true,1)
 	_label(R.BIOMES[planet]+"     ·     %d%% nước     ·     R %d m" % [R.WATER_PCT[planet],R.Sphere.R],t+Vector2(0,37),19,CYAN,true,1)
-	buttons["outside"] = Rect2(Vector2.ZERO,size)
+	_label("Kéo để xoay hành tinh   ·   Cuộn để phóng to / thu nhỏ",t+Vector2(0,66),14,SUB,false,1)
+	buttons["outside"] = Rect2(o,Vector2(485,660))
 
 
-func _tiny_button(id: String,rect: Rect2,text: String,active:=false,px:=16) -> void:
-	_button(id,rect,active)
-	_label(text,rect.get_center()+Vector2(0,px*.33),px,INK if active else PAPER,true,1)
+func _tiny_button(id: String,rect: Rect2,text: String,active:=false,px:=16,shortage:=false) -> void:
+	_button(id,rect,active and not shortage)
+	_label(text,rect.get_center()+Vector2(0,px*.33),px,RED if shortage else (INK if active else PAPER),true,1)
 
 func _draw() -> void:
 	if not state:
@@ -66,10 +125,74 @@ func _draw() -> void:
 		_bottom()
 	elif page=="start":
 		_start_menu()
+	elif page=="story":
+		_story_page()
+	elif page=="landing":
+		_landing_page()
+	elif page=="drop":
+		_drop_page()
 	elif page=="help":
 		_reference()
 	else:
 		_menu()
+
+func _paragraph(text: String,at: Vector2,width: float,px: int,color: Color) -> float:
+	draw_multiline_string(regular,at,text,HORIZONTAL_ALIGNMENT_LEFT,width,px,-1,color)
+	return regular.get_multiline_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,width,px).y
+
+func _side_panel() -> Vector2:
+	var o := Vector2((size.x-1440.)*.5+64,(size.y-660.)*.5)
+	_panel(Rect2(o,Vector2(485,660)),Color("061423f5"),BORDER,22)
+	_badge(o+Vector2(56,40))
+	_label("BATTLE SPACE",o+Vector2(100,67),32,PAPER,true)
+	draw_line(o+Vector2(35,100),o+Vector2(449,100),BORDER,1.5)
+	return o
+
+func _story_page() -> void:
+	var o := _side_panel()
+	var chapter: Dictionary = Story.CHAPTERS[planet]
+	_label("%s   /   %s" % [R.PLANETS[planet].to_upper(),R.LEVELS[level].to_upper()],o+Vector2(36,134),15,CYAN,true)
+	_label(chapter.title,o+Vector2(36,173),28,PAPER,true)
+	var y := 214.
+	for text in chapter.intro:
+		y += _paragraph(text,o+Vector2(36,y),413,17,PAPER)+10.
+	_label("NHIỆM VỤ",o+Vector2(36,y+12),15,GOLD,true)
+	_paragraph(chapter.goal,o+Vector2(36,y+38),413,16,SUB)
+	_tiny_button("choose",Rect2(o+Vector2(36,516),Vector2(412,62)),"CHỌN ĐIỂM HẠ CÁNH",true,21)
+	_tiny_button("menu",Rect2(o+Vector2(36,590),Vector2(412,44)),"Chọn hành tinh khác")
+	buttons["outside"] = Rect2(o,Vector2(485,660))
+
+func _landing_page() -> void:
+	for i in pads.size():
+		var point := state.terrain.surface(pads[i][0],10.)
+		if not view.visible(point):
+			continue
+		var p := view.screen(point)
+		var tint := GOLD if i==pad else CYAN
+		draw_circle(p,17. if i==pad else 13.,INK)
+		draw_arc(p,17. if i==pad else 13.,0,TAU,32,tint,2.5,true)
+		_label(str(i+1),p+Vector2(0,5),14,tint,true,1)
+		buttons["pin%d" % i] = Rect2(p-Vector2(17,17),Vector2(34,34))
+	var o := _side_panel()
+	_label("CHỌN ĐIỂM HẠ CÁNH   /   %s" % R.PLANETS[planet].to_upper(),o+Vector2(36,139),15,CYAN,true)
+	_paragraph("Commander và trụ sở ban đầu sẽ nằm tại đây. Quân đỏ đóng ở phía bên kia hành tinh.",o+Vector2(36,170),413,16,SUB)
+	for i in pads.size():
+		_tiny_button("pad%d" % i,Rect2(o+Vector2(36+(i%2)*211,222+(i/2)*54),Vector2(201,45)),"Điểm %d" % (i+1),pad==i,18)
+	if pad>=0:
+		var here: Vector3 = pads[pad][0]
+		var port := state.terrain.points[state.terrain.ports[state.terrain.dock(here)]]
+		_label("Độ cao %d m   ·   Bến tàu gần nhất %d m" % [roundi(state.terrain.sample(here).y),roundi(R.dist(here,port))],o+Vector2(36,516),15,PAPER)
+		_label("Cách căn cứ địch %d m" % roundi(R.dist(here,pads[pad][1])),o+Vector2(36,540),15,PAPER)
+		_tiny_button("land",Rect2(o+Vector2(36,558),Vector2(412,52)),"HẠ CÁNH",true,21)
+	else:
+		_label("Chọn một điểm trên danh sách hoặc trên hành tinh.",o+Vector2(36,528),15,PAPER)
+	_tiny_button("tostory",Rect2(o+Vector2(36,618),Vector2(412,32)),"Quay lại cốt truyện",false,14)
+	buttons["outside"] = Rect2(o,Vector2(485,660))
+
+func _drop_page() -> void:
+	_label("COMMANDER ĐANG HẠ CÁNH XUỐNG %s" % R.PLANETS[planet].to_upper(),Vector2(size.x*.5,70),24,PAPER,true,1)
+	_tiny_button("skip",Rect2(size.x*.5-80,size.y-80,160,46),"Bỏ qua")
+	buttons["outside"] = Rect2(Vector2.ZERO,size)
 
 func _badge(at: Vector2) -> void:
 	for j in 2:
@@ -84,16 +207,17 @@ func _menu() -> void:
 	_badge(o+Vector2(59,41))
 	_label("BATTLE SPACE",o+Vector2(102,66),27,PAPER,true)
 	draw_line(o+Vector2(36,99),o+Vector2(465,99),BORDER,1.4)
-	var title := "Đấu với AI"
-	var sub := "Phá Commander đỏ và bảo vệ Commander xanh."
+	var chapter: Dictionary = Story.CHAPTERS[planet]
+	var title: String = R.PLANETS[planet]
+	var sub: String = chapter.goal
 	if page=="end":
 		title = "Chiến thắng" if state.winner==0 else "Thất bại"
-		sub = "Commander đỏ đã bị hạ." if state.winner==0 else "Quân đỏ đã phá hủy Commander của bạn."
+		sub = chapter.win if state.winner==0 else chapter.lose
 	elif page=="pause":
 		title = "Tạm dừng"
 		sub = "Mở hướng dẫn để xem các lệnh xây dựng và chiến đấu."
 	_label(title,o+Vector2(36,167),44,RED if page=="end" and state.winner==1 else PAPER,true)
-	_label(sub,o+Vector2(38,208),17,SUB)
+	_paragraph(sub,o+Vector2(38,200),428,15,SUB)
 	if page!="start":
 		var base := state.sides[0]
 		for i in 3:
@@ -127,10 +251,10 @@ func _top() -> void:
 		var p := o+Vector2(247+165*i,27)
 		var tint := [GOLD,CYAN,BLUE][i] as Color
 		_label(["KIM LOẠI","NĂNG LƯỢNG","QUÂN SỐ"][i],p,13,tint,true)
-		var v := [str(int(side.metal)),str(int(side.power)),"%d/%d" % [side.units.size(),R.LIMIT]][i] as String
-		_label(v,p+Vector2(0,29),23,PAPER,true)
-		var detail := ["%+.1f/s" % (side.income-side.charging),"%+.0f/s" % (side.generation-side.drain),"+%d chờ" % side.queued][i] as String
-		_label(detail,p+Vector2(77,27),14,RED if i==1 and side.drain>side.generation else SUB,true)
+		var v := ["%d/%d" % [int(side.metal),side.metal_cap],"%d/%d" % [int(side.power),side.power_cap],"%d/%d" % [side.units.size(),R.LIMIT]][i] as String
+		_label(v,p+Vector2(0,29),17,PAPER,true)
+		var detail := ["%+.1f/s" % (side.income-side.charging),"%+.0f/s" % (side.generation-side.drain-side.build_drain),"+%d chờ" % side.queued][i] as String
+		_label(detail,p+Vector2(94,27),13,RED if i==1 and side.drain+side.build_drain>side.generation else SUB,true)
 	for i in 2:
 		var cmd: State.Body = state.bodies[state.sides[i].commander]
 		var ratio: float = cmd.hp/cmd.maximum
@@ -150,14 +274,15 @@ func _top() -> void:
 
 func _commander(o: Vector2) -> void:
 	var cmd := state.commander(0)
-	var title := "TITAN" if cmd.titan else "COMMANDER"
+	var title: String = R.TITANS[state.sides[0].variant] if cmd.titan else "COMMANDER"
 	_panel(Rect2(o,Vector2(270,73)),BG,BORDER)
-	_label("%s · C%d" % [title,cmd.level],o+Vector2(14,23),15,PAPER,true)
-	_label("+%.1f KL  +%d điện/s" % [cmd.commander_metal(),cmd.commander_power()],o+Vector2(255,23),12,CYAN,true,2)
+	_label("%s · C%d" % [title,cmd.level],o+Vector2(12,23),13,PAPER,true)
+	_label("+%.1f KL  +%d điện/s" % [cmd.commander_metal(),cmd.commander_power()],o+Vector2(258,23),12,CYAN,true,2)
 	var ratio := 1. if cmd.level==5 else cmd.charge
 	draw_rect(Rect2(o+Vector2(14,34),Vector2(242,6)),BORDER)
 	draw_rect(Rect2(o+Vector2(14,34),Vector2(242*ratio,6)),CYAN)
 	var text := "Đã đạt cấp tối đa"
+	var waiting := false
 	if cmd.level<5:
 		var cost: Array = R.LEVEL_COSTS[cmd.level-1]
 		var left := ceili((1.-cmd.charge)*cost[0])
@@ -166,8 +291,9 @@ func _commander(o: Vector2) -> void:
 		elif left>0 and cmd.charge<.9999999:
 			text = "Còn %d:%02d · %d KL · %d điện" % [left/60,left%60,cost[1],cost[2]]
 		else:
+			waiting = true
 			text = "Chờ đủ %d KL · %d điện" % [cost[1],cost[2]]
-	_label(text,o+Vector2(14,61),14,SUB,true)
+	_label(text,o+Vector2(14,61),14,RED if waiting else SUB,true)
 	buttons["leader"] = Rect2(o,Vector2(270,73))
 	if watching:
 		_tiny_button("harbor",Rect2(o+Vector2(0,127),Vector2(270,36)),"[N]   Xem xưởng tàu")
@@ -179,12 +305,22 @@ func _commander(o: Vector2) -> void:
 		var t := ceili(cmd.cooldown-state.time)
 		var action := ("Hạ trụ" if cmd.titan else "Biến Titan") if t<=0 else "Đổi dạng %ds" % t
 		_tiny_button("morph",Rect2(o+Vector2(0,79),Vector2(129,37)),action,t<=0,14)
-	var timer := ceili(cmd.missile-state.time)
-	if cmd.level>=3 and not cmd.titan and timer<=0 and cmd.transition==0:
-		_tiny_button("missile",Rect2(o+Vector2(136,79),Vector2(134,37)),"Hủy ngắm" if aiming else "Tên lửa",aiming,15)
+	var skill := state.sides[0].skill
+	var timer := ceili(cmd.skill_time-state.time)
+	var box := Rect2(o+Vector2(136,79),Vector2(134,37))
+	var label := skill.title
+	var targeting := aiming and launcher < 0
+	if skill.active() and skill.unlocked(cmd) and timer <= 0:
+		_tiny_button("skill",box,"Hủy ngắm" if targeting else label,targeting,13)
 	else:
-		_panel(Rect2(o+Vector2(136,79),Vector2(134,37)),BG,BORDER)
-		_label("Cần dạng trụ" if cmd.titan else ("Tên lửa %ds" % maxi(0,timer) if cmd.level>=3 else "Tên lửa · C3"),o+Vector2(203,103),14,SUB,true,1)
+		_panel(box,BG,BORDER)
+		if cmd.level < skill.level:
+			label += " · C%d" % skill.level
+		elif not skill.unlocked(cmd):
+			label = "Đang đổi dạng" if cmd.transition > 0 else "Cần dạng Titan"
+		elif timer > 0:
+			label = "Hồi %ds" % timer
+		_label(label,o+Vector2(203,103),12,SUB,true,1)
 	_tiny_button("harbor",Rect2(o+Vector2(0,164),Vector2(270,34)),"[N]   Tìm bến xây xưởng" if state.building_ids(0,R.DOCK).is_empty() else "[N]   Xem xưởng tàu",false,14)
 	var total := state.drones(0).size()
 	if state.can_rescue(0):
@@ -208,12 +344,22 @@ func _zone(up: Vector3,radius: float,tint: Color) -> void:
 
 func _zones() -> void:
 	if aiming:
-		var cmd := state.commander(0)
-		_zone(cmd.up,R.STRIKE_RANGE,CYAN)
+		var cmd := aiming_body()
+		var skill := state.sides[0].skill
+		var reach := skill.reach if launcher < 0 else float(R.STRIKE_RANGE)
+		var minimum := skill.minimum if launcher < 0 else float(R.STRIKE_MIN)
+		var radius := skill.radius if launcher < 0 else float(R.BLAST)
+		if reach > 0:
+			_zone(cmd.up,reach,CYAN)
+		if minimum > 0 and not missile_zone():
+			_zone(cmd.up,minimum,RED)
 		if not aim.is_zero_approx():
 			var d := R.dist(cmd.up,aim)
-			_zone(aim,R.BLAST,RED if d<R.STRIKE_MIN or d>R.STRIKE_RANGE+.05 else GOLD)
-			_label("%d m / %s" % [roundi(d),R.STRIKE_TEXT],pointer+Vector2(12,-16),16,PAPER,true)
+			var invalid := d < minimum or (reach > 0 and d > reach+.05)
+			if radius > 0:
+				_zone(aim,radius,RED if invalid else GOLD)
+			var limit := " / %d m" % roundi(reach) if reach > 0 else ""
+			_label("%d m" % roundi(d)+limit,pointer+Vector2(12,-16),16,RED if invalid else PAPER,true)
 	for f in state.strikes:
 		var tint := RED if f.team else GOLD
 		_zone(f.up,R.BLAST,tint)
@@ -266,15 +412,16 @@ func _field() -> void:
 		if allowed and view.distance<68:
 			_panel(Rect2(p.x-37,p.y-38,74,24),INK)
 			_label("Đặt mỏ",p+Vector2(0,-21),15,CYAN,true,1)
+	var dots := {}
 	for id in state.bodies:
 		var b: State.Body = state.bodies[id]
 		var pos := b.center()
-		if not view.visible(pos):
+		if b.riding>=0 or not view.visible(pos):
 			continue
 		var p := view.screen(pos)
 		if not viewport.has_point(p):
 			continue
-		var active: bool = selected.has(id) or id==inspected
+		var active: bool = selected.has(id) or id==inspected or group.has(id)
 		var color := RED if b.team else (CYAN if active else BLUE)
 		var cmd := b.kind==R.COMMANDER
 		if view.distance>72:
@@ -283,6 +430,11 @@ func _field() -> void:
 				if cmd:
 					_diamond(p,6,INK)
 			else:
+				if view.distance>175 and state.bodies.size()>200:
+					var bucket := Vector3i(int(p.x/5.),int(p.y/5.),2*b.team+int(active))
+					if dots.has(bucket):
+						continue
+					dots[bucket] = true
 				draw_circle(p,6 if active else 4,color)
 			continue
 		var rad := view.pixels(b.radius*1.15,pos)
@@ -306,7 +458,7 @@ func _field() -> void:
 			label = ("TITAN" if b.titan else "COMMANDER")+"  ·  "+str(b.level)
 		elif not b.complete():
 			label = "%s  %d%%" % [R.NAMES[b.kind],int(100*b.built)]
-		elif b.kind in [R.FACTORY,R.DOCK] and not b.jobs.is_empty():
+		elif b.kind in R.PLANTS and not b.jobs.is_empty():
 			label = "%s  %d%%" % [R.NAMES[b.jobs.front()],int(100*b.progress)]
 		elif b.kind in [R.MINE,R.POWER,R.FACTORY,R.DOCK] and (active or b.level>1):
 			label = "%s · C%d" % [R.NAMES[b.kind],b.level]
@@ -323,7 +475,7 @@ func _field() -> void:
 		draw_rect(marquee,CYAN,false,1.7)
 	if state.sides[0].rate<.99:
 		_panel(Rect2(size.x*.5-211,95,422,32),INK)
-		_label("Thiếu điện   •   Hiệu suất %d%%   •   Xây máy phát [W]" % roundi(state.sides[0].rate*100),Vector2(size.x*.5,117),16,GOLD,true,1)
+		_label("Thiếu điện   •   Hiệu suất %d%%   •   Xây máy phát [W]" % roundi(state.sides[0].rate*100),Vector2(size.x*.5,117),16,RED,true,1)
 
 func _diamond(p: Vector2,r: float,color: Color) -> void:
 	if not p.is_finite() or not is_finite(r) or r<=0. or not Rect2(Vector2.ZERO,size).grow(r).has_point(p):
@@ -353,12 +505,40 @@ func _icon(kind: int,p: Vector2,color: Color) -> void:
 			draw_rect(Rect2(x+5,p.y+5,9,7),INK)
 		draw_rect(Rect2(p.x-27,p.y-25,9,31),color)
 
+func station_selection() -> Array:
+	var ids := []
+	for id in (group if not group.is_empty() else [inspected]):
+		var tower: State.Body = state.bodies.get(id)
+		if tower and tower.kind==R.REPAIR and tower.team==0 and tower.complete() and not tower.demolishing:
+			ids.append(id)
+	return ids
+
 func _hint() -> String:
 	if status_left>0:
 		return status
+	if not watching and not aiming and placing<0:
+		var stations := station_selection()
+		if stations.size()>1:
+			return "%d trạm  •  Nhấp phải để cùng sửa, xây hoặc nâng cấp  •  U nâng nhóm" % stations.size()
+		if stations.size()==1:
+			var tower: State.Body = state.bodies[stations[0]]
+			var target: State.Body = state.bodies.get(tower.service_target)
+			var job := "Tự động"
+			if target:
+				var task := "Phụ xây" if not target.complete() else ("Phụ nâng cấp" if target.upgrading else "Sửa")
+				job = "%s %s" % [task,R.NAMES[target.kind]]
+			return job+"  •  Nhấp phải vào mục tiêu trong 38 m để đổi việc"
+	if not group.is_empty():
+		return "U  •  Nâng các công trình đủ tiền theo thứ tự xây dựng"
+	if selected.size()==1 and state.bodies.has(selected[0]) and state.bodies[selected[0]].seats()>0:
+		return "Chọn lính bộ rồi nhấp phải vào xe hoặc tàu trong 16 m để lên phương tiện"
+	if not watching and not aiming and placing<0 and state.commander(0).level==4 and (state.sides[0].metal_cap<675 or state.sides[0].power_cap<675):
+		return "Cấp 5 cần 675 KL và 675 điện  •  Xây thêm kho hoặc nâng kho lên cấp 3"
 	if watching:
 		return "Đang xem AI đấu    •    N xem xưởng tàu    •    Chọn Tiếp quản quân xanh để ra lệnh"
 	if aiming:
+		if not missile_zone():
+			return state.sides[0].skill.title + "    •    Chọn mục tiêu    •    Chuột phải hoặc Esc để hủy"
 		return "Chọn điểm phóng trong tầm " + R.STRIKE_TEXT + "    •    Chuột phải hoặc Esc để hủy"
 	if placing>=0:
 		if not preview.is_empty() and preview.error!="":
@@ -389,7 +569,8 @@ func _bottom() -> void:
 	var s := _hint()
 	var w := regular.get_string_size(s,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+38
 	_panel(Rect2(size.x*.5-w*.5,o.y-54,w,32),BG)
-	_label(s,Vector2(size.x*.5,o.y-32),17,PAPER,false,1)
+	var shortage := s.begins_with("Thiếu ") or s.begins_with("Đủ thời gian. Cần ") or (s.begins_with("Cần ") and ("kim loại" in s or "điện" in s))
+	_label(s,Vector2(size.x*.5,o.y-32),17,RED if shortage else PAPER,false,1)
 	var sites := side.sites.size()
 	_tiny_button("build",Rect2(o,Vector2(172,55)),"Xây dựng  "+("· "+str(sites) if sites>0 else "[B]"),not show_units)
 	_tiny_button("produce",Rect2(o+Vector2(0,62),Vector2(172,55)),"Sản xuất  [T]",show_units)
@@ -397,79 +578,132 @@ func _bottom() -> void:
 	var line := o+Vector2(183,0)
 	var bar := Rect2(line,Vector2(839,117))
 	var item: State.Body = state.bodies.get(inspected)
-	if show_units:
-		var plant: State.Body = state.bodies.get(factory)
-		if plant and plant.complete():
-			item = plant
-		var roster := lineup()
-		var width := 840./roster.size()
-		for i in roster.size():
-			var kind: int = roster[i]
-			var rect := Rect2(line+Vector2(i*width,0),Vector2(width-6,85))
-			_button("unit"+str(kind),rect)
-			var p := rect.position
+	var plant: State.Body = state.bodies.get(factory)
+	if show_units and plant_ready(plant):
+		item = plant
+	var choices: Array = lineup() if show_units else R.BUILD
+	var per := 6 if show_units else 4
+	var pages := ceili(float(choices.size())/per)
+	var current := clampi(offsets[int(show_units)],0,pages-1)
+	offsets[int(show_units)] = current
+	var width := 757./per
+	_tiny_button("prevlist",Rect2(line,Vector2(33,85)),"‹",false,26)
+	_tiny_button("nextlist",Rect2(line+Vector2(796,0),Vector2(36,85)),"›",false,26)
+	var tip: Array[String] = []
+	var tip_colors: Array[Color] = []
+	# Electricity is drawn over time. A queued job replaces the current job.
+	var other_drain := side.drain + side.build_drain
+	if show_units and plant_ready(plant) and not plant.upgrading and not plant.jobs.is_empty():
+		other_drain = maxf(0.,other_drain-R.DRAIN[plant.jobs.front()])
+	for i in mini(per,choices.size()-current*per):
+		var kind: int = choices[current*per+i]
+		var p := line+Vector2(39+i*width,0)
+		var rect := Rect2(p,Vector2(width-5,85))
+		var hot := rect.has_point(pointer)
+		var chosen := placing==kind
+		buttons[("unit" if show_units else "site")+str(kind)] = rect
+		_panel(rect,Color("16394e") if hot or chosen else BG,CYAN if hot or chosen else BORDER,7)
+		var label := R.NAMES[kind] as String
+		var role := ""
+		var seconds: int = R.SECONDS[kind]
+		if show_units and plant_ready(plant):
+			seconds = plant.training_seconds(kind)
+		var low_metal: bool = side.metal<R.PRICE[kind]
+		var low_power: bool = R.DRAIN[kind]>0 and side.power+side.generation<other_drain+R.DRAIN[kind]
+		var thumb := 36 if show_units else 54
+		if kind>=R.SILO:
+			role = R.ROLES[kind-15]
+			draw_texture_rect(portraits[kind],Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
+		elif show_units:
+			role = "Xây dựng" if kind==R.DRONE else R.spec(kind).role
 			if kind==R.DRONE:
-				for k in 3:
-					draw_circle(p+Vector2(26,29)+Vector2.from_angle(k*TAU/3-PI*.5)*14.,6.,BLUE)
-				draw_circle(p+Vector2(26,29),9.,CYAN)
+				draw_circle(p+Vector2(23,23),11.,CYAN)
+				for j in 3:
+					draw_circle(p+Vector2(23,23)+Vector2.from_angle(j*TAU/3)*14.,4.,BLUE)
 			else:
-				var texture: Texture2D = portraits[kind] if kind in R.NAVAL_LINE else cards[kind]
-				draw_texture_rect(texture,Rect2(p+Vector2(2,5),Vector2(45,45)),false)
-			_label(R.NAMES[kind],p+Vector2(47,24),13,PAPER,true)
-			_label("Xây dựng" if kind==R.DRONE else R.spec(kind).role,p+Vector2(47,44),12,SUB)
-			_label("[%d]" % (i+1),p+Vector2(9,71),13,BLUE,true)
-			_label(str(R.PRICE[kind])+" KL",p+Vector2(38,71),13,GOLD if side.metal>=R.PRICE[kind] else RED,true)
-			_label(str(plant.training_seconds(kind) if plant else R.SECONDS[kind])+"s",p+Vector2(width-14,71),13,SUB,true,2)
-	else:
-		for i in 4:
-			var kind: int = [R.MINE,R.POWER,R.FACTORY,R.DOCK][i]
-			var p := line+Vector2(i*210,0)
-			var color: Color = [GOLD,CYAN,BLUE,CYAN][i]
-			var r := Rect2(p,Vector2(204,85))
-			buttons["site"+str(kind)] = r
-			var chosen := placing==kind
-			_panel(r,Color("15394b") if chosen or r.has_point(pointer) else BG,CYAN if chosen else BORDER)
+				draw_texture_rect(portraits[kind] if kind>=R.BARRACUDA else cards[kind],Rect2(p+Vector2(4,5),Vector2.ONE*thumb),false)
+		else:
+			role = ["+4,6 KL/s","+13 điện/s","Robot và drone","Tàu và drone"][i]
 			if kind==R.DOCK:
-				draw_arc(p+Vector2(32,36),19,.05,PI-.05,20,color,4.,true)
-				draw_line(p+Vector2(32,15),p+Vector2(32,55),color,4.)
-				draw_arc(p+Vector2(32,16),6,0,TAU,12,color,3.,true)
+				draw_arc(p+Vector2(30,33),17.,0,PI,20,CYAN,4.)
+				draw_line(p+Vector2(30,13),p+Vector2(30,49),CYAN,4.)
+				draw_circle(p+Vector2(30,13),5.,CYAN)
 			else:
-				_icon(kind,p+Vector2(33,37),color)
-			_label(R.NAMES[kind],p+Vector2(67,25),15,PAPER,true)
-			_label(["+4,6 KL/s","+13 điện/s","Robot và drone","Tàu và drone"][i],p+Vector2(67,46),14,color)
-			_label("%d KL  ·  %ds  ·  %d điện/s" % [R.PRICE[kind],R.SECONDS[kind],R.DRAIN[kind]],p+Vector2(102,74),13,GOLD if side.metal>=R.PRICE[kind] else RED,true,1)
-			_label(["Q","W","E","R"][i],p+Vector2(189,24),13,CYAN,true,1)
+				_icon(kind,p+Vector2(30,33),GOLD if i==0 else CYAN)
+		if show_units:
+			_label("[%d]  %ds" % [i+1,seconds],p+Vector2(47,22),13,CYAN,true)
+			_label("%d KL" % R.PRICE[kind],p+Vector2(47,39),13,RED if low_metal else GOLD,true)
+			_label(label,p+Vector2((width-5)/2.,68),13,PAPER,true,1)
+		else:
+			_label(label,p+Vector2(63,24),14,PAPER,true)
+			var price := "%d KL" % R.PRICE[kind]
+			_label(price,p+Vector2(63,45),13,RED if low_metal else GOLD,true)
+			var price_width := bold.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+			_label("  ·  %ds" % seconds,p+Vector2(63+price_width,45),13,GOLD,true)
+			_label((["Q","W","E","R"][i]+"   " if current==0 else "")+role,p+Vector2(10,75),12,CYAN,true)
+		if low_power:
+			_label("−%d Đ/s" % R.DRAIN[kind],p+(Vector2(47,53) if show_units else Vector2(63,60)),12,RED,true)
+		if hot:
+			tip = [label,role,"%d KL" % R.PRICE[kind],"%d giây" % seconds,"%d điện/s" % R.DRAIN[kind],"%d HP" % R.HEALTH[kind]]
+			tip_colors = [PAPER,PAPER,RED if low_metal else PAPER,PAPER,RED if low_power else PAPER,PAPER]
+	if not tip.is_empty():
+		var rect := Rect2(line+Vector2(0,-96),Vector2(833,34))
+		_panel(rect,BG,CYAN)
+		var separator := "    •    "
+		var total := bold.get_string_size(separator.join(tip),HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+		var cursor := Vector2(rect.get_center().x-total*.5,line.y-73)
+		var gap := bold.get_string_size(separator,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+		for i in tip.size():
+			if i>0:
+				_label(separator,cursor,14,PAPER,true)
+				cursor.x += gap
+			_label(tip[i],cursor,14,tip_colors[i],true)
+			cursor.x += bold.get_string_size(tip[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x
+	_label("%d/%d" % [current+1,pages],line+Vector2(815,76),11,CYAN,true,1)
+	var chosen_body: State.Body = state.bodies.get(selected[0]) if selected.size()==1 else null
+	var ctx: State.Body = item if item else chosen_body
+	if ctx and ctx.team==0 and ctx.complete() and not watching and not ctx.demolishing:
+		var action := Rect2(o+Vector2(0,-99),Vector2(172,43))
+		if ctx.kind==R.MISSILEWORKS:
+			_tiny_button("fabricate",action,"Chế tạo %d%%" % int(ctx.progress*100) if ctx.fabricating else "Đạn · 300 KL 400 Đ",ctx.fabricating,14,not ctx.fabricating and (side.metal<300 or side.power<400))
+		elif ctx.kind in R.LAUNCHERS:
+			_tiny_button("salvo",action,"Phóng · %d/%d" % [side.ammo,side.slots] if ctx.missile<=state.time else "Hồi %ds" % ceili(ctx.missile-state.time),aiming and launcher>=0,14)
+		elif ctx.seats()>0:
+			_tiny_button("unload",action,"Thả quân · %d/%d" % [ctx.cargo.size(),ctx.seats()],false,14)
 	var bottom := line+Vector2(0,89)
 	_panel(Rect2(bottom,Vector2(833,34)),BG)
 	var label := "Drone đang chờ lệnh"
 	var can_cancel := false
 	var can_demolish := false
-	if show_units:
-		label = "Cần nhà máy đã hoàn thành"
+	if not group.is_empty():
+		var count := 0
+		var total := 0
+		for id in group:
+			var cost := state.upgrade_cost(state.bodies.get(id))
+			if cost>0:
+				count += 1
+				total += cost
+		label = "%d công trình  ·  %d có thể nâng  ·  %d KL" % [group.size(),count,total]
+		_tiny_button("upgrade",Rect2(bottom+Vector2(547,0),Vector2(285,34)),"[U]  Nâng cấp tất cả",count>0,15,side.metal<total)
+	elif show_units:
+		label = "Chọn xưởng đã hoàn thành"
 		if plant_ready(item):
+			can_demolish = not watching and R.building(item.kind)
+			label = "%s C%d  ·  " % [R.NAMES[item.kind],item.level]
 			if item.demolishing:
-				var left := ceili((1.-item.demolish_progress)*state.demolish_seconds(item))
-				label = "%s · tháo dỡ %d%% (%ds · +%d KL)" % [R.NAMES[item.kind],int(item.demolish_progress*100),left,roundi(state.demolish_refund(item))]
-				can_cancel = true
-				if plants.size()>1:
-					_tiny_button("next",Rect2(bottom+Vector2(574,0),Vector2(108,34)),"Đổi xưởng",false,14)
+				label += "Tháo dỡ %d%%" % int(item.demolish_progress*100)
+			elif item.upgrading:
+				label += "Tạm dừng · nâng %d%%" % int(item.upgrade_progress*100)
+			elif item.jobs.is_empty():
+				label += "Hàng đợi trống"
 			else:
-				can_demolish = not watching and item.team==0
-				label = "%s %d/%d · C%d    " % [R.NAMES[item.kind],plants.find(item.id)+1,plants.size(),item.level]
-				if item.jobs.is_empty():
-					label += "Hàng đợi trống"
-				else:
-					label += "%s %d%% · %d/8" % [R.NAMES[item.jobs[0]],int(item.progress*100),item.jobs.size()]
-					can_cancel = true
-				var spot := Rect2(bottom+Vector2(345 if can_demolish else 438,0),Vector2(158 if can_demolish else 163,34))
-				var cost := state.upgrade_cost(item)
-				if item.upgrading:
-					can_cancel = true
-					_label("Tạm dừng · lên C%d" % (item.level+1),spot.position+Vector2(8,23),14,CYAN,true)
-				elif cost>0:
-					_tiny_button("upgrade",spot,"[U] Nâng · %d KL" % cost,side.metal>=cost,14)
-				if plants.size()>1:
-					_tiny_button("next",Rect2(bottom+Vector2(509 if can_demolish else 607,0),Vector2(96 if can_demolish else 108,34)),"Đổi xưởng",false,14)
+				label += "%s %d%% · %d/8" % [R.NAMES[item.jobs[0]],int(item.progress*100),item.jobs.size()]
+			can_cancel = item.demolishing or item.upgrading or not item.jobs.is_empty()
+			var cost := state.upgrade_cost(item)
+			if cost>0:
+				_tiny_button("upgrade",Rect2(bottom+Vector2(345,0),Vector2(158,34)),"[U] Nâng · %d KL" % cost,side.metal>=cost,14,side.metal<cost)
+			if plants.size()>1:
+				_tiny_button("next",Rect2(bottom+Vector2(509,0),Vector2(96,34)),"Đổi xưởng",false,14)
 	elif placing>=0:
 		label = "Đang đặt "+R.NAMES[placing]
 		can_cancel = true
@@ -484,12 +718,12 @@ func _bottom() -> void:
 		can_demolish = not watching and item.team==0 and R.building(item.kind)
 		label = "%s · đang lên cấp %d · nhấp phải drone hỗ trợ" % [R.NAMES[item.kind],item.level+1]
 		can_cancel = true
-	elif item and item.kind in [R.FACTORY,R.DOCK]:
-		can_demolish = not watching and item.team==0
+	elif item and item.kind in R.PLANTS:
+		can_demolish = not watching and item.team==0 and R.building(item.kind)
 		label = "%s  ·  Cấp %d/3  ·  giảm %d giây/đơn vị" % [R.NAMES[item.kind],item.level,R.TRAINING_REDUCTION*(item.level-1)]
 		var cost := state.upgrade_cost(item)
 		if cost>0:
-			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
+			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15,side.metal<cost)
 		else:
 			label += "    •    Tối đa"
 	elif item and item.kind in [R.MINE,R.POWER]:
@@ -501,9 +735,22 @@ func _bottom() -> void:
 		var cost := state.upgrade_cost(item)
 		if cost>0:
 			label += "   →   %.1f %s" % [output*(item.level+1),unit]
-			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15)
+			_tiny_button("upgrade",Rect2(bottom+Vector2(505 if can_demolish else 582,0),Vector2(220 if can_demolish else 251,34)),"[U]  Nâng cấp  ·  %d KL" % cost,side.metal>=cost,15,side.metal<cost)
 		else:
 			label += "    •    Tối đa"
+	elif item and R.building(item.kind):
+		can_demolish = not watching
+		can_cancel = item.fabricating
+		label = "%s  ·  C%d/3  ·  %s" % [R.NAMES[item.kind],item.level,R.ROLES[item.kind-15]]
+		if item.kind in [R.BATTERY,R.DEPOT]:
+			label = "%s  ·  C%d/3  ·  +%d sức chứa" % [R.NAMES[item.kind],item.level,[100,150,225][item.level-1]]
+		if item.kind==R.REPAIR:
+			label = "C%d · %d HP · +%d/nhịp · ×%.2f · 38 m" % [item.level,item.maximum,item.pulse_hp(),item.service_speed()]
+		if item.kind==R.MISSILEWORKS:
+			label = "Xưởng tên lửa C%d  ·  Kho đạn %d/%d" % [item.level,side.ammo,side.slots]
+		var cost := state.upgrade_cost(item)
+		if cost>0:
+			_tiny_button("upgrade",Rect2(bottom+Vector2(390,0),Vector2(194,34)),"[U] Nâng · %d KL" % cost,side.metal>=cost,14,side.metal<cost)
 	elif sites>0:
 		var first: State.Body = state.bodies[side.sites[0]]
 		label = "Đang xây  %s  %d%%    •    %d chờ" % [R.NAMES[first.kind],int(first.built*100),sites-1]
@@ -533,25 +780,25 @@ func _bottom() -> void:
 	_tiny_button("planet",Rect2(c+Vector2(172,91),Vector2(168,32)),"Hành tinh",false,15)
 
 func plant_ready(item: State.Body) -> bool:
-	return item!=null and item.kind in [R.FACTORY,R.DOCK] and item.complete()
+	return item!=null and item.kind in R.PLANTS and item.complete()
 
 func _reference() -> void:
 	draw_rect(Rect2(Vector2.ZERO,size),Color("061321aa"))
 	var o := (size-Vector2(900,630))*.5
 	_panel(Rect2(o,Vector2(900,630)),BG,BORDER,18.)
-	_label("Hướng dẫn đấu với AI",o+Vector2(38,59),29,PAPER,true)
+	_label("Hướng dẫn chiến dịch",o+Vector2(38,59),29,PAPER,true)
 	var rows := [
 		["Chiến thắng","Hạ Commander hoặc Titan đối phương. Cả hai dạng dùng chung một mạng."],
 		["Q / W / E / R","Xây mỏ, điện, nhà máy, xưởng tàu. Chọn công trình và nhấn U để nâng cấp."],
 		["Drone  [D]","D chọn đội xây dựng. 0 chọn lính chiến. Bỏ chọn để tự phân công drone."],
 		["Hỗ trợ","Chọn drone rồi nhấp phải: xây, nâng cấp hoặc sửa đơn vị mất máu."],
-		["Sản xuất  [T]","Nhà máy [1–6], xưởng tàu [1–5]. Phím cuối tạo drone. N tìm xưởng tàu."],
+		["Sản xuất  [T]","Cuộn trên thẻ hoặc bấm mũi tên. Alt + kéo chọn công trình, U nâng cấp."],
 		["Commander  [C]","Lên cấp khi đủ giờ, kim loại, điện. Cấp 2 tự hồi máu, cấp 4 tăng 50% tầm."],
-		["Tên lửa cấp 3","Chọn Tên lửa rồi nhấp mục tiêu. Tầm " + R.STRIKE_TEXT + ", cảnh báo 6 giây, hồi 60 giây."],
-		["Titan cấp 5","Biến hình để hành quân. Hạ trụ trên đất bằng để phóng tên lửa. Hồi 30 giây."],
+		["Kỹ năng riêng",R.TITANS[variant]+" · "+skill_titles[variant]+" · Cấp %d" % state.sides[0].skill.level],
+		["Titan cấp 5","Biến hình để hành quân. Hạ trụ trên đất bằng. Hồi 30 giây."],
 		["Chọn quân","Nhấp trái hoặc kéo khung. Shift để thêm bớt. 0 chọn quân chiến đấu."],
 		["Điều quân","Nhấp phải hoặc chạm để đi. Nhấp địch để bắn. F tiến đánh Commander. S dừng."],
-		["Góc nhìn","Kéo chuột giữa, phải hoặc một ngón. Cuộn hoặc chụm để zoom. Tab xem xa."],
+		["Góc nhìn","Kéo giữa ngang để xoay, dọc để nghiêng. Kéo phải để đi quanh. Home về căn cứ."],
 		["Home / End","Xem Commander ta hoặc địch. Space tìm quân. P tạm dừng. M bật tắt âm thanh."]]
 	for i in rows.size():
 		var pos := o+Vector2(38,108+i*37)
