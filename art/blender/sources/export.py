@@ -12,7 +12,7 @@ def chunk(tag,raw):
     raw+= (b' ' if tag==b'JSON' else b'\0') * (-len(raw)%4)
     return struct.pack('<I4s',len(raw),tag)+raw
 
-def attach_clips(path,m):
+def attach_clips(path,m,material_limit=4):
     raw=path.read_bytes()
     size=struct.unpack_from('<I',raw,12)[0]
     doc=json.loads(raw[20:20+size])
@@ -77,7 +77,7 @@ def attach_clips(path,m):
                 attrs.pop('COLOR_0',None)
     triangles=sum(doc['accessors'][prim['indices']]['count']//3
                   for mesh in doc['meshes'] for prim in mesh['primitives'])
-    assert triangles==m.tri() and 0<len(materials)<=4
+    assert triangles==m.tri() and 0<len(materials)<=material_limit
     payload=chunk(b'JSON',json.dumps(doc,separators=(',',':')).encode())+chunk(b'BIN\0',bytes(buf))
     path.write_bytes(struct.pack('<4sII',b'glTF',2,12+len(payload))+payload)
     print(path.name,triangles,'triangles,',len(materials),'materials,',[clip['name'] for clip in clips])
