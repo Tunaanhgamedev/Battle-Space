@@ -12,9 +12,12 @@ if not exist "%~dp0game\.godot\imported" (
     start "" /wait "%engine%" --headless --path "%~dp0game" --import
     if errorlevel 1 exit /b 1
 )
-if /I "%~1"=="titan" (
-    echo Dang mo phong tran Cryonis de ban tiep quan Titan. Vui long doi...
-    start "" "%engine%" --path "%~dp0game" -- --planet=3 --spectate --takeover --at=586 --seed=731
+if /I "%~1"=="workshop" (
+    start "" "%engine%" --path "%~dp0game" -- --arsenal --workshop --titan=7
+) else if /I "%~1"=="arsenal" (
+    start "" "%engine%" --path "%~dp0game" -- --arsenal --titan=5
+) else if /I "%~1"=="titan" (
+    start "" "%engine%" --path "%~dp0game" -- --planet=3 --arsenal --titan=5
 ) else if /I "%~1"=="navy" (
     start "" "%engine%" --path "%~dp0game" -- --planet=1 --spectate --takeover --at=139 --harbor --seed=731
 ) else (
