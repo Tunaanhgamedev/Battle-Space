@@ -30,6 +30,7 @@ func _initialize() -> void:
 	check("Đặt mỏ mới",game.construct(0,Rules.MINE,game.deposits[0],drones)=="")
 	var mine := _find(game,0,Rules.MINE)
 	check("Có công trường mỏ đang xây",mine>=0)
+	check("Mỏ chưa xong thì chưa cộng sản lượng",absf(base.income-income0)<.001,"KL/s=%f" % base.income)
 	var complete := false
 	for step in 1200:   # 60 giây mô phỏng
 		game.tick(.05)
@@ -43,11 +44,10 @@ func _initialize() -> void:
 			check("Kim loại/s không đổi lúc thi công",false,"KL/s=%f" % base.income)
 			break
 	check("Hiệu suất sản xuất giữ 100% lúc thi công",base.rate>=1.)
-	check("Mỏ chưa xong thì chưa cộng sản lượng",absf(base.income-income0)<.001,"KL/s=%f" % base.income)
 	check("Mỏ xây xong trong 60 giây",complete,"built=%f" % game.bodies[mine].built)
 	if complete:
 		check("Mỏ xong thì cộng 4,6 KL/s",absf(base.income-(income0+4.6))<.01,"KL/s=%f" % base.income)
-		game._erase(mine,true)
+		game._erase(game.bodies[mine],true)
 		check("Mỏ bị phá thì mất phần sản lượng",absf(base.income-income0)<.01,"KL/s=%f" % base.income)
 
 	# ---------- Phần 2: hàng đợi drone ----------
