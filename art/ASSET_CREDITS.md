@@ -75,3 +75,20 @@ Lệnh tạo lại bộ thứ hai trong Blender 5 sẽ ghi lại tệp Blender, 
 ```powershell
 & 'I:\Blender\blender.exe' --background --factory-startup --python-exit-code 1 --python 'art/blender/sources/fleet.py'
 ```
+
+## Công trình, phương tiện và Titan
+
+Bộ [BattleSpace_Expansion.blend](blender/BattleSpace_Expansion.blend) gồm 10 công trình, 10 phương tiện và 8 Titan. Các mô hình low-poly được dựng từ các khối hình bằng [expansion.py](blender/sources/expansion.py). Godot ghép lưới theo từng phe, dùng ba mức chi tiết và đổi vật liệu Team. Các lưới tĩnh dùng khi nhìn xa hoặc khi đông quân. Bộ hoạt ảnh gần nằm trong [BattleSpace_Motion.blend](blender/BattleSpace_Motion.blend), xuất bằng [motion.py](blender/sources/motion.py).
+
+28 thẻ PNG trong [expansion](../game/assets/expansion/) lấy từ thư mục ảnh do người dùng cung cấp. Ảnh ghi Zues dùng tên Zeus trong trò chơi. Ba ảnh form và bảng tổng hợp chiến cơ được giữ ngoài dự án. Quyền sử dụng hình ảnh gốc chưa được kiểm chứng độc lập.
+
+Chạy từ thư mục dự án để xuất lại tệp Blender và 84 tệp GLB. Lệnh này sẽ ghi đè mô hình đã xuất. Ảnh PNG độc lập với bước xuất.
+
+```powershell
+blender --background --factory-startup --python-exit-code 1 --python art/blender/sources/expansion.py
+godot --headless --path game --import
+```
+
+## Các dạng Commander
+
+[command_variants.py](blender/sources/command_variants.py) dựng lại Commander gốc từ fleet.py và tạo bảy biến thể trụ từ commander_hq.py. Zeus dùng [Command HQ](blender/BattleSpace_CommandHQ.blend) và [Zeus](blender/BattleSpace_Zeus.blend). Khi xuất toàn bộ fleet.py, xuất tiếp commander_hq.py để phục hồi đúng tệp commander_lod của Zeus. Bản gốc có tên tài nguyên classic để tránh trùng đường dẫn.

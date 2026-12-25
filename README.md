@@ -2,9 +2,53 @@
 
 Mở **[Battle Space.cmd](Battle%20Space.cmd)** trên máy Windows này hoặc mở [game/project.godot](game/project.godot) bằng Godot 4.8 và nhấn **F5**. Chọn một hành tinh, mức Dễ, Vừa hoặc Khó rồi bắt đầu. Bạn chỉ huy phe xanh. Hạ Commander hoặc Titan đỏ để thắng. **Xem AI đấu** cho phép tiếp quản quân xanh giữa trận.
 
-Để thử ngay, mở **[Thu hai quan.cmd](Thu%20hai%20quan.cmd)** để tiếp quản xưởng tàu trên Oceanis ở phút 2 giây 19 hoặc **[Thu Titan.cmd](Thu%20Titan.cmd)** để tiếp quản Titan trên Cryonis ở phút 9 giây 46. Trò chơi mô phỏng phần đầu trận trước khi trao quyền điều khiển nên có thể cần đợi vài chục giây. Nhấn **C** để chọn Titan rồi nhấp phải lên mặt đất.
+## Commander và trạm sửa chữa
 
-[Chọn hành tinh](art/gameplay/arenas1000.png) · [Đầu trận](art/gameplay/opening1000.png) · [Xưởng đóng tàu](art/gameplay/harbor.png) · [Titan trên Cryonis](art/gameplay/titan.png) · [Robot mới](art/renders/fleet.png)
+[Thử trạm sửa và Zeus](Thu%20tram%20sua.cmd) · [Video từ Godot](art/gameplay/zeus-repair.mp4) · [Chọn Commander](art/gameplay/commander-choice.png)
+
+Dùng hai mũi tên ở góc trên bên phải để xem cặp Commander và Titan. Với tám Titan mới, nhấn **Xem ảnh mô hình Blender** để đổi giữa [ảnh gốc](art/gameplay/commander-zeus.png) và ảnh render mô hình. Trò chơi mặc định dùng Titan gốc. Các mã dòng lệnh 0–7 vẫn chỉ tám Titan có tên, mã 8 chọn bản gốc. Zeus sử dụng trực tiếp bộ mô hình và chân dung từ BattleSpace_CommandHQ và BattleSpace_Zeus. Bảy trụ khác có thiết kế riêng dựa trên bộ khung này.
+
+Nhấp trạm sửa để xem vòng xanh ngọc bán kính 38 m. Mỗi trạm làm một việc trong một thời điểm. Chọn trạm rồi **nhấp phải** vào đồng minh bị hỏng để sửa, công trường để phụ xây hoặc công trình đang nâng cấp để tăng tốc. Tia xanh ngọc chỉ sửa chữa, xanh lam chỉ xây dựng và vàng chỉ nâng cấp. Mỗi nhịp hồi máu tốn 4 điện.
+
+**Alt + kéo** để chọn nhiều trạm rồi nhấp phải vào cùng một mục tiêu. Từng trạm trong tầm cộng thêm sức hỗ trợ độc lập với drone. Hai trạm cấp 1 và một drone trong tầm nâng cấp đạt tốc độ ×7 khi đủ điện. Trạm bám mục tiêu tới khi hết việc, bị đổi lệnh hoặc mục tiêu rời tầm, rồi tự chọn việc gần nhất. Lệnh ngoài tầm giữ nguyên việc cũ. Trạm không tự sửa chính nó. Trạm có thể phụ xây ngay cả khi drone chưa đến. Việc thi công phụ thuộc điện khả dụng.
+
+| Cấp | Máu tối đa | HP mỗi nhịp | Nhịp mỗi giây | Tốc độ phụ xây |
+|---|---:|---:|---:|---:|
+| 1 | 800 | 25 | 1 | ×1 |
+| 2 | 1.600 | 30 | 1,1 | ×1,1 |
+| 3 | 3.200 | 36 | 1,21 | ×1,21 |
+
+Vòng vàng thể hiện tầm bắn đất và mặt nước, xanh dương cho phòng không, xanh nhạt cho lá chắn. Bệ tên lửa có vòng cấm đỏ và vòng tầm tối đa theo mặt cầu. Chọn nhóm hiển thị tối đa 20 đơn vị có vòng tầm.
+
+### Đo khi có hoạt ảnh
+
+Dùng `godot --path game --rendering-method gl_compatibility --resolution 1280x720 --disable-vsync -- --frontline --mixed --planet=0 --titan=0 --seed=731`. Chế độ đo này duy trì máu hai Commander để tránh đo nhầm màn hình kết thúc. Chỉ chế độ đo dùng quy tắc đó. Mỗi lượt 18 giây với 500 quân mỗi phe lúc đầu, camera xoay và zoom 13–3.700 m, quân số giảm theo giao chiến. Gồm năm robot cơ bản, tăng nặng, chiến cơ nặng, siêu thanh và tàu bay. Các nhóm đông sử dụng lưới gộp và giới hạn khớp động ở gần.
+
+| Bản đồ | FPS trung bình | P95 (ms) | Chậm nhất (ms) |
+|---|---:|---:|---:|
+| Terra | 40,4 | 52,6 | 207,9 |
+| Oceanis | 36,5 | 55,2 | 172,7 |
+| Vulkar | 37,7 | 54,2 | 204,8 |
+| Cryonis | 39,2 | 51,8 | 200,5 |
+
+Godot 4.8, Intel Iris Xe trên Windows. Thời gian khung hình P95 thể hiện ngưỡng mà 95% khung hình không vượt quá. Các đợt khựng ngắn vẫn còn.
+
+## Bản mở rộng
+
+Mở [Thu mo rong.cmd](Thu%20mo%20rong.cmd) để điều khiển Thor trên Terra với đủ mười công trình và mười phương tiện mới. Nhấn **N** để xem hạm đội. [Thu Titan.cmd](Thu%20Titan.cmd) mở căn cứ mẫu trên Cryonis. Trong trận thường, dùng hai mũi tên bên cạnh ảnh Titan trước trận và biến hình khi Commander đạt cấp 5.
+
+[Chọn Titan](art/gameplay/expansion-menu.png) · [Căn cứ mẫu](art/gameplay/expansion-base.png) · [Hạm đội](art/gameplay/expansion-sea.png)
+
+- **B** mở xây dựng, **T** mở sản xuất. Lăn chuột trên thanh thẻ hoặc nhấn ‹ › để chuyển trang. Rê chuột xem điện, giá, thời gian và máu. Phím **1–6** theo trang sản xuất hiện tại.
+- **Kéo chuột trái** ưu tiên drone, sau đó quân chiến đấu, cuối cùng công trình. **Alt + kéo** chỉ chọn công trình. **U** nâng các mục đủ điều kiện theo thứ tự chọn trong phạm vi kim loại hiện có.
+- **Kho quặng** và **kho điện** tăng riêng từng trần từ 500. Mỗi kho hoàn thành cộng 100, 150 hoặc 225 ở cấp 1, 2 hoặc 3. Kho bị phá làm mất phần vượt trần. Để trả 675 mỗi loại cho cấp 5, cần hai kho cấp 1 hoặc một kho cấp 3 của mỗi loại.
+- **Vận tải**. Chọn lính bộ trong 16 m rồi nhấp phải vào xe hoặc tàu vận tải. Chọn phương tiện và bấm **Thả quân**. Lính trên xe vẫn tính vào quân số. Tàu sân bay có dây chuyền của xưởng bay.
+- **Tên lửa**. Chọn xưởng tên lửa để đặt chế tạo mỗi quả với 300 kim loại và 400 điện, thời gian cơ bản 90 giây. Mỗi xưởng thêm ba chỗ vào kho chung. Chọn bệ phóng, máy bay tên lửa hoặc tuần dương tên lửa, bấm **Phóng** và chọn điểm cách 100–2.094 m. Chỉ cặp Commander và Titan gốc có tên lửa riêng từ cấp 3. Cả hai dạng dùng chung thời gian hồi và không tốn đạn trong kho.
+- **Titan**. Achilles chắn và phản đòn, Anubis hút điện, Hades đánh diện rộng, Poseidon vượt biển, Vigilante tăng tốc và giáp, Thor đánh sét lan, Wukong phân thân. Zeus chưa có kỹ năng. Để thêm Titan, chép [Titan_Template](Titan_Template) vào `game/assets/titans/` và đổi tên bản sao. Xem [cách thay ảnh, animation và kỹ năng của từng cặp](game/assets/titans/README.md).
+- **Đồ họa**. 28 ảnh gốc dùng trên thẻ và màn hình chọn Titan. [Tệp Blender](art/blender/BattleSpace_Expansion.blend) chứa mô hình low-poly dựng theo ảnh bằng [mã nguồn](art/blender/sources/expansion.py). Mỗi mẫu có ba mức chi tiết. Trên 200 thực thể, robot cơ bản dùng chung lưới đơn giản khi hiện gần. Trên 400, giảm tỷ lệ kết xuất 3D xuống 70%, tắt bóng mặt trời và MSAA. Dưới 300, khôi phục thiết lập thường. Giao diện giữ nguyên độ phân giải.
+- **Mô phỏng**. Godot 4.8 Windows x64 dùng [BattleSpatial](tools/battle_spatial.cpp) khi đông quân. Thêm `--script-grid` sau `--` để dùng lưới GDScript. Lệnh `godot --path game --headless --script res://battle/broadcast.gd -- 0 2200 --titans` chạy cặp Titan theo bản đồ 0–3. Dùng `godot --path game --resolution 1280x720 --disable-vsync -- --frontline --planet=0 --seed=731` để đo khi camera xoay và zoom.
+
+[Kết quả kiểm tra](art/gameplay/expansion-results.md) · [Đầu trận](art/gameplay/expansion-start.png) · [Xưởng đóng tàu](art/gameplay/harbor.png) · [Titan trên Cryonis](art/gameplay/titan.png) · [Robot mới](art/renders/fleet.png)
 
 ## Camera và chế độ xem tự động
 
@@ -12,9 +56,9 @@ Camera bắt đầu ở 68 m và có thể thu phóng từ 13 đến 3.700 m. Đ
 
 ## Phút đầu tiên
 
-1. Bạn có 3 drone, 1 Vanguard và 1 Gemini, cùng 400 kim loại và 240 điện ban đầu. Khi chưa chọn drone, nhấn **Q** rồi chọn một vỉa vàng. Tiếp theo dùng **W** đặt máy phát điện và **E** đặt nhà máy ở hai vị trí trống. Ba drone rảnh sẽ nhận ba việc riêng.
+1. Bạn có 3 drone, 1 Vanguard và 1 Gemini, cùng 500 kim loại và 500 điện ban đầu. Khi chưa chọn drone, nhấn **Q** rồi chọn một vỉa vàng. Tiếp theo dùng **W** đặt máy phát điện và **E** đặt nhà máy ở hai vị trí trống. Ba drone rảnh sẽ nhận ba việc riêng.
 2. Chọn một hoặc nhiều drone bằng chuột trái, giữ Shift hoặc kéo khung. **D** chọn cả đội xây dựng. Đặt công trình hoặc nhấp phải vào công trình dang dở để hỗ trợ. Một nhà máy cần 10 giây thi công với 1 drone, 5 giây với 2 và khoảng 3,33 giây với 3 khi đủ điện. Thời gian bay tính riêng. Drone xếp việc theo hàng đợi: bấm tiếp việc mới khi drone đang bận thì việc đó chờ tới lượt, xong việc này drone tự chuyển sang việc kế tiếp; mục tiêu bị phá hoặc hết việc thì bỏ qua. Nhấp phải đất trống hoặc **S** xóa hàng đợi.
-3. Chọn nhà máy rồi nhấn **1–6** để tạo Vanguard, Skyguard, Earthbreaker, Gemini, Falcon hoặc drone. **T** mở bảng sản xuất. Mỗi xưởng chứa 8 lệnh. Mỗi phe có tối đa 500 đơn vị tính cả drone và hàng đợi. Nếu mất tất cả drone lẫn nhà máy, dùng **Cứu trợ drone** (60 KL) ở bảng Commander.
+3. Chọn nhà máy ở trang đầu rồi nhấn **1–6** để tạo Vanguard, Skyguard, Earthbreaker, Gemini, Falcon hoặc drone. **T** mở bảng sản xuất. Mỗi xưởng chứa 8 lệnh. Mỗi phe có tối đa 500 đơn vị tính cả drone và hàng đợi. Nếu mất tất cả drone lẫn nhà máy, dùng **Cứu trợ drone** (60 KL) ở bảng Commander.
 4. **N** tìm bến gần Commander hoặc chuyển đến một xưởng tàu đã hoàn thành. **R** mở chế độ xây xưởng ở các ký hiệu neo ven bờ. Chọn xưởng rồi nhấn **1–4** để sản xuất Barracuda tuần tra, Manta phòng không, Leviathan pháo tầm xa hoặc Kraken đa năng.
 
 ## Địa hình và kinh tế
@@ -48,21 +92,21 @@ Commander tự cung cấp 1,6 kim loại/giây từ cấp 1 và thêm 1 kim lo�
 
 Commander tự cấp 3 điện/giây ở cấp 1 và thêm 2 điện/giây mỗi lần lên cấp. Từ cấp 1 đến 5, sản lượng lần lượt là 3, 5, 7, 9 và 11 điện/giây, kể cả khi không có máy phát. Titan giữ mức 11 điện/giây. Điện từ máy phát được cộng riêng.
 
-Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bước: đồng hồ nạp đủ số giây của cấp hiện tại, rồi trừ một lần kim loại và điện. Thiếu tài nguyên thì nạp xong vẫn phải chờ và game sẽ nhắc số còn thiếu. Có thể tạm dừng nạp. Nạp liên tục không gián đoạn, mốc sớm nhất lên cấp 5 là phút thứ 18.
+Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bước: đồng hồ nạp đủ số giây của cấp hiện tại, rồi trừ một lần kim loại và điện. Thiếu tài nguyên thì nạp xong vẫn phải chờ và game sẽ nhắc số còn thiếu. Có thể tạm dừng nạp. Nạp liên tục không gián đoạn, mốc sớm nhất lên cấp 5 là phút thứ 12.
 
 | Cấp | Thời gian nạp | Kim loại / điện | Mở khóa |
 | --- | ---: | ---: | --- |
-| 2 | 120 giây | 200 / 200 | Tự hồi 15 HP mỗi giây |
-| 3 | 180 giây | 300 / 300 | Chọn Tên lửa rồi nhấp mục tiêu trong tầm 2.094 m (không bắn được trong bán kính 100 m quanh Commander). Cảnh báo 6 giây. Sát thương tối đa 1.300, giảm về 0 ở bán kính 40 m. Hồi 60 giây. |
-| 4 | 300 giây | 450 / 450 | Tầm pháo thường tăng 50% |
-| 5 | 480 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
+| 2 | 80 giây | 200 / 200 | Tự hồi 15 HP mỗi giây |
+| 3 | 120 giây | 300 / 300 | Riêng Titan gốc, chọn Tên lửa rồi nhấp mục tiêu trong tầm 2.094 m (không bắn được trong bán kính 100 m quanh Commander). Cảnh báo 6 giây. Sát thương tối đa 1.500, giảm về 0 ở bán kính 50 m. Hồi 60 giây. |
+| 4 | 200 giây | 450 / 450 | Tầm pháo thường tăng 50% |
+| 5 | 320 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
 
-Dạng trụ có 7.000 HP và dùng được tên lửa. Titan có 10.000 HP, di chuyển 7 m/s trên đất bằng, tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Hai dạng giữ chung tỷ lệ máu và thời gian hồi.
+Dạng trụ có 7.000 HP. Titan có 10.000 HP, di chuyển 7 m/s trên đất bằng, tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Hai dạng giữ chung tỷ lệ máu và thời gian hồi.
 
 ## Điều khiển
 
 - Nhấp trái, kéo khung hoặc giữ Shift để chọn. **0** chọn quân chiến đấu thông thường, giữ drone ở lại làm việc. Nhấp phải để đi, nhấp vào địch để tấn công, **F** tiến đánh Commander địch, **S** dừng và tự vệ.
-- **Tab** mở toàn cảnh, **Home / End** tìm Commander hai phe, **Space** tìm nhóm đã chọn. Kéo chuột giữa hoặc phải để xoay. Trên màn hình cảm ứng, chạm để chọn hoặc ra lệnh, kéo một ngón để xoay và chụm hai ngón để zoom.
+- **Tab** mở toàn cảnh, **Home / End** tìm Commander hai phe, **Space** tìm nhóm đã chọn. Kéo chuột phải để đi quanh hành tinh. Kéo chuột giữa theo chiều ngang để xoay quanh tâm nhìn, theo chiều dọc để nghiêng camera khi ở gần. **Home** đặt lại góc nhìn chính diện Commander. Trên màn hình cảm ứng, chạm để chọn hoặc ra lệnh, kéo một ngón để xoay và chụm hai ngón để zoom.
 - **P** tạm dừng, **H** hướng dẫn, **M** âm thanh. Đổi tốc độ 1×, 2× hoặc 3× cạnh đồng hồ. **Esc** hủy thao tác, bỏ chọn hoặc tạm dừng.
 
 ## Dữ liệu và mô phỏng
@@ -91,7 +135,7 @@ Chọn **Sân tập** ở màn hình đầu để dùng lại chế độ bắn 
 | Tấn công | Nhấp trái hoặc phải vào bia đỏ. Robot tự đến gần nếu cần |
 | Bắn thử | F chọn bia theo từng hệ vũ khí và dừng khi hạ mục tiêu |
 | Dừng, bỏ chọn | S dừng lệnh đang thực hiện. Esc bỏ chọn nhưng vẫn giữ lệnh |
-| Xoay camera | Kéo chuột giữa, kéo chuột phải hoặc giữ các phím mũi tên |
+| Xoay camera | Kéo giữa ngang để xoay, dọc để nghiêng. Kéo phải hoặc dùng phím mũi tên để đi quanh hành tinh |
 | Âm thanh, trợ giúp, đặt lại | M, H và R |
 
 Trên màn hình cảm ứng ngang, chạm robot để chọn, chạm mặt cầu để di chuyển, chạm bia để bắn. Kéo một ngón để xoay và chụm hai ngón để thu phóng. Các nút dưới màn hình thay thế phím tắt.
