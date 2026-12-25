@@ -1,7 +1,7 @@
 extends RefCounted
 ## The bot can control either side, including offline spectator battles.
 const R = preload("res://battle/rules.gd")
-const SEQUENCE = [0,1,3,4,2,0,3,2,4,1]
+const SEQUENCE = [0,1,3,4,2,R.TANK,3,2,4,1]
 const SITES = [Vector2(-14,-8),Vector2(15,-8),Vector2(0,13),Vector2(11,11),
 	Vector2(-14,11),Vector2(-7,16),Vector2(18,9),Vector2(-17,-15),Vector2(15,-17)]
 var team := 1
@@ -49,6 +49,16 @@ func _plan(sim) -> int:
 		return R.FACTORY
 	if sim.time>240. and power<6:
 		return R.POWER
+	if sim.time>150.:
+		for kind in [R.DEPOT,R.BATTERY]:
+			if sim.building_ids(team,kind,false).size()<2:
+				return kind
+	if sim.time>250. and sim.building_ids(team,R.AIRBASE,false).is_empty():
+		return R.AIRBASE
+	if sim.time>350.:
+		for kind in [R.ARTILLERY,R.FLAK,R.REPAIR,R.SHIELD,R.MISSILEWORKS,R.SILO]:
+			if sim.building_ids(team,kind,false).is_empty():
+				return kind
 	if sim.time>=next_expansion or (raid>=0 and not sim.owners.has(raid)):
 		return R.MINE
 	return -1
@@ -63,10 +73,10 @@ func _claim(sim) -> void:
 		if sim.owners.has(i):
 			continue
 		var p: Vector3 = sim.deposits[i]
-		var d := R.dist(R.HOMES[team],p)
+		var d := R.dist(sim.homes[team],p)
 		if i==raid:
 			d = -1.
-		elif R.dist(R.HOMES[1-team],p)<38.:
+		elif R.dist(sim.homes[1-team],p)<38.:
 			continue
 		elif (offshore and not R.Maps.offshore(i)) or (coast and not R.Maps.coastal(i)):
 			d += 1700.
@@ -84,27 +94,27 @@ func _build(sim,kind: int) -> void:
 		return
 	if kind==R.DOCK:
 		var coast = sim.terrain
-		var nearest: int = coast.dock(R.HOMES[team])
+		var nearest: int = coast.dock(sim.homes[team])
 		var here: Vector3 = coast.points[coast.ports[nearest]]
 		if sim.construct(team,kind,here)=="":
 			return
 		for candidate in coast.ports:
 			var p: Vector3 = coast.points[candidate]
-			if R.dist(R.HOMES[team],p)<320 and sim.construct(team,kind,p)=="":
+			if R.dist(sim.homes[team],p)<320 and sim.construct(team,kind,p)=="":
 				return
 		return
 	if kind==R.FACTORY and not sim.building_ids(team,kind).is_empty():
 		next_outpost = sim.time+65.
 		# Expand on a route that actually reaches the opposing base.
-		var route: PackedVector3Array = sim.nav.path(R.LAND,R.HOMES[team],R.HOMES[1-team])
+		var route: PackedVector3Array = sim.nav.path(R.LAND,sim.homes[team],sim.homes[1-team])
 		for k in range(route.size()/3,0,-1):
 			if sim.construct(team,kind,route[k])=="":
 				return
 	for offset in SITES:
-		if sim.construct(team,kind,R.local(team,offset))=="":
+		if sim.construct(team,kind,sim.local(team,offset))=="":
 			return
 	for i in 30:
-		if sim.construct(team,kind,R.local(team,Vector2.from_angle(i*TAU/30)*21.))=="":
+		if sim.construct(team,kind,sim.local(team,Vector2.from_angle(i*TAU/30)*21.))=="":
 			return
 
 func _raid(sim,army: Array) -> void:
@@ -114,8 +124,8 @@ func _raid(sim,army: Array) -> void:
 	var target := -1
 	for id in sim.building_ids(1-team,R.MINE,false):
 		var mine = sim.bodies[id]
-		var d := R.dist(mine.up,R.HOMES[team])
-		if R.dist(mine.up,R.HOMES[1-team])>38. and d<distance:
+		var d := R.dist(mine.up,sim.homes[team])
+		if R.dist(mine.up,sim.homes[1-team])>38. and d<distance:
 			distance = d
 			target = id
 	if target<0:
@@ -177,7 +187,7 @@ func _command(sim,army: Array) -> void:
 			sim.transform_commander(team)
 	elif cmd.hp<cmd.maximum*.34 and sim.time>=cmd.cooldown:
 		if sim.transform_commander(team)!="" and cmd.mode==R.HOLD:
-			sim.order(team,[cmd.id],R.TRAVEL,R.HOMES[team])
+			sim.order(team,[cmd.id],R.TRAVEL,sim.homes[team])
 	elif sim.time>advance_until:
 		sim.order(team,[cmd.id],R.MARCH,enemy.up)
 		sim.order(team,army.slice(0,6),R.MARCH,enemy.up)
@@ -191,7 +201,17 @@ func think(sim) -> void:
 	var workers: Array = sim.drones(team)
 	if sim.can_rescue(team):
 		sim.train(team,side.commander,R.DRONE)
+	if side.ammo>0:
+		for launch in sim.building_ids(team,R.SILO):
+			if sim.fire_ammo(team,launch,sim.commander(1-team).up)=="":
+				break
+	elif side.metal>=600 and side.power>=600 and sim.commander(team).charge<.8:
+		for shop in sim.building_ids(team,R.MISSILEWORKS):
+			sim.fabricate(team,shop)
 	var plan := _plan(sim)
+	var saving: bool = sim.commander(team).level<5 and sim.commander(team).charge>=.98
+	if saving and plan not in [R.DEPOT,R.BATTERY,R.MINE,R.POWER]:
+		plan = -1
 	var reserve := 0
 	if plan>=0 and not workers.is_empty() and side.sites.size()<3:
 		if side.metal>=R.PRICE[plan]:
@@ -231,14 +251,16 @@ func think(sim) -> void:
 			army.append(id)
 	for id in sim.factories(team):
 		var plant = sim.bodies[id]
-		if not plant.jobs.is_empty():
+		if saving or not plant.jobs.is_empty():
 			continue
 		var sea: bool = plant.kind==R.DOCK
-		var unit: int = R.NAVAL_LINE[fleet%4] if sea else SEQUENCE[counter%SEQUENCE.size()]
+		var unit: int = [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN,R.SUB,R.CARRIER,R.CRUISER][fleet%7] if sea else SEQUENCE[counter%SEQUENCE.size()]
 		if not sea and flyers>aa+1:
 			unit = 1
 		if not sea and workers.size()<3:
 			unit = R.DRONE
+		if plant.kind in [R.AIRBASE,R.CARRIER]:
+			unit = [R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP][counter%3]
 		if sea and fleet>=4 and fleet>counter/3:
 			continue
 		var buffer := 175 if sim.time>58. and not workers.is_empty() else 0
@@ -247,7 +269,7 @@ func think(sim) -> void:
 				fleet += 1
 			else:
 				counter += 1
-	if sim.time>=next_upgrade:
+	if not saving and sim.time>=next_upgrade:
 		for kind in [R.POWER,R.MINE] if side.generation-side.drain<12. else [R.MINE,R.POWER]:
 			for id in sim.building_ids(team,kind):
 				var price: int = sim.upgrade_cost(sim.bodies[id])
