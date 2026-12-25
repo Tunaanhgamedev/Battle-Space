@@ -18,7 +18,7 @@ const FIRST_INLAND := FIRST_SEA+OFFSHORE
 const POOLS = [[0,100,COAST],[100,208,OFFSHORE],[208,492,INLAND-FIRST_COAST]]
 
 static func offshore(i: int) -> bool:
-    return i>=FIRST_SEA and i<FIRST_INLAND
+	return i>=FIRST_SEA and i<FIRST_INLAND
 
 static func coastal(i: int) -> bool:
-    return i>=FIRST_COAST and i<FIRST_SEA
+	return i>=FIRST_COAST and i<FIRST_SEA
