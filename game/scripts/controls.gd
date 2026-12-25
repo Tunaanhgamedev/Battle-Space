@@ -27,6 +27,9 @@ func _key(_event: InputEventKey) -> void:
 func _release(_p: Vector2,_shift: bool,_double: bool,_touch_input: bool) -> void:
 	pass
 
+func _preview_orbit() -> bool:
+	return false
+
 func _input(event: InputEvent) -> void:
 	if not hud:
 		return
@@ -46,7 +49,7 @@ func _input(event: InputEvent) -> void:
 		hud.pointer = event.position
 		var b: int = event.button_index
 		if b==MOUSE_BUTTON_WHEEL_UP or b==MOUSE_BUTTON_WHEEL_DOWN:
-			if event.pressed and not hud.help:
+			if event.pressed and (not hud.help or (_preview_orbit() and hud.action_at(event.position).is_empty())):
 				view.zoom(.84 if b==MOUSE_BUTTON_WHEEL_UP else 1./.84)
 			return
 		if event.pressed:
@@ -63,13 +66,15 @@ func _begin(p: Vector2,kind: int) -> void:
 		pressed = "outside"
 
 func _drag(p: Vector2,relative: Vector2,touch: bool) -> void:
-	if not pressed.is_empty() or hud.help:
+	if not pressed.is_empty() or (hud.help and not _preview_orbit()):
 		return
 	dragged = dragged or p.distance_to(down) > (12. if touch else 6.)
 	if not dragged:
 		return
-	if button==MOUSE_BUTTON_LEFT and not touch:
+	if button==MOUSE_BUTTON_LEFT and not touch and not _preview_orbit():
 		hud.marquee = Rect2(down,p-down).abs()
+	elif button==MOUSE_BUTTON_MIDDLE and not touch and not _preview_orbit():
+		view.turn(relative)
 	else:
 		view.drag(relative)
 
@@ -90,7 +95,7 @@ func _touch(event: InputEvent) -> void:
 				multi = false
 				button = 0
 	elif fingers.has(event.index):
-		if fingers.size()==2 and not hud.help:
+		if fingers.size()==2 and (not hud.help or _preview_orbit()):
 			var other: Vector2 = fingers.values()[1 if fingers.keys()[0]==event.index else 0]
 			view.zoom(maxf(1.,other.distance_to(fingers[event.index]))/maxf(1.,other.distance_to(event.position)))
 		elif not multi:
