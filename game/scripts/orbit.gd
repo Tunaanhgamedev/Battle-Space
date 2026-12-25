@@ -9,6 +9,8 @@ var axes := Basis.IDENTITY
 var distance := HOME
 var desired := HOME
 var framing := Vector3.ZERO
+var heading := Vector3.ZERO
+var manual_elevation := -1.0
 
 func _init(cam: Camera3D) -> void:
 	camera = cam
@@ -16,6 +18,7 @@ func _init(cam: Camera3D) -> void:
 	update(0.0)
 
 func home() -> void:
+	manual_elevation = -1.0
 	framing = Vector3.ZERO
 	axes = Basis.IDENTITY
 	distance = HOME
@@ -25,7 +28,10 @@ func home() -> void:
 func zoom(factor: float) -> void:
 	desired = clampf(desired*factor, 13.0,FAR)
 
-func focus(normal: Vector3, wide: bool) -> void:
+func focus(normal: Vector3, wide: bool, front := Vector3.ZERO) -> void:
+	heading = front
+	if not front.is_zero_approx():
+		manual_elevation = -1.0
 	framing = normal.normalized()
 	desired = HOME if wide else 20.0
 
@@ -35,19 +41,37 @@ func pan(delta: Vector2) -> void:
 	if step.length_squared() > 0.0:
 		axes = axes.rotated(axes.y.cross(step).normalized(),step.length()/Sim.R).orthonormalized()
 
+func turn(delta: Vector2) -> void:
+	framing = Vector3.ZERO
+	var size := camera.get_viewport().get_visible_rect().size
+	axes = axes.rotated(axes.y,-TAU*delta.x/size.x).orthonormalized()
+	if delta.y != 0.0 and distance < 350.0:
+		manual_elevation = clampf(_elevation() + 120.0*delta.y/size.y,25.0,90.0)
+
+func _elevation() -> float:
+	if manual_elevation >= 0.0:
+		return manual_elevation
+	return lerpf(50,90,smoothstep(34,110,distance))
+
 func drag(delta: Vector2) -> void:
 	var size := camera.get_viewport().get_visible_rect().size
 	pan(-delta * distance*.9/size.y)
 
 func update(delta: float) -> void:
 	distance = lerpf(distance,desired,1.0-exp(-delta*12.0))
-	if not framing.is_zero_approx():
+	if not framing.is_zero_approx() and not heading.is_zero_approx():
+		var target := Sim.frame(framing,heading)
+		axes = axes.slerp(target,1.0-exp(-delta*8.0)).orthonormalized()
+		if axes.y.distance_squared_to(target.y) < 1e-9 and axes.z.distance_squared_to(target.z) < 1e-7:
+			axes = target
+			framing = Vector3.ZERO
+	elif not framing.is_zero_approx():
 		var angle := axes.y.angle_to(framing)
 		var axis := axes.y.cross(Sim.tangent(axes.y,framing)).normalized()
 		axes = axes.rotated(axis,angle*(1.0-exp(-delta*8.0))).orthonormalized()
 		if angle < .001:
 			framing = Vector3.ZERO
-	var elevation := deg_to_rad(lerpf(50,90,smoothstep(34,110,distance)))
+	var elevation := deg_to_rad(lerpf(_elevation(),90.0,smoothstep(110,350,distance)))
 	var view := axes.rotated(axes.x,-elevation)
 	camera.global_transform = Transform3D(view, axes.y*(Sim.R + (terrain.sample(axes.y).y if terrain else 0.)) + view.z*distance)
 
