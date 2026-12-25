@@ -7,6 +7,8 @@ const Art = preload("res://battle/presentation.gd")
 const StrikeZone = preload("res://battle/strike_zone.gd")
 const RangeRings = preload("res://battle/range_rings.gd")
 const UpgradeTimers = preload("res://battle/upgrade_timers.gd")
+const Landing = preload("res://battle/landing.gd")
+const DROP_SECONDS := 3.2
 const STEP := .05
 var timers := UpgradeTimers.new()
 var rings := RangeRings.new()
@@ -19,6 +21,7 @@ var elapsed := 0.0
 var observer: RefCounted
 var tour := false
 var frontline := false
+var mixed := false
 var center := Vector3.ZERO
 var frame_times := PackedFloat64Array()
 var last_frame := 0
@@ -28,6 +31,101 @@ var turns := 0
 var launches := [0,0]
 var zoom_bounds := Vector2(2000.,0.)
 var loaded_map := -1
+var preview_hold := 0.0
+var homes: Array = []      # điểm hạ cánh đã chọn: [ta, địch]. Rỗng = vị trí mặc định
+var pad_cache := {}        # điểm hạ cánh đã tính cho từng hành tinh
+var drop_time := 0.0
+var touched := false
+
+func _preview_orbit() -> bool:
+	return board!=null and board.page in ["start","story","landing"]
+
+func _input(event: InputEvent) -> void:
+	if board and board.page=="" and event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and board.buttons.get("strip",Rect2()).has_point(event.position):
+		board.scroll_cards(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1)
+		return
+	super._input(event)
+	if _preview_orbit():
+		if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN] and hud.action_at(event.position).is_empty():
+			view.desired = clampf(view.desired,_closest(),Orbit.FAR)
+			preview_hold = 2.5
+		elif dragged and (event is InputEventMouseMotion or event is InputEventScreenDrag):
+			preview_hold = 2.5
+			
+func _closest() -> float:
+	return 700. if board.page=="landing" else 1850.
+
+# Đặt camera nhìn căn cứ xanh, hướng về phía địch ở trên màn hình.
+func _view_base() -> void:
+	var here: Vector3 = state.homes[0]
+	view.axes = Sim.frame(here,-Sim.tangent(here,state.homes[1]))
+	view.framing = Vector3.ZERO
+
+func _open_landing() -> void:
+	if not pad_cache.has(board.planet):
+		pad_cache[board.planet] = Landing.pads(state)
+	board.pads = pad_cache[board.planet]
+	board.pad = -1
+	_page("landing")
+	view.focus(board.pads[0][0],true)
+	view.desired = 1500.
+
+func _pick_pad(i: int) -> void:
+	if i<0 or i>=board.pads.size():
+		return
+	board.pad = i
+	view.focus(board.pads[i][0],true)
+	view.desired = 1100.
+	audio.cue("select")
+
+func _start_drop() -> void:
+	drop_time = 0.0
+	touched = false
+	view.camera.h_offset = 0.
+	_view_base()
+	view.distance = 240.
+	view.desired = 240.
+	view.update(0.)
+	audio.cue("artillery")
+
+func _drop(dt: float) -> void:
+	drop_time += dt
+	var t := clampf(drop_time/DROP_SECONDS,0.,1.)
+	view.distance = lerpf(240.,Orbit.HOME,smoothstep(0.,1.,t))
+	view.desired = view.distance
+	view.update(dt)
+	art.update(dt,selected,-1,1.)
+	var leader: int = state.sides[0].commander
+	# Quân và drone chỉ xuất hiện sau khi Commander chạm đất.
+	if t<1.:
+		for id in state.sides[0].units:
+			art.models[id].node.visible = false
+			if art.models[id].has("beam"):
+				art.models[id].beam.visible = false
+		var up: Vector3 = state.homes[0]
+		var node: Node3D = art.models[leader].node
+		if node.visible:
+			node.position += up*110.*(1.-t)*(1.-t)
+			art._flash(node.position-up*.6,art.amber,1.3*(1.-t)+.4,.3,-up*14.)
+			art._flash(node.position-up*1.4,art.exhaust,1.8*(1.-t)+.5,.7,-up*6.)
+	elif not touched:
+		touched = true
+		audio.cue("burst")
+		var ground: Vector3 = art.models[leader].node.position
+		var side := Sim.tangent(state.homes[0],Vector3.RIGHT)
+		for i in 18:
+			var out := side.rotated(state.homes[0],i*TAU/18)
+			art._flash(ground+out*3.5,art.exhaust,1.3,.8,out*9.)
+	if drop_time>=DROP_SECONDS+.7:
+		_end_drop()
+
+func _end_drop() -> void:
+	view.distance = Orbit.HOME
+	view.desired = Orbit.HOME
+	_view_base()
+	view.update(0.)
+	_page("")
+	board.notify("Commander đã hạ cánh. Căn cứ đã được thiết lập.",3.0)
 
 func _ready() -> void:
 	view = Orbit.new($TacticalCamera)
@@ -43,6 +141,8 @@ func _ready() -> void:
 	var options := OS.get_cmdline_user_args()
 	var skip := 0
 	for option in options:
+		if option.begins_with("--titan="):
+			board.variant = clampi(int(option.get_slice("=",1)),0,R.TITANS.size()-1)
 		if option.begins_with("--planet="):
 			board.planet = clampi(int(option.get_slice("=",1)),0,3)
 		if option.begins_with("--at="):
@@ -53,13 +153,57 @@ func _ready() -> void:
 	for option in options:
 		if option.begins_with("--seed="):
 			seed(int(option.get_slice("=",1)))
-	_new_game("" if watch or "--play" in options else "start",watch,skip)
+	_new_game("" if watch or "--play" in options or "--arsenal" in options else "start",watch,skip)
+	if "--arsenal" in options:
+		_arsenal()
 	if watch and "--takeover" in options:
 		_action("control")
 	if watch and "--harbor" in options:
 		_harbor(true)
 	elif watch and "--factory" in options:
 		_production()
+
+# Optional playable demonstration, separate from the normal starting economy.
+func _arsenal() -> void:
+	var o: Vector3 = state.homes[0]
+	for i in 10:
+		var p := Sim.point_on_sphere(o,Vector3((i%5-2)*8.3,0.,9.+floori(i/5.)*9.))
+		state._spawn(0,R.SILO+i,p)
+	for i in 6:
+		state._spawn(0,R.TRUCK+i,Sim.point_on_sphere(o,Vector3(-15.+6.*i,0.,-14.)))
+	var port := state.terrain.dock(o)
+	var coast := state.terrain.points[state.terrain.ports[port]]
+	var yard: State.Body = state.bodies[state._spawn(0,R.DOCK,coast)]
+	yard.port = port
+	for i in 4:
+		var p := state._rally_point(yard,R.CRUISER+i)
+		if not p.is_zero_approx():
+			state._spawn(0,R.CRUISER+i,p)
+	state.commander(0).level = 5
+	state._income(0)
+	state.transform_commander(0)
+	if "--workshop" in OS.get_cmdline_user_args():
+		# A playable repair demonstration, isolated from normal matches.
+		board.inspected = state.building_ids(0,R.REPAIR).front()
+		for kind in [R.SHIELD,R.DEPOT,R.AIRBASE]:
+			var damaged: State.Body = state.bodies[state.building_ids(0,kind).front()]
+			damaged.hp *= .4
+		state._spawn(0,R.POWER,Sim.point_on_sphere(o,Vector3(8.,0.,26.)),true)
+		state.upgrade(0,state.building_ids(0,R.BATTERY).front())
+		view.pan(Vector2(8.,10.))
+	else:
+		state.commander(0).transition = .001
+	view.pan(Vector2(0,4.2))
+	view.distance = 72.
+	view.desired = 72.
+	view.update(0.)
+	board.offsets[0] = 1
+	if "--workshop" in OS.get_cmdline_user_args():
+		board.notify("Nhấp phải để đổi việc  •  Trạm chắn bị hỏng  /  Máy phát đang xây  /  Kho điện đang nâng cấp",6.)
+	else:
+		board.notify("Kho mẫu  •  N xem hạm đội  •  Alt + kéo để nâng cấp hàng loạt",5.)
+	if "--harbor" in OS.get_cmdline_user_args():
+		_harbor(true)
 
 func _harbor(instant:=false) -> void:
 	var docks := state.building_ids(0,R.DOCK)
@@ -85,6 +229,12 @@ func _harbor(instant:=false) -> void:
 func _step_match() -> void:
 	if observer:
 		observer.think(state)
+	# The mixed benchmark puts both leaders in the firing line. Keep combat
+	# running for the whole sample instead of measuring the end screen.
+	if frontline and mixed:
+		for team in 2:
+			var cmd := state.commander(team)
+			cmd.hp = cmd.maximum
 	state.tick(STEP)
 
 func _new_game(page: String,watch:=false,skip:=0) -> void:
@@ -101,19 +251,33 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 			child.queue_free()
 		Planet.new().build($Planet,true,atlas,board.planet)
 	view.terrain = atlas
-	state = State.new(board.level,board.planet,atlas)
+	state = State.new(board.level,board.planet,atlas,homes)
+	state.sides[0].variant = board.variant
+	state.sides[1].variant = (board.variant+board.planet+1)%R.TITANS.size()
+	board.group.clear()
+	board.offsets = [0,0]
+	board.launcher = -1
 	if frontline:
-		var route := state.nav.path(R.LAND,R.HOMES[0],R.HOMES[1])
+		var route := state.nav.path(R.LAND,state.homes[0],state.homes[1])
 		center = route[route.size() >> 1]
-		var right := Sim.tangent(center,R.HOMES[1])
+		var right := Sim.tangent(center,state.homes[1])
 		var across := center.cross(right)
+		mixed = "--mixed" in OS.get_cmdline_user_args()
+		var roster := [0,1,2,3,4,R.TANK,R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP]
 		for team in 2:
 			var dir := right if team else -right
+			if mixed:
+				var cmd := state.commander(team)
+				cmd.up = Sim.point_on_sphere(center,dir*14.)
+				cmd.altitude = state.terrain.sample(cmd.up).y
+				cmd.level = 5
+				cmd.forward = Sim.tangent(cmd.up,center)
+				state.transform_commander(team)
 			for i in 6000:
 				if state.sides[team].units.size()>=R.LIMIT:
 					break
 				var pos := Sim.point_on_sphere(center,dir*(6.+4.5*floori(i/40.))+across*(i%40-19.5)*4.5)
-				var kind := i%5
+				var kind: int = roster[i%roster.size()] if mixed else i%5
 				if state.nav.valid(R.layer(kind),pos):
 					var id := state._spawn(team,kind,pos)
 					var unit: State.Body = state.bodies[id]
@@ -121,7 +285,7 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 					unit.goal = center
 					unit.path = state.nav.path(unit.layer,pos,center)
 		state.fired.connect(func(_id,_channel,_target,_seconds): shots+=1)
-		print("FRONT ",R.PLANETS[state.planet]," units=",state.sides[0].units.size(),"/",state.sides[1].units.size())
+		print("FRONT ",R.PLANETS[state.planet]," native=",state.use_spatial," units=",state.sides[0].units.size(),"/",state.sides[1].units.size())
 	if tour:
 		state.strike.connect(func(_origin: Vector3, _target: Vector3, team: int):
 			launches[team] += 1)
@@ -140,6 +304,7 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 	rings.reset()
 	timers.reset()
 	art = Art.new(state,$Units,$Effects,audio,view)
+	art.group = board.group
 	state.message.connect(_message)
 	state.removed.connect(_removed)
 	board.state = state
@@ -154,13 +319,19 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 	elapsed = 0.0
 	view.camera.h_offset = 0.
 	view.home()
+	if not homes.is_empty():
+		_view_base()
+		view.update(0.)
 	_page(page)
 	if page=="start":
-		view.camera.h_offset = -1190.
+		view.camera.h_offset = -315.
 		view.distance = 3060.
 		view.desired = 3060.
+		preview_hold = 0.0
 		view.pan(Vector2(680,456))
 		view.update(0)
+	elif page=="drop":
+		_start_drop()
 	elif watch:
 		var up := state.commander(0).up
 		view.axes = Sim.frame(up,Vector3.BACK)
@@ -182,6 +353,10 @@ func _message(text: String) -> void:
 
 func _removed(id: int) -> void:
 	selected.erase(id)
+	board.group.erase(id)
+	if board.launcher==id:
+		board.aiming = false
+		board.launcher = -1
 	if board.inspected==id:
 		board.inspected = -1
 	if board.factory==id:
@@ -199,7 +374,17 @@ func _physics_process(dt: float) -> void:
 			audio.cue("select" if state.winner==0 else "burst")
 			return
 
+var dense := false
+@onready var normal_msaa := get_viewport().msaa_3d
 func _process(dt: float) -> void:
+	var count := state.bodies.size() if state else 0
+	if (dense and count<300) or (not dense and count>400):
+		dense = not dense
+		get_viewport().scaling_3d_scale = .7 if dense else 1.
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if dense else normal_msaa
+	var sun := get_node_or_null("Planet/KeyLight") as DirectionalLight3D
+	if sun and sun.shadow_enabled==dense:
+		sun.shadow_enabled = not dense
 	if frontline:
 		var now := Time.get_ticks_usec()
 		if last_frame:
@@ -214,10 +399,10 @@ func _process(dt: float) -> void:
 		view.desired = view.distance
 		zoom_bounds.x = minf(zoom_bounds.x,view.distance)
 		zoom_bounds.y = maxf(zoom_bounds.y,view.distance)
-		if seconds>=18.:
+		if seconds>=18. or state.winner>=0:
 			frame_times.sort()
 			var n := frame_times.size()
-			print("STATS zoom=",zoom_bounds," fps=",snappedf(n/seconds,.1)," p95_ms=",frame_times[int(n*.95)]," max_ms=",frame_times[-1]," sim_s=",state.time," shots=",shots," units=",state.sides[0].units.size()+state.sides[1].units.size())
+			print("STATS zoom=",zoom_bounds," fps=",snappedf(n/seconds,.1)," p95_ms=",frame_times[int(n*.95)]," max_ms=",frame_times[-1]," winner=",state.winner," sim_s=",state.time," shots=",shots," units=",state.sides[0].units.size()+state.sides[1].units.size())
 			set_process(false)
 			get_tree().quit()
 			return
@@ -242,10 +427,10 @@ func _process(dt: float) -> void:
 		view.update(.4)
 		var cmd := state.commander(0)
 		# Preview the targeting overlay during the last seconds of cooldown.
-		board.aiming = cmd.level>=3 and not cmd.titan and cmd.missile<=state.time+8.
+		board.aiming = state.sides[0].variant==R.CLASSIC and cmd.level>=3 and cmd.skill_time<=state.time+8.
 		board.pointer = board.size*.5
 		board.aim = view.pick(board.pointer) if board.aiming else Vector3.ZERO
-		zone.refresh(cmd,state.terrain,board.aiming)
+		zone.refresh(cmd,state.terrain,board.missile_zone())
 		zoom_bounds.x = minf(zoom_bounds.x,view.distance)
 		zoom_bounds.y = maxf(zoom_bounds.y,view.distance)
 		turns += 1
@@ -253,10 +438,20 @@ func _process(dt: float) -> void:
 			print("ORBIT ",R.PLANETS[state.planet]," seconds=",state.time," zoom=",zoom_bounds)
 		art.update(1.,selected,-1,1.)
 		return
+	if board.page=="drop":
+		_drop(dt)
+		return
 	if board.help:
-		if board.page=="start":
-			view.pan(Vector2(19.*dt,0))
+		if _preview_orbit():
+			if (dragged and button!=0) or not fingers.is_empty():
+				preview_hold = 2.5
+			elif preview_hold>0.0:
+				preview_hold = maxf(0.0,preview_hold-dt)
+			elif board.page!="landing":
+				view.pan(Vector2(19.*dt,0))
+			view.desired = clampf(view.desired,_closest(),Orbit.FAR)
 			view.update(dt)
+			view.camera.h_offset = (-315. if board.page=="start" else -1190.)*((Sim.R+view.distance)/(Sim.R+3060.))
 		art.update(0.,selected,-1,0.)
 		return
 	var arrows := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
@@ -267,8 +462,8 @@ func _process(dt: float) -> void:
 	if board.placing>=0 and board.action_at(board.pointer)=="":
 		board.preview = state.placement(0,board.placing,_site_point(board.pointer))
 	board.aim = view.pick(board.pointer) if board.aiming else Vector3.ZERO
-	zone.refresh(state.commander(0),state.terrain,board.aiming)
-	rings.refresh(state,selected)
+	zone.refresh(board.aiming_body(),state.terrain,board.missile_zone())
+	rings.refresh(state,selected,board.inspected,board.group)
 	timers.refresh(state)
 	art.preview(board.placing,board.preview)
 	art.update(dt*board.speed,selected,board.inspected,board.speed)
@@ -297,6 +492,7 @@ func _site_point(pixel: Vector2) -> Vector3:
 	return view.pick(pixel)
 
 func _select(ids: Array,shift:=false) -> void:
+	board.group.clear()
 	if not shift:
 		selected.clear()
 	for id in ids:
@@ -323,6 +519,7 @@ func _locate() -> void:
 		view.desired = maxf(view.desired,minf(Orbit.FAR,average.angle_to(state.bodies[id].up)*Sim.R*3.))
 
 func _place(kind: int) -> void:
+	board.group.clear()
 	board.show_units = false
 	board.aiming = false
 	board.placing = -1 if board.placing==kind else kind
@@ -345,6 +542,9 @@ func _build(p: Vector2) -> void:
 	audio.cue("order")
 
 func _production(cycle:=false) -> void:
+	board.group.clear()
+	if cycle:
+		board.offsets[1] = 0
 	board.aiming = false
 	board.show_units = true
 	board.placing = -1
@@ -367,9 +567,9 @@ func _train(kind: int,from_commander:=false) -> void:
 	_production()
 	var target := board.factory
 	# Drone làm được ở cả hai loại xưởng, nên giữ nguyên xưởng đang chọn.
-	if target>=0 and kind!=R.DRONE and (state.bodies[target].kind==R.DOCK)!=(kind in R.NAVAL_LINE):
+	if target>=0 and kind not in R.line(state.bodies[target].kind):
 		var compatible := state.building_ids(0,R.DOCK if kind in R.NAVAL_LINE else R.FACTORY)
-		if not compatible.is_empty():
+		if not compatible.is_empty() and kind in R.line(state.bodies[compatible.front()].kind):
 			target = compatible.front()
 			board.factory = target
 			board.inspected = target
@@ -412,9 +612,9 @@ func _demolish() -> void:
 		return
 	board.notify("Đang tháo dỡ %s (%ds)." % [building_name,ceili(state.demolish_seconds(target))])
 	audio.cue("select")
-
+	
 func _combatants() -> Array:
-	return state.sides[0].units.filter(func(id):return state.bodies[id].kind!=R.DRONE)
+	return state.sides[0].units.filter(func(id):return state.bodies[id].kind!=R.DRONE and state.bodies[id].riding<0)
 
 func _march() -> void:
 	if selected.is_empty():
@@ -430,8 +630,18 @@ func _march() -> void:
 func _action(id: String) -> void:
 	if observer and id not in ["start","menu","range","guide","back","pause","speed","sound","home","enemy","player_hp","ai_hp","focus","planet","control","all","harbor","produce","next","build"]:
 		return
+	if id=="togglepair":
+		board.reference = not board.reference
+		return
+	if id in ["prevhero","nexthero"]:
+		board.variant = posmod(board.variant+(1 if id=="nexthero" else -1),R.TITANS.size())
+		return
+	if id in ["prevlist","nextlist"]:
+		board.scroll_cards(1 if id=="nextlist" else -1)
+		return
 	if id.begins_with("map"):
 		board.planet = int(id.trim_prefix("map"))
+		homes = []
 		if loaded_map!=board.planet:
 			_new_game("start")
 		return
@@ -445,23 +655,37 @@ func _action(id: String) -> void:
 	if id.begins_with("unit"):
 		_train(int(id.trim_prefix("unit")))
 		return
+	if id.begins_with("pad") or id.begins_with("pin"):
+		_pick_pad(int(id.substr(3)))
+		return
 	match id:
 		"start":
 			if board.page=="pause":
 				_page("")
-			elif board.page=="start" and state.difficulty==board.level:
-				view.camera.h_offset = 0.
-				view.home()
-				_page("")
+			elif board.page=="start":
+				_page("story")
 			else:
 				_new_game("")
 			audio.cue("order")
-		"watch": _new_game("",true)
+		"choose":
+			_open_landing()
+			audio.cue("order")
+		"tostory": _page("story")
+		"land":
+			if board.pad>=0:
+				homes = board.pads[board.pad].duplicate()
+				_new_game("drop")
+		"skip": _end_drop()
+		"watch":
+			homes = []
+			_new_game("",true)
 		"control":
 			observer = null
 			board.watching = false
 			board.notify("Bạn đang chỉ huy phe xanh.")
-		"menu": _new_game("start")
+		"menu":
+			homes = []
+			_new_game("start")
 		"range": get_tree().change_scene_to_file("res://range.tscn")
 		"guide":
 			previous = board.page
@@ -482,9 +706,24 @@ func _action(id: String) -> void:
 		"harbor": _harbor()
 		"cancel": _cancel()
 		"demolish": _demolish()
-		"home","player_hp": view.focus(state.commander(0).up,true)
+		"home","player_hp":
+			var commander = state.commander(0)
+			view.focus(commander.up,true,commander.forward)
 		"enemy","ai_hp": view.focus(state.commander(1).up,true)
+		"fabricate": _message(state.fabricate(0,board.inspected))
+		"salvo":
+			var source: int = board.inspected if board.inspected>=0 else selected[0]
+			board.aiming = not board.aiming or board.launcher != source
+			board.launcher = source
+			board.placing = -1
+		"unload":
+			if selected.size()==1:
+				var n := state.unload(0,selected[0])
+				_message("Đã thả %d đơn vị" % n if n else "Cần đất trống gần phương tiện.")
 		"upgrade":
+			if not board.group.is_empty():
+				_message(state.upgrade_group(0,board.group))
+				return
 			if board.show_units and state.bodies.has(board.factory):
 				board.inspected = board.factory
 			var error := state.upgrade(0,board.inspected)
@@ -503,10 +742,16 @@ func _action(id: String) -> void:
 		"charge":
 			var cmd := state.commander(0)
 			cmd.paused = not cmd.paused
-		"missile":
-			board.aiming = not board.aiming
+		"skill":
 			board.placing = -1
 			board.status_left = 0.
+			board.aiming = not board.aiming or board.launcher >= 0
+			board.launcher = -1
+			if state.sides[0].skill.mode == R.Skill.Mode.INSTANT:
+				board.aiming = false
+				var issue := state.use_skill(0)
+				if not issue.is_empty():
+					_message(issue)
 		"morph":
 			var err := state.transform_commander(0)
 			if err!="":
@@ -540,6 +785,24 @@ func _key(event: InputEventKey) -> void:
 		if key in [KEY_ESCAPE,KEY_H,KEY_F1]:
 			_action("back")
 		return
+	if board.page=="story":
+		if key in [KEY_ENTER,KEY_KP_ENTER]:
+			_action("choose")
+		elif key==KEY_ESCAPE:
+			_action("menu")
+		return
+	if board.page=="landing":
+		if key>=KEY_0 and key<=KEY_9:
+			_pick_pad(posmod(key-KEY_1,10))
+		elif key in [KEY_ENTER,KEY_KP_ENTER]:
+			_action("land")
+		elif key==KEY_ESCAPE:
+			_action("tostory")
+		return
+	if board.page=="drop":
+		if key in [KEY_ENTER,KEY_KP_ENTER,KEY_ESCAPE,KEY_SPACE]:
+			_action("skip")
+		return
 	if board.page!="end" and key in [KEY_H,KEY_F1]:
 		_action("guide")
 		return
@@ -554,16 +817,17 @@ func _key(event: InputEventKey) -> void:
 			board.aiming = false
 		elif board.placing>=0:
 			board.placing = -1
-		elif not selected.is_empty() or board.inspected>=0:
+		elif not selected.is_empty() or board.inspected>=0 or not board.group.is_empty():
 			_select([])
 		else:
 			_action("pause")
 	elif key>=KEY_1 and key<=KEY_6 and not observer:
 		var line := board.lineup()
+		if board.show_units:
+			line = line.slice(board.offsets[1]*6,board.offsets[1]*6+6)
 		if key-KEY_1<line.size():
 			_train(line[key-KEY_1])
-		elif key-KEY_1==line.size() and board.show_units and state.bodies.has(board.factory) and state.bodies[board.factory].kind==R.DOCK:
-			_train(R.DRONE)
+
 	else:
 		var shortcuts := {KEY_U:"upgrade",KEY_N:"harbor",KEY_R:"site10",KEY_D:"workers",KEY_C:"leader",KEY_Q:"site6",KEY_W:"site7",KEY_E:"site8",KEY_B:"build",KEY_T:"produce",
 			KEY_F:"attack",KEY_S:"stop",KEY_HOME:"home",KEY_END:"enemy",KEY_TAB:"planet",
@@ -580,12 +844,33 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 		return
 	if dragged:
 		if board.marquee.has_area():
-			var ids := []
-			for id in state.sides[0].units:
-				var pt: Vector3 = state.bodies[id].center()
-				if view.visible(pt) and board.marquee.has_point(view.screen(pt)):
-					ids.append(id)
-			_select(ids,shift)
+			var workers := []
+			var army := []
+			var structures := []
+			for id in state.sides[0].units+state.sides[0].buildings:
+				var obj: State.Body = state.bodies[id]
+				var pt := obj.center()
+				if obj.riding>=0 or not view.visible(pt) or not board.marquee.has_point(view.screen(pt)):
+					continue
+				if R.building(obj.kind):
+					structures.append(id)
+				elif obj.kind==R.DRONE:
+					workers.append(id)
+				else:
+					army.append(id)
+			if Input.is_key_pressed(KEY_ALT) or (workers.is_empty() and army.is_empty()):
+				selected.clear()
+				board.inspected = -1
+				board.show_units = false
+				board.placing = -1
+				if not shift:
+					board.group.clear()
+				for id in structures:
+					if not board.group.has(id):
+						board.group.append(id)
+			else:
+				_select(workers if not workers.is_empty() else army,shift)
+				board.show_units = false
 		board.marquee = Rect2()
 		return
 	if board.help or b==MOUSE_BUTTON_MIDDLE:
@@ -598,7 +883,7 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 		var aimed := _pick_body(p)
 		if aimed and aimed.team==1:
 			target = aimed.up
-		var issue := state.launch(0,target)
+		var issue := state.use_skill(0,target) if board.launcher<0 else state.fire_ammo(0,board.launcher,target)
 		if issue=="":
 			board.aiming = false
 		else:
@@ -613,6 +898,11 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 	var item := _pick_body(p)
 	if observer:
 		return
+	if item and item.team==0 and b==MOUSE_BUTTON_RIGHT:
+		var stations := board.station_selection()
+		if not stations.is_empty():
+			_message(state.direct_stations(0,stations,item.id))
+			return
 	if item and not item.complete() and item.team==0 and (touch or b==MOUSE_BUTTON_RIGHT):
 		var count := state.assist(0,selected,item.id)
 		if count>0:
@@ -620,6 +910,12 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 			board.notify("%d drone hỗ trợ thi công." % count)
 			return
 	if item and item.team==0 and item.complete() and (touch or b==MOUSE_BUTTON_RIGHT):
+		if item.seats()>0 and not selected.is_empty() and item.id not in selected:
+			var loaded := state.load_troops(0,item.id,selected)
+			_message("Đã đón %d đơn vị." % loaded if loaded else "Cần lính bộ trong phạm vi 16 m và chỗ trống.")
+			if loaded:
+				_select([item.id])
+			return
 		var fixers := state.repair(0,selected,item.id)
 		if fixers>0:
 			if item.upgrading:
@@ -637,14 +933,24 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 			board.designate(item.center(),true)
 			audio.cue("order")
 	elif item and b==MOUSE_BUTTON_LEFT:
-		if item.mobile() or item.kind==R.COMMANDER:
+		board.group.clear()
+		if item.kind==R.CARRIER:
 			_select([item.id],shift)
-			if item.kind==R.DRONE:
+			board.factory = item.id
+			_production()
+		elif item.mobile() or item.kind==R.COMMANDER:
+			_select([item.id],shift)
+			if item.kind!=R.DRONE:
+				board.show_units = false
+			else:
 				board.show_units = false
 				board.notify("Đặt công trình hoặc nhấp phải vào một công trình đang xây để hỗ trợ.")
 		else:
+			if item.kind==R.REPAIR:
+				selected.clear()
+				board.status_left = 0.
 			board.inspected = item.id
-			if item.kind in [R.FACTORY,R.DOCK] and item.complete():
+			if item.kind in R.PLANTS and item.complete():
 				board.factory = item.id
 				_production()
 				var drone_key := " • Phím 5 để tạo drone" if item.kind==R.DOCK else ""
@@ -671,6 +977,8 @@ func _pick_body(pixel: Vector2) -> State.Body:
 	var best: State.Body
 	var distance := INF
 	for b: State.Body in state.bodies.values():
+		if b.riding>=0:
+			continue
 		var p := b.center()
 		if not view.visible(p) or not view.camera.is_position_in_frustum(p):
 			continue
