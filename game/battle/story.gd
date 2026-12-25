@@ -1,0 +1,28 @@
+extends RefCounted
+## Cốt truyện từng hành tinh, cùng thứ tự với Maps.NAMES. Sửa lời ở đây.
+const CHAPTERS = [
+	{"title":"Chương 1: Mảnh đất cuối cùng",
+	"intro":["Terra từng là vựa sống của cả hệ sao. Rồi quân đoàn đỏ kéo đến, cắm mỏ khắp đồng bằng và hút cạn lòng đất.",
+		"Trạm liên lạc cuối cùng chỉ kịp gửi một tín hiệu. Bạn là Commander được thả xuống để đáp lại nó."],
+	"goal":"Dựng căn cứ, giành lại các vỉa khoáng và hạ Commander đỏ.",
+	"win":"Đồng bằng Terra đã yên. Nhưng trong lõi Commander địch có một tọa độ: đại dương Oceanis.",
+	"lose":"Tín hiệu từ Terra tắt hẳn. Quân đỏ tiếp tục đào sâu vào lòng đất."},
+	{"title":"Chương 2: Eo biển câm lặng",
+	"intro":["Dưới đại dương Oceanis là kho năng lượng đủ nuôi cả một hạm đội. Quân đỏ đã đến trước và phong tỏa các eo biển.",
+		"Ai làm chủ mặt nước sẽ làm chủ hành tinh. Hãy dựng xưởng tàu trước khi biển bị khóa kín."],
+	"goal":"Chiếm mỏ ngoài khơi, giữ đường biển và hạ Commander đỏ.",
+	"win":"Biển đã mở. Nhật ký hạm đội đỏ nhắc tới một lò rèn đang rực cháy trên Vulkar.",
+	"lose":"Sóng Oceanis khép lại trên xác Commander. Hạm đội đỏ ra khơi."},
+	{"title":"Chương 3: Lò rèn đỏ",
+	"intro":["Giữa các miệng núi lửa Vulkar, quân đỏ đúc vũ khí cho một cỗ máy khổng lồ.",
+		"Thung lũng hẹp và sườn núi dốc khiến mỗi con đường đều có thể thành bẫy. Phải phá lò rèn trước khi mẻ cuối hoàn tất."],
+	"goal":"Kiểm soát các thung lũng, đạt sức mạnh Titan và hạ Commander đỏ.",
+	"win":"Lò rèn nguội lạnh. Bản thiết kế thu được chỉ về nơi bộ não của quân đoàn đang ngủ: Cryonis.",
+	"lose":"Lò rèn vẫn cháy. Cỗ máy khổng lồ sắp thức giấc."},
+	{"title":"Chương 4: Giấc ngủ dưới băng",
+	"intro":["Cryonis lạnh và im. Dưới cao nguyên băng là trung tâm điều khiển toàn bộ quân đoàn đỏ.",
+		"Đây là trận cuối. Commander đỏ sẽ không lùi, và bạn cũng không còn nơi nào để lùi."],
+	"goal":"Vượt khe núi băng và hạ Commander đỏ để kết thúc cuộc chiến.",
+	"win":"Trung tâm điều khiển sụp xuống dưới băng. Bốn hành tinh được tự do.",
+	"lose":"Băng phủ lên căn cứ xanh. Cuộc chiến vẫn chưa kết thúc."},
+]
