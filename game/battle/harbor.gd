@@ -1,0 +1,366 @@
+extends RefCounted
+## Toàn bộ khoảng cách tính bằng mét. Khoảng cách trên bờ dùng cung mặt cầu,
+## hành lang ngắn dùng đoạn dây cung trong không gian 3D (không phụ thuộc cực).
+const R = preload("res://battle/rules.gd")
+const S = preload("res://scripts/simulation.gd")
+const Atlas = preload("res://battle/atlas.gd")
+const MIN_SPACING := 22.0
+const SHORE_SEARCH_RADIUS := 18.0
+const WATER_DEPTH_MIN := .08
+const EXIT_CLEARANCE_RADIUS := 5.25
+const GATE := 5.6
+const LAUNCH := 11.
+const PILOT := 16.
+const EXIT_LENGTH := 20.
+const HULL_GAP := 1.0
+const TURN_RADIUS := 15.
+const STAGING_RADIUS := 80.
+const RETRY := .65
+const TOO_CLOSE := "Quá gần xưởng tàu khác. Cần cách tâm ít nhất %d m." % MIN_SPACING
+const BLOCKED := "Hành lang ra tàu giao với xưởng khác hoặc bị công trình chắn."
+const SHALLOW := "Nước quá nông hoặc luồng ra không đủ rộng cho tàu lớn."
+const STEEP := "Bờ quá dốc hoặc thiếu nền đất phía sau xưởng."
+const FAR := "Quá xa bờ. Chọn điểm trong vòng %d m từ mép nước." % SHORE_SEARCH_RADIUS
+var terrain: Atlas
+var yards: Array[int] = []
+var next_sweep := 0.
+
+func _init(atlas: Atlas) -> void:
+	terrain = atlas
+	terrain.index_shore()
+
+static func pos(p: Vector3,dir: Vector3,d: float) -> Vector3:
+	return S.point_on_sphere(p,dir*d)
+
+static func _distance(p: Vector3,a: Vector3,b: Vector3) -> float:
+	if a==b:
+		return p.distance_to(a)*S.R
+	return p.distance_to(Geometry3D.get_closest_point_to_segment(p*S.R,a*S.R,b*S.R)/S.R)*S.R
+
+func reserved(sim,p: Vector3,radius: float,ignore:=-1) -> bool:
+	for id in yards:
+		var yard = sim.bodies[id]
+		if id==ignore or p.distance_squared_to(yard.up)*S.R*S.R>pow(EXIT_LENGTH+EXIT_CLEARANCE_RADIUS+radius,2.):
+			continue
+		if _distance(p,pos(yard.up,yard.forward,GATE),pos(yard.up,yard.forward,EXIT_LENGTH))<EXIT_CLEARANCE_RADIUS+radius:
+			return true
+	return false
+
+func _obstructed(sim,p: Vector3,dir: Vector3) -> bool:
+	var a := pos(p,dir,GATE)
+	var b := pos(p,dir,EXIT_LENGTH)
+	for base in sim.sides:
+		for id in base.buildings:
+			var wall = sim.bodies[id]
+			if p.distance_squared_to(wall.up)*S.R*S.R>2704.:
+				continue
+			if _distance(wall.up,a,b)<EXIT_CLEARANCE_RADIUS+wall.radius:
+				return true
+			if wall.kind==R.DOCK:
+				var c := pos(wall.up,wall.forward,GATE)
+				var d := pos(wall.up,wall.forward,EXIT_LENGTH)
+				var pair := Geometry3D.get_closest_points_between_segments(a*S.R,b*S.R,c*S.R,d*S.R)
+				if pair[0].distance_to(pair[1])<EXIT_CLEARANCE_RADIUS*2.:
+					return true
+		var cmd = sim.bodies.get(base.commander)
+		if cmd and _distance(cmd.up,a,b)<EXIT_CLEARANCE_RADIUS+cmd.radius:
+			return true
+	return false
+
+func _normal(p: Vector3) -> Vector3:
+	var x := S.tangent(p,Vector3.RIGHT)
+	var z := p.cross(x)
+	var dx := terrain.sample(pos(p,-x,3.)).x-terrain.sample(pos(p,x,3.)).x
+	var dz := terrain.sample(pos(p,-z,3.)).x-terrain.sample(pos(p,z,3.)).x
+	return S.tangent(p,x*dx+z*dz)
+
+func _foundation(p: Vector3,dir: Vector3) -> bool:
+	var side := p.cross(dir)
+	var rear := terrain.sample(pos(p,dir,-2.4))
+	if rear.x<0. or rear.z>.70 or rear.y>2.:
+		return false
+	for sign_x in [-1.,1.]:
+		var corner := terrain.sample(S.point_on_sphere(p,side*3.1*sign_x-dir*3.))
+		if corner.x<-.15 or corner.z>.70 or absf(corner.y-rear.y)>1.25:
+			return false
+	return true
+
+# Giá trị âm là không đạt. Ưu tiên hướng vuông góc bờ, sâu và còn trống xa hơn cửa.
+func _water(p: Vector3,dir: Vector3) -> float:
+	var side := p.cross(dir)
+	var score := 0.
+	for x in [0.,-3.,3.]:
+		if terrain.sample(S.point_on_sphere(p,dir*GATE+side*x)).x>=0.:
+			return -1.
+	for i in 9:
+		var z := lerpf(6.,EXIT_LENGTH,float(i)/8.)
+		for j in range(-3,4):
+			var q := S.point_on_sphere(p,dir*z+side*(j*EXIT_CLEARANCE_RADIUS/3.))
+			var depth := -terrain.sample(q).x
+			if depth<(WATER_DEPTH_MIN if z>=LAUNCH else .001):
+				return -1.
+			score += minf(1.5,depth)*.025
+	for offset in [-.55,0.,.55]:
+		for d in [25.,32.,41.]:
+			var depth := -terrain.sample(pos(p,dir.rotated(p,offset),d)).x
+			if depth<WATER_DEPTH_MIN:
+				break
+			score += .3+minf(1.,depth)*.20
+	return score
+
+# Một hành lang thẳng không có chỗ quay ở cuối vẫn có thể là ngõ cụt.
+func _turning_room(p: Vector3,dir: Vector3) -> bool:
+	var pilot := pos(p,dir,PILOT)
+	var forward := S.tangent(pilot,dir)
+	var r: float = R.RADIUS[R.CARRIER]
+	for angle in [0.,-.75,.75,-PI*.5,PI*.5]:
+		var q := pos(pilot,forward.rotated(pilot,angle),TURN_RADIUS)
+		if _wet(pilot,q,r+.35) and _wet(pos(q,forward,-r),pos(q,forward,r),r):
+			return true
+	return false
+
+func site(sim,cursor: Vector3) -> Dictionary:
+	var p := terrain.shore_point(cursor,SHORE_SEARCH_RADIUS)
+	var info := {"point":cursor,"forward":S.tangent(cursor,Vector3.BACK),"ore":-1,"error":FAR}
+	if p.is_zero_approx():
+		return info
+	info.point = p
+	var normal := _normal(p)
+	info.forward = normal
+	for id in yards:
+		if R.dist(p,sim.bodies[id].up)<MIN_SPACING:
+			info.error = TOO_CLOSE
+			return info
+	if reserved(sim,p,R.RADIUS[R.DOCK]):
+		info.error = BLOCKED
+		return info
+	var best := -INF
+	var foundation := false
+	var blocked := false
+	for degrees in [0.,-12.,12.,-24.,24.,-36.,36.,-48.,48.,-60.,60.]:
+		var dir := normal.rotated(p,deg_to_rad(degrees))
+		if not _foundation(p,dir):
+			continue
+		foundation = true
+		var depth := _water(p,dir)
+		if depth<0.:
+			continue
+		var score := depth+3.*dir.dot(normal)
+		if score<=best:
+			continue
+		if _obstructed(sim,p,dir):
+			blocked = true
+			continue
+		if not _turning_room(p,dir):
+			continue
+		best = score
+		info.forward = dir
+	info.error = "" if best>-INF else (BLOCKED if blocked else (SHALLOW if foundation else STEEP))
+	return info
+
+# Gợi ý cho N, AI và bãi tập. Dùng cùng bộ kiểm tra với con trỏ, không lọc đảo/hồ.
+func suggest(sim,origin: Vector3,ocean_first:=false) -> Dictionary:
+	# Sắp xếp các ô gần trước. Chỉ mở rộng tìm kiếm khi vùng gần đã kín.
+	var here := origin*S.R
+	var occupied_cells := []
+	for key: Vector3i in terrain.shore_cells:
+		var cell_center := (Vector3(key)+Vector3.ONE*.5)*Atlas.SHORE_CELL
+		occupied_cells.append([cell_center.distance_squared_to(here),key])
+	occupied_cells.sort_custom(func(a,b): return a[0]<b[0])
+	if occupied_cells.is_empty():
+		return {}
+	var first := 0
+	var limit := sqrt(occupied_cells.front()[0])+64.
+	while first<occupied_cells.size():
+		var candidates := []
+		while first<occupied_cells.size() and occupied_cells[first][0]<=limit*limit:
+			for i in terrain.shore_cells[occupied_cells[first][1]]:
+				var a := terrain.shoreline[i]
+				var b := terrain.shoreline[i+1]
+				var point := Geometry3D.get_closest_point_to_segment(here,a,b)
+				candidates.append([point.distance_squared_to(here),point.normalized()])
+			first += 1
+		var choice := _choose(sim,candidates,ocean_first)
+		if not choice.is_empty():
+			return choice
+		limit += 96.
+	return {}
+
+func _choose(sim,candidates: Array,ocean_first: bool) -> Dictionary:
+	candidates.sort_custom(func(a,b): return a[0]<b[0])
+	var fallback := {}
+	for entry in candidates:
+		var check := site(sim,entry[1])
+		if check.error!="" or sim.occupied(check.point,R.RADIUS[R.DOCK]) or sim.nearest_ore(check.point)>=0:
+			continue
+		if ocean_first:
+			var start := pos(check.point,check.forward,PILOT)
+			var sea := terrain.points[terrain.nearest_sea[terrain.index(start)]]
+			if R.dist(start,sea)>24. or not sim.nav.clear(R.WATER,start,sea):
+				if fallback.is_empty():
+					fallback = check
+				continue
+		return check
+	return fallback
+
+# Kiểm tra cả bề rộng thân tàu. Các vũng nhỏ cắt chéo đường đi cũng phải được xét.
+func _wet(a: Vector3,b: Vector3,radius: float) -> bool:
+	var count := maxi(1,ceili(R.dist(a,b)/2.))
+	var side := a.cross(S.tangent(a,b))
+	for i in range(count+1):
+		var p := a.slerp(b,float(i)/count)
+		for x in [-radius,0.,radius]:
+			if terrain.sample(pos(p,side,x)).x>-WATER_DEPTH_MIN:
+				return false
+	return true
+
+func _traffic(sim,origin: Vector3,skip: int) -> Array:
+	# Ghi nhận cả nơi đang đứng và ô đã cấp cho tàu đang di chuyển.
+	var result := []
+	var reach := STAGING_RADIUS+EXIT_LENGTH+12.
+	for base in sim.sides:
+		for id in base.units:
+			var ship = sim.bodies[id]
+			if id==skip or ship.layer!=R.WATER:
+				continue
+			if ship.up.distance_squared_to(origin)*S.R*S.R<reach*reach:
+				result.append([ship.up,ship.radius])
+			if ship.staging>=0:
+				# Đặt trước cả đoạn còn phải đi để hai xưởng không cấp
+				# hai đường cắt nhau trong cùng một bước mô phỏng.
+				var cursor: Vector3 = ship.up
+				for k in range(ship.waypoint,ship.path.size()):
+					var next: Vector3 = ship.path[k]
+					if cursor.distance_squared_to(next)>1.e-9:
+						result.append([cursor,ship.radius,next])
+					cursor = next
+				result.append([ship.goal,ship.radius])
+		for id in base.buildings:
+			var wall = sim.bodies[id]
+			if wall.up.distance_squared_to(origin)*S.R*S.R<reach*reach:
+				result.append([wall.up,wall.radius])
+	return result
+
+func _clear(a: Vector3,b: Vector3,r: float,traffic: Array,leaving:=false) -> bool:
+	for entry in traffic:
+		var distance: float
+		if entry.size()==3 and a==b:
+			distance = _distance(a,entry[0],entry[2])
+		elif entry.size()==3:
+			var pair := Geometry3D.get_closest_points_between_segments(a*S.R,b*S.R,entry[0]*S.R,entry[2]*S.R)
+			distance = pair[0].distance_to(pair[1])
+		else:
+			distance = _distance(entry[0],a,b)
+		if distance<r+entry[1]+HULL_GAP:
+			# Cho tàu đã đỗ sát nhau tách ra theo hướng tăng khoảng cách.
+			if leaving and entry.size()==2 and (a-entry[0]).dot(b-a)>=0. and R.dist(b,entry[0])>=r+entry[1]+HULL_GAP:
+				continue
+			return false
+	return true
+
+func _free_water(sim,owner: int,a: Vector3,b: Vector3,r: float) -> bool:
+	for id in yards:
+		if id==owner:
+			continue
+		var other = sim.bodies[id]
+		if a.distance_squared_to(other.up)*S.R*S.R>pow(STAGING_RADIUS+EXIT_LENGTH+15.,2.):
+			continue
+		var c := pos(other.up,other.forward,GATE)
+		var d := pos(other.up,other.forward,EXIT_LENGTH)
+		var pair := Geometry3D.get_closest_points_between_segments(a*S.R,b*S.R,c*S.R,d*S.R)
+		if pair[0].distance_to(pair[1])<EXIT_CLEARANCE_RADIUS+r:
+			return false
+	return true
+
+# Đường ra gồm một hoặc hai chặng sau điểm phân luồng. Đặt trước cả
+# đường đi lẫn ô cuối, giữ vành trong thông thoáng đến khi vòng ngoài đã đầy.
+func _leg(sim,id: int,a: Vector3,b: Vector3,r: float,traffic: Array,leaving:=false) -> bool:
+	return _clear(a,b,r,traffic,leaving) and _free_water(sim,id,a,b,r) and _wet(a,b,r+.35)
+
+func _turns(sim,yard,anchor: Vector3,heading: Vector3,r: float,traffic: Array,leaving: bool) -> Array[Vector3]:
+	var result: Array[Vector3] = []
+	for distance in [TURN_RADIUS,TURN_RADIUS*.6,TURN_RADIUS*1.6]:
+		for angle in [0.,-.48,.48,-.94,.94,-PI*.5,PI*.5]:
+			var turn := pos(anchor,heading.rotated(anchor,angle),distance)
+			if _leg(sim,yard.id,anchor,turn,r,traffic,leaving):
+				result.append(turn)
+	return result
+
+func departure(sim,yard,kind: int,ship=null) -> PackedVector3Array:
+	var r: float = R.RADIUS[kind]
+	var pilot := pos(yard.up,yard.forward,PILOT)
+	var start: Vector3 = ship.up if ship else pos(yard.up,yard.forward,LAUNCH)
+	var traffic := _traffic(sim,yard.up,ship.id if ship else -1)
+	if not ship and not _clear(start,pilot,r,traffic):
+		return PackedVector3Array()
+	var heading := S.tangent(pilot,yard.forward)
+	var anchor := start if ship else pilot
+	var spacing := 2.*r+HULL_GAP
+	var rings := floori((STAGING_RADIUS-TURN_RADIUS)/spacing)+1
+	var route := PackedVector3Array() if ship else PackedVector3Array([pilot])
+	var turns: Array[Vector3] = []
+	for detour in 2:
+		if detour:
+			turns = _turns(sim,yard,anchor,S.tangent(anchor,heading),r,traffic,ship!=null)
+			if turns.is_empty():
+				break
+		for band in range(rings-1,-1,-1):
+			var dist := TURN_RADIUS+band*spacing
+			var samples := maxi(2,ceili(dist*PI*.5/spacing))
+			for j in range(samples,-1,-1):
+				for side in [-1,1]:
+					if j==0 and side==1:
+						break
+					var angle: float = side*j*PI*.5/samples
+					var q := pos(pilot,heading.rotated(pilot,angle),dist)
+					if terrain.sample(q).x>-WATER_DEPTH_MIN or reserved(sim,q,r+HULL_GAP):
+						continue
+					if not _clear(q,q,r,traffic):
+						continue
+					if not detour:
+						if not _leg(sim,yard.id,anchor,q,r,traffic,ship!=null):
+							continue
+					if not _wet(pos(q,heading,-r),pos(q,heading,r),r):
+						continue
+					if detour:
+						var bend := Vector3.ZERO
+						for turn in turns:
+							if R.dist(turn,q)>1. and _leg(sim,yard.id,turn,q,r,traffic):
+								bend = turn
+								break
+						if bend.is_zero_approx():
+							continue
+						route.append(bend)
+					route.append(q)
+					return route
+	return PackedVector3Array()
+
+func stage(ship,yard,route: PackedVector3Array) -> void:
+	ship.staging = yard.id
+	ship.mode = R.TRAVEL
+	ship.goal = route[-1]
+	ship.waypoint = 0
+	ship.focus = -1
+	ship.forward = S.tangent(ship.up,route[0])
+	ship.path = route
+
+func clear_gates(sim) -> void:
+	if yards.is_empty() or sim.time<next_sweep:
+		return
+	next_sweep = sim.time+RETRY
+	for id in yards:
+		var yard = sim.bodies[id]
+		if not yard.complete() or yard.demolishing:
+			continue
+		var end := pos(yard.up,yard.forward,EXIT_LENGTH)
+		for uid in sim.sides[yard.team].units:
+			var ship = sim.bodies[uid]
+			if ship.layer!=R.WATER or ship.mode!=R.HOLD or ship.stunned>sim.time or ship.rooted>sim.time:
+				continue
+			if ship.up.distance_squared_to(yard.up)*S.R*S.R>900.:
+				continue
+			if _distance(ship.up,pos(yard.up,yard.forward,GATE),end)>=EXIT_CLEARANCE_RADIUS+ship.radius:
+				continue
+			var route := departure(sim,yard,ship.kind,ship)
+			if not route.is_empty():
+				stage(ship,yard,route)

@@ -116,14 +116,9 @@ def make(index,seed,water):
     ds,sea_node=nearest(components==ocean)
     dl,land_node=nearest(components==mainland)
     assert max(ds[nodes[homepath]])<72
-    # Shipyard pairs are a beach position and a guaranteed floating launch.
+    # Distances for ore distribution only. The game intersects each triangle at sea level.
     d_sea=cKDTree(p[height<0]).query(p)[0]*R
     d_land=cKDTree(p[height>=0]).query(p)[0]*R
-    shore=np.flatnonzero((height>=0)&(height<2.4)&(slope<.45)&(d_sea<7)&(ds<15)&(dl<13))
-    launch=sea_node[shore]
-    ok=(ds[shore]>=7)&(d_land[launch]>4)
-    shore,launch=shore[ok],launch[ok]
-    assert max(cKDTree(p[shore]).query(homes)[0])*R<85
     flat=(height>.18)&(slope<.38)&(near>61)
     groups=[flat&(d_sea>20),flat&(d_sea>=5)&(d_sea<=20),
             (d_land>21)&(near>61)]
@@ -141,7 +136,7 @@ def make(index,seed,water):
             used=np.vstack([used,p[k]])
             if len(candidates)-start==n: break
         assert len(candidates)-start==n,(index,len(candidates)-start,n)
-    print(index,'ocean',round(np.average(height<0,weights=area)*100,2),'%  docks',len(shore),
+    print(index,'ocean',round(np.average(height<0,weights=area)*100,2),'%',
           'edges',len(edges),'ores',len(used),'elevation',round(max(height),2),flush=True)
     # Adjacent cube faces share graph vertex IDs. Rendering keeps duplicated seams.
     with (OUT/f'planet{index}.raw').open('wb') as out:
@@ -153,8 +148,9 @@ def make(index,seed,water):
         emit(ids,'i')
         emit(np.stack([height,slope,detail],axis=1))
         emit(edges,'i')
-        emit(shore,'i')
-        emit(launch,'i')
+        # Empty legacy slots preserve the .raw format for bake.gd.
+        emit([],'i')
+        emit([],'i')
         emit(candidates,'i')
         emit(land_node,'i')
         emit(sea_node,'i')

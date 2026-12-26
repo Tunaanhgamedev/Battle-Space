@@ -39,11 +39,14 @@ func clear(layer: int,a: Vector3,b: Vector3) -> bool:
 func nearest(layer: int,p: Vector3) -> int:
 	var idx := atlas.index(p)
 	var first := atlas.nearest_sea[idx] if layer==R.WATER else atlas.nearest_land[idx]
-	if R.dist(p,atlas.points[first])<11 or not valid(layer,p):
+	# nearest_sea chỉ lưu đại dương chính. Tránh nối tàu trong hồ vào
+	# đỉnh ở bên kia dải đất mỏng nếu hai bờ nằm trong cùng một ô.
+	var water := layer==R.WATER
+	if not valid(layer,p) or (R.dist(p,atlas.points[first])<11. and (not water or clear(layer,p,atlas.points[first]))):
 		return first
 	# Isolated islands can contain a forward factory built by aircraft.
 	var key := idx*2+layer
-	if cached_goals.has(key):
+	if cached_goals.has(key) and (not water or clear(layer,p,atlas.points[cached_goals[key]])):
 		return cached_goals[key]
 	var face := atlas._uv(p)
 	var d := INF
@@ -53,14 +56,14 @@ func nearest(layer: int,p: Vector3) -> int:
 			if not graph.has_point(i) or (atlas.fields[i].x<0)!=(layer==R.WATER):
 				continue
 			var gap := atlas.points[i].distance_squared_to(p)
-			if gap<d:
+			if gap<d and (not water or clear(layer,p,atlas.points[i])):
 				d = gap
 				first = i
 	cached_goals[key] = first
 	return first
 
 func path(layer: int,origin: Vector3,goal: Vector3,attempts:=0) -> PackedVector3Array:
-	if layer==R.AIR or (R.dist(origin,goal)<32. and clear(layer,origin,goal)):
+	if layer==R.AIR or (R.dist(origin,goal)<(112. if layer==R.WATER else 32.) and clear(layer,origin,goal)):
 		return PackedVector3Array([goal])
 	var a := nearest(layer,origin)
 	var b := nearest(layer,goal)

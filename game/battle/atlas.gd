@@ -52,12 +52,76 @@ func sample(p: Vector3) -> Vector3:
 func surface(p: Vector3,offset:=0.0) -> Vector3:
 	return p*(Planets.RADIUS+sample(p).y+offset)
 
-func dock(p: Vector3) -> int:
-	var best := -1
-	var d := INF
-	for i in ports.size():
-		var gap := points[ports[i]].distance_squared_to(p)
-		if gap<d:
-			d = gap
-			best = i
-	return best
+# Dữ liệu ports/launches cũ chỉ để đọc được các .res đã đóng gói.
+# Đường bờ lấy trực tiếp từ hai tam giác của từng ô, kể cả ở mép 6 mặt.
+# Lưu cặp đầu mút theo mét để chiếu điểm trỏ lên đoạn, không làm tròn về đỉnh.
+var shoreline := PackedVector3Array()
+var shore_cells := {}
+const SHORE_CELL := 32.
+
+func _crossing(a: int,b: int) -> Vector3:
+	var h := fields[a].x
+	return points[a].lerp(points[b],h/(h-fields[b].x)).normalized()*Planets.RADIUS
+
+func _segment(a: int,b: int,c: int) -> void:
+	# a nằm ở phía đối diện b,c so với mực nước.
+	var start := _crossing(a,b)
+	var end := _crossing(a,c)
+	if start.distance_squared_to(end)<.000001:
+		return
+	var key := Vector3i(((start+end)*(.5/SHORE_CELL)).floor())
+	if not shore_cells.has(key):
+		shore_cells[key] = []
+	shore_cells[key].append(shoreline.size())
+	shoreline.append(start)
+	shoreline.append(end)
+
+func index_shore() -> void:
+	if not shoreline.is_empty():
+		return
+	for face in 6:
+		for row in N:
+			var base := (face*SIZE+row)*SIZE
+			for col in N:
+				var k := base+col
+				var a := cells[k]
+				var b := cells[k+1]
+				var c := cells[k+SIZE]
+				var d := cells[k+SIZE+1]
+				var sea := fields[b].x<0.
+				if sea==(fields[c].x<0.):
+					if sea!=(fields[a].x<0.):
+						_segment(a,b,c)
+					if sea!=(fields[d].x<0.):
+						_segment(d,b,c)
+				else:
+					if sea==(fields[a].x<0.):
+						_segment(c,a,b)
+					else:
+						_segment(b,a,c)
+					if sea==(fields[d].x<0.):
+						_segment(c,d,b)
+					else:
+						_segment(b,d,c)
+
+func shore_point(up: Vector3,reach: float) -> Vector3:
+	index_shore()
+	var point := up*Planets.RADIUS
+	var cell := Vector3i((point/SHORE_CELL).floor())
+	# Nửa đường chéo một ô địa hình nhỏ hơn 5 m.
+	var span := ceili((reach+5.)/SHORE_CELL)
+	var best := reach*reach
+	var closest := Vector3.ZERO
+	for x in range(-span,span+1):
+		for y in range(-span,span+1):
+			for z in range(-span,span+1):
+				var key := cell+Vector3i(x,y,z)
+				if not shore_cells.has(key):
+					continue
+				for i in shore_cells[key]:
+					var p := Geometry3D.get_closest_point_to_segment(point,shoreline[i],shoreline[i+1])
+					var gap := p.distance_squared_to(point)
+					if gap<best:
+						closest = p
+						best = gap
+	return closest.normalized()
