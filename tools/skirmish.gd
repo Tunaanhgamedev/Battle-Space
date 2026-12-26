@@ -41,7 +41,43 @@ func _initialize() -> void:
                 elif sim.bodies.has(id):
                     point = sim.bodies[id].up
             "ore": point = sim.deposits[id]
-            "coast": point = sim.terrain.points[sim.terrain.ports[sim.terrain.dock(point)]]
+            "coast":
+                var coast := sim.harbor.suggest(sim,point)
+                if not coast.is_empty():
+                    point = coast.point
+                    print("Coast ",point," distance ",R.dist(sim.homes[team],point)," forward ",coast.forward)
+                else:
+                    print("No suitable shore")
+            "gate":
+                var yard: State.Body = sim.bodies.get(id)
+                if yard and yard.kind==R.DOCK:
+                    point = State.Harbor.pos(yard.up,yard.forward,State.Harbor.LAUNCH)
+            "preview":
+                print(sim.placement(team,id,point))
+            "fleet":
+                var fleet := []
+                var gap := INF
+                var waiting := 0
+                var sailing := 0
+                for uid in base.units:
+                    var ship: State.Body = sim.bodies[uid]
+                    if ship.layer!=R.WATER:
+                        continue
+                    if ship.staging>=0:
+                        sailing += 1
+                    if sim.harbor.reserved(sim,ship.up,ship.radius):
+                        waiting += 1
+                    for other in fleet:
+                        gap = minf(gap,R.dist(ship.up,other.up)-ship.radius-other.radius)
+                    fleet.append(ship)
+                print("Fleet t=%.1f ships=%d staging=%d in_lane=%d gap=%.2f queued=%d" % [sim.time,fleet.size(),sailing,waiting,gap,base.queued])
+                for uid in sim.harbor.yards:
+                    var yard: State.Body = sim.bodies[uid]
+                    var nearest := INF
+                    for other in sim.harbor.yards:
+                        if uid!=other:
+                            nearest = minf(nearest,R.dist(yard.up,sim.bodies[other].up))
+                    print("Yard %d spacing=%.2f built=%.1f progress=%.2f queue=%s" % [uid,nearest,yard.built,yard.progress,yard.jobs])
             "build": print(sim.construct(team,id,point,selected))
             "repair": print(sim.repair(team,selected,id)," assigned")
             "service": print(sim.direct_stations(team,selected,id))
@@ -65,6 +101,8 @@ func _initialize() -> void:
             "move": print(sim.order(team,selected,R.TRAVEL,point)," moving")
             "stop": sim.order(team,selected,R.HOLD)
             "skill": print(sim.use_skill(team,point))
+            "tactical": print(sim.use_tactical(team,point))
+            "secondary": print(sim.use_secondary(team,point,parts[1].to_int() if parts.size()>1 else -1))
             "fire": print(sim.launch(team,point))
             "form": print(sim.transform_commander(team))
             "pause": c.paused = not c.paused
@@ -84,10 +122,16 @@ func _initialize() -> void:
                     if b.team==team:
                         print("%d %s hp %.2f built %.3f workers %s site %d queue %s dist %.1f sea %s" % [b.id,R.NAMES[b.kind],b.hp,b.built,b.builders,b.site,b.jobs,R.dist(b.up,R.HOMES[team]),sim.terrain.sample(b.up).x<0])
             "status":
-                print(R.TITANS[base.variant]," / ",base.skill.title)
+                print(R.TITANS[base.variant]," / ",sim.primary(team).title)
+                var sub := sim.tactical(team)
+                if sub:
+                    print("Tactical %s cooldown %.2f shield %.1f" % [sub.title,maxf(0.,sub.ready_at-sim.time),sim.powers.shield])
+                var sec := sim.secondary(team)
+                if sec:
+                    print("Secondary %s cooldown %.2f" % [sec.title,maxf(0.,sec.ready_at-sim.time)])
                 print("Capacity %d/%d ammo %d/%d units %d queued %d" % [base.metal_cap,base.power_cap,base.ammo,base.slots,base.units.size(),base.queued])
                 print("t %.2f team %d metal %.3f income %.1f grid %.2f in %.2f out %.2f rate %.3f" % [sim.time,team,base.metal,base.income,base.power,base.generation,base.drain,base.rate])
-                print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f skill %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,c.skill_time-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
+                print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f skill %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,(sim.primary(team).ready_at if sim.primary(team) is State.Forms else c.skill_time)-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
             _:
-                print("team ID, select IDs, point ID, point X Y, ore ID, coast, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, skill, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
+                print("team ID, select IDs, point ID, point X Y, ore ID, coast, gate ID, preview KIND, fleet, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, skill, tactical, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
     quit()
