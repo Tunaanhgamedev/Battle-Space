@@ -27,9 +27,9 @@ var damage_taken := 1.0
 func active() -> bool:
 	return mode == Mode.POINT or mode == Mode.INSTANT
 
-# Kiểm tra cấp, dạng hiện tại và thời gian chuyển dạng.
+# Kiểm tra phe người chơi, cấp, dạng hiện tại và thời gian chuyển dạng.
 func unlocked(cmd) -> bool:
-	return cmd.level >= level and (not titan_only or cmd.titan) and cmd.transition == 0
+	return cmd.team == 0 and cmd.level >= level and (not titan_only or cmd.titan) and cmd.transition == 0
 
 # Chạy khi hoàn tất biến thành Titan. sim là trận đấu, cmd là Commander của phe này.
 func on_transform(_sim, _cmd) -> void:
