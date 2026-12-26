@@ -175,11 +175,17 @@ func _protect_mines(sim,available: Array) -> void:
 			next_relief = sim.time+14.
 			return
 
+func can_use_titan_skill(_sim) -> bool:
+	return false
+
 func _command(sim,army: Array) -> void:
 	var cmd = sim.commander(team)
 	var enemy = sim.commander(1-team)
-	if cmd.transition>0:
+	if not cmd or not enemy or cmd.transition>0:
 		return
+	# AI bị khóa hoàn toàn kỹ năng độc quyền của Titan (kể cả Trường Sửa Chữa).
+	if can_use_titan_skill(sim):
+		sim.use_tactical(team,cmd.up)
 	if cmd.level<5:
 		return
 	if not cmd.titan:
@@ -194,6 +200,7 @@ func _command(sim,army: Array) -> void:
 		advance_until = sim.time+18.
 
 func think(sim) -> void:
+	sim.sides[team].ai = true
 	if sim.time<next_think:
 		return
 	next_think = sim.time+.85
