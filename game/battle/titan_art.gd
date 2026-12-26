@@ -8,6 +8,11 @@ var firing := false
 static func folder(index: int) -> String:
 	return R.titan_folders[R.TITANS[index]]
 
+static func default_scale(index: int, titan: bool) -> float:
+	if index == R.CLASSIC:
+		return 2.86 if titan else 2.06
+	return 1.85 if titan else 1.03
+
 static func scene_path(index: int, titan: bool) -> String:
 	var stem := folder(index) + ("titan" if titan else "commander")
 	for ext in [".tscn",".glb"]:
@@ -31,6 +36,8 @@ func attach(parent: Node3D, scene: PackedScene, index: int, titan: bool, team: i
 		push_warning("Cần Node3D ở gốc " + scene.resource_path)
 		return false
 	parent.add_child(root)
+	if not root.find_child("ModelScale",false,false) and root.scale.is_equal_approx(Vector3.ONE):
+		root.scale = Vector3.ONE*default_scale(index,titan)
 	if team == 1:
 		var parts := root.find_children("*","MeshInstance3D",true,false)
 		if root is MeshInstance3D:
@@ -62,11 +69,11 @@ func attach(parent: Node3D, scene: PackedScene, index: int, titan: bool, team: i
 				clips[clip] = key
 	return true
 
-func play(cmd, now: float, speed: float) -> void:
+func play(cmd, now: float, speed: float, pace := 1.0) -> void:
 	if not player:
 		return
-	player.speed_scale = speed
 	if cmd.transition > 0:
+		player.speed_scale = speed
 		var key: String = clips.get("fold" if cmd.titan else "deploy",clips.get("transform",""))
 		if key != "":
 			if player.assigned_animation != key:
@@ -75,9 +82,12 @@ func play(cmd, now: float, speed: float) -> void:
 			player.seek(clampf(1.0-(cmd.transition-now)/1.5,0.0,1.0)*player.current_animation_length,true)
 			return
 	if firing and player.is_playing():
+		player.speed_scale = speed
 		return
 	firing = false
-	var next: String = clips.get("move" if cmd.moving else "idle",clips.get("idle",""))
+	var moving: bool = cmd.moving
+	player.speed_scale = speed * (pace if cmd.titan and moving else 1.0)
+	var next: String = clips.get("move" if moving else "idle",clips.get("idle",""))
 	if next != "" and (player.current_animation != next or not player.is_playing()):
 		player.play(next)
 	elif next == "" and player.is_playing():
@@ -90,3 +100,9 @@ func trigger(action: String, channel := "") -> void:
 		player.stop()
 		player.play(clips[action])
 		firing = true
+
+func command_fire(hero: String) -> void:
+	for action in ["fire_"+hero,"fire_ground","fire_air","skill"]:
+		if clips.has(action):
+			trigger(action)
+			return
