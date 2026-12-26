@@ -1,11 +1,15 @@
 extends RefCounted
 ## Fixed-step, two-sided battle. Rendering and input hold only the IDs of entities.
 const Sphere = preload("res://scripts/simulation.gd")
+const Vanguard = preload("res://battle/vanguard.gd")
+signal melee_hit(point: Vector3)
+var melee_log := "--melee-log" in OS.get_cmdline_user_args()
 const TankAim = preload("res://battle/tank_aim.gd")
 const Rules = preload("res://battle/rules.gd")
 const Roster = preload("res://scripts/roster.gd")
 const Bot = preload("res://battle/opponent.gd")
 const Atlas = preload("res://battle/atlas.gd")
+const Harbor = preload("res://battle/harbor.gd")
 const Navigation = preload("res://battle/navigation.gd")
 signal changed(id: int)
 const Forms = preload("res://battle/skills/forms.gd")
@@ -17,7 +21,7 @@ signal skill_used(id: int)
 signal strike(start: Vector3, point: Vector3, team: int)
 signal launched(id: int)
 signal fired(id: int, channel: String, target: int, seconds: float)
-signal hit(pos: Vector3, destroyed: bool)
+signal hit(pos: Vector3, destroyed: bool, light_hit: bool)
 signal message(text: String)
 signal created(id: int)
 signal removed(id: int)
@@ -40,6 +44,7 @@ class Body:
 	var timers := {}
 	var guns: Dictionary
 	var turret: TankAim
+	var melee: Vanguard
 	var ore := -1
 	var under_fire := 0.
 	var next_pulse := 0.
@@ -57,6 +62,8 @@ class Body:
 	var altitude := 0.
 	var radius := 0.
 	var travel_speed := 0.
+	var vision_range := 42.
+	var spotted := -1
 	var structure := false
 	var maximum := 0.
 	var path := PackedVector3Array()
@@ -72,8 +79,18 @@ class Body:
 	var queue: Array[int] = []   # các việc drone sẽ chuyển sang sau việc hiện tại
 	var builders: Array[int] = []
 	var waiting := false
-	var port := -1
-	var level := 1
+	var staging := -1 # xưởng đã cấp ô đậu cho tàu đang ra bến
+	var launch_retry := 0.
+	var level := 1:
+		set(value):
+			if kind==Rules.COMMANDER and value!=level:
+				# Tăng cả máu hiện tại và trần máu, giữ nguyên số HP đã mất.
+				# Dùng chung khi nạp cấp trong trận và đặt thẳng C5 ở bãi tập.
+				var total := Rules.commander_hp(value,titan)
+				if hp>0.:
+					hp = clampf(hp+total-maximum,1.,total)
+				maximum = total
+			level = value
 	var charge := 0.
 	var short_warned := false
 	var paused := false
@@ -186,6 +203,7 @@ var difficulty := 1
 var bot := Bot.new()
 var terrain: Atlas
 var nav: Navigation
+var harbor: Harbor
 var planet: int
 var homes: Array = []   # [căn cứ phe xanh, căn cứ phe đỏ] của trận này
 var strikes: Array[Dictionary] = []
@@ -207,6 +225,7 @@ func _init(level:=1,map_id:=0,world: Atlas=null,landing: Array=[]) -> void:
 	planet = map_id
 	terrain = world if world else load("res://battle/planet%d.res" % planet)
 	nav = Navigation.new(terrain)
+	harbor = Harbor.new(terrain)
 	for team in 2:
 		for offset in Rules.ORES:
 			deposits.append(local(team,offset))
@@ -305,7 +324,7 @@ func deploy_reserves(team: int,count: int) -> void:
 			_spawn(team,kind,up)
 
 
-func _spawn(team: int, kind: int, normal: Vector3, site:=false, decoy:=false) -> int:
+func _spawn(team: int, kind: int, normal: Vector3, site:=false, decoy:=false, facing:=Vector3.ZERO) -> int:
 	var b := Body.new()
 	b.decoy = decoy
 	b.id = _serial
@@ -315,10 +334,16 @@ func _spawn(team: int, kind: int, normal: Vector3, site:=false, decoy:=false) ->
 	b.forward = Sphere.tangent(b.up,homes[1-team])
 	if team==0:
 		b.forward = Sphere.tangent(b.up,-Sphere.tangent(homes[0],homes[1]))
+	if kind==Rules.DOCK:
+		harbor.yards.append(b.id)
+		b.forward = Sphere.tangent(b.up,facing)
 	b.team = team
 	b.kind = kind
-	if kind==Rules.TANK:
-		b.turret = TankAim.new()
+	if kind==Rules.VANGUARD:
+		b.melee = Vanguard.new()
+	if kind in [Rules.TANK,Rules.RECON]:
+		b.turret = TankAim.new(kind==Rules.RECON)
+	b.vision_range = Rules.vision_range(kind)
 	b.structure = Rules.building(kind)
 	b.guns = Rules.weapon_set(kind)
 	b.built = 0.0 if site else 1.0
@@ -401,7 +426,7 @@ func occupied(p: Vector3,r: float,ignore:=-1) -> bool:
 	return false
 
 func placement(team: int,kind: int,point: Vector3) -> Dictionary:
-	var info := {"point":point,"ore":-1,"port":-1,"error":""}
+	var info := {"point":point,"ore":-1,"error":""}
 	var base := sides[team]
 	if not Rules.building(kind) or point.is_zero_approx():
 		info.error = "Hãy chọn một điểm trên hành tinh."
@@ -416,16 +441,16 @@ func placement(team: int,kind: int,point: Vector3) -> Dictionary:
 			info.error = "Vỉa này đã có mỏ."
 			return info
 	elif kind==Rules.DOCK:
-		info.port = terrain.dock(point)
-		info.point = terrain.points[terrain.ports[info.port]]
-		if Rules.dist(point,info.point)>18. or occupied(terrain.points[terrain.launches[info.port]],2.8):
-			info.error = "Chọn một bến trống ở bờ biển có ký hiệu neo."
+		info = harbor.site(self,point)
+		if info.error!="":
 			return info
 	elif not flat(point,Rules.RADIUS[kind]):
 		info.error = "Cần vùng đất bằng phẳng, đủ rộng."
 		return info
 	if kind!=Rules.MINE and nearest_ore(info.point)>=0:
 		info.error = "Giữ vỉa quặng cho mỏ kim loại."
+	elif kind!=Rules.DOCK and harbor.reserved(self,info.point,Rules.RADIUS[kind]):
+		info.error = "Cần để trống hành lang ra tàu của xưởng."
 	elif occupied(info.point,Rules.RADIUS[kind]):
 		info.error = "Vị trí quá sát công trình khác."
 	elif drones(team).is_empty():
@@ -574,11 +599,8 @@ func construct(team: int,kind: int,point: Vector3,workers: Array=[]) -> String:
 	if kind not in [Rules.MINE,Rules.POWER,Rules.BATTERY,Rules.DEPOT] and _saving(team,Rules.PRICE[kind]):
 		return "Đang để dành kim loại cho Commander."
 	sides[team].metal -= Rules.PRICE[kind]
-	var id := _spawn(team,kind,check.point,true)
+	var id := _spawn(team,kind,check.point,true,false,check.get("forward",Vector3.ZERO))
 	var task: Body = bodies[id]
-	task.port = check.port
-	if task.port>=0:
-		task.forward = Sphere.tangent(task.up,terrain.points[terrain.launches[task.port]])
 	if check.ore>=0:
 		task.ore = check.ore
 		owners[check.ore] = id
@@ -888,15 +910,20 @@ func _economy(team: int,dt: float) -> void:
 			continue
 		var kind: int = b.jobs.front()
 		b.progress = minf(1.,b.progress+work/b.training_seconds(kind))
-		if b.progress>=1.:
-			var next := _rally_point(b,kind)
-			if next.is_zero_approx():
+		if b.progress>=1. and time>=b.launch_retry:
+			var naval := b.kind==Rules.DOCK and Rules.layer(kind)==Rules.WATER
+			var route := harbor.departure(self,b,kind) if naval else PackedVector3Array()
+			var next := Harbor.pos(b.up,b.forward,Harbor.LAUNCH) if naval else _rally_point(b,kind)
+			if (naval and route.is_empty()) or next.is_zero_approx():
+				b.launch_retry = time+Harbor.RETRY
 				continue
 			b.progress = 0.
 			b.jobs.pop_front()
 			base.queued -= 1
 			base.produced += 1
-			_spawn(team,kind,next)
+			var uid := _spawn(team,kind,next)
+			if naval:
+				harbor.stage(bodies[uid],b,route)
 			if team==0:
 				message.emit("%s đã sẵn sàng." % Rules.NAMES[kind])
 	for id in base.buildings.duplicate():
@@ -918,9 +945,12 @@ func _rally_point(factory: Body,kind: int) -> Vector3:
 	var best := Vector3.ZERO
 	var margin := -INF
 	var layer := Rules.layer(kind)
-	var center := terrain.points[terrain.launches[factory.port]] if factory.port>=0 else factory.up
+	if factory.kind==Rules.DOCK and layer==Rules.WATER:
+		var route := harbor.departure(self,factory,kind)
+		return Vector3.ZERO if route.is_empty() else route[-1]
+	var center := factory.up
 	for i in 25:
-		var distance := (8.+4.*(i/12)) if factory.port<0 else (0. if i==0 else 5.+5.*(i/13))
+		var distance := 8.+4.*(i/12)
 		var tangent := Sphere.tangent(center,factory.forward).rotated(center,i*TAU/12)
 		var p := Sphere.point_on_sphere(center,tangent*distance)
 		if not nav.valid(layer,p) or occupied(p,Rules.RADIUS[kind]):
@@ -955,7 +985,7 @@ func _charge(team: int,dt: float) -> void:
 		cmd.lock_until = 0.0
 		cmd.radius = 4.6 if cmd.titan else 3.5
 		var ratio := cmd.hp/cmd.maximum
-		cmd.maximum = 10000. if cmd.titan else float(Rules.HEALTH[cmd.kind])
+		cmd.maximum = Rules.commander_hp(cmd.level,cmd.titan)
 		cmd.hp = cmd.maximum*ratio
 		cmd.guns = Rules.weapon_set(cmd.kind,cmd.level,cmd.titan)
 		cmd.layer = Rules.LAND
@@ -1111,7 +1141,7 @@ func use_skill(team: int,point := Vector3.ZERO) -> String:
 		skill_used.emit(cmd.id)
 	return issue
 
-func _impact(b: Body,damage: float,pierce:=false) -> void:
+func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=Vector3.ZERO) -> void:
 	if b.riding>=0 or b.hp<=0 or not bodies.has(b.id) or winner>=0:
 		return
 	if b.rooted>time:
@@ -1138,7 +1168,10 @@ func _impact(b: Body,damage: float,pierce:=false) -> void:
 		damage = powers.soak(self,b,damage)
 	b.hp = maxf(0.,b.hp-damage)
 	b.under_fire = time+2.
-	hit.emit(b.center(),b.hp<=0.)
+	if not blade_point.is_zero_approx():
+		melee_hit.emit(blade_point)
+	if blade_point.is_zero_approx() or b.hp<=0.:
+		hit.emit(b.center(),b.hp<=0.,light_hit and b.hp>0.)
 	if b.kind==Rules.COMMANDER and b.team==0 and time>_warning_until:
 		message.emit("Commander đang bị tấn công! Nhấn Home để xem.")
 		_warning_until = time+7.
@@ -1163,7 +1196,7 @@ func _damage(dt: float) -> void:
 		if f.due>time:
 			continue
 		strikes.erase(f)
-		hit.emit(terrain.surface(f.up,.6),true)
+		hit.emit(terrain.surface(f.up,.6),true,false)
 		for b: Body in bodies.values():
 			if b.team==f.team or b.riding>=0 or b.hp<=0 or not bodies.has(b.id):
 				continue
@@ -1204,7 +1237,7 @@ func _damage(dt: float) -> void:
 						_impact(other,damage*.45)
 						if winner>=0:
 							return
-			_impact(victim,damage)
+			_impact(victim,damage,false,bool(f.get("rifle",false)))
 			if winner>=0:
 				return
 
@@ -1230,11 +1263,15 @@ func order(team: int,ids: Array,mode: int,goal:=Vector3.ZERO,target:=-1,axis:=Ve
 				b.focus = target
 				fixed += 1
 		if b and b.riding<0 and b.team==team and b.mobile() and b.transition==0:
+			if b.staging>=0 and sides[team].ai and b.mode==Rules.TRAVEL:
+				continue
 			# Chỉ định địch đang trong tầm không thay đường xe đang chạy.
 			if mode==Rules.FOCUS and b.turret and b.mode in [Rules.TRAVEL,Rules.MARCH] and enemy.channel()=="ground" and Rules.dist(b.up,enemy.up)<=b.guns.ground[0]:
 				b.focus = target
 				b.locks.ground = target
 				fixed += 1
+				continue
+			if b.melee and mode==Rules.FOCUS and (enemy.layer!=Rules.LAND or enemy.riding>=0):
 				continue
 			if b.kind==Rules.DRONE and mode==Rules.MARCH:
 				continue
@@ -1242,16 +1279,26 @@ func order(team: int,ids: Array,mode: int,goal:=Vector3.ZERO,target:=-1,axis:=Ve
 				valid.append(id)
 	var side := Sphere.tangent(goal,axis) if mode!=Rules.HOLD else Vector3.RIGHT
 	valid.sort_custom(func(a,c):return bodies[a].up.dot(side)<bodies[c].up.dot(side))
+	var formation_width := 4.25
+	for uid in valid:
+		var member: Body = bodies[uid]
+		if member.layer==Rules.WATER:
+			formation_width = maxf(formation_width,member.radius*2.+Harbor.HULL_GAP)
 	var cols := maxi(1,ceili(sqrt(valid.size()*1.45)))
 	var rows := ceili(float(valid.size())/cols)
 	var accepted := 0
 	for k in valid.size():
 		var b: Body = bodies[valid[k]]
+		b.staging = -1
 		if b.kind==Rules.DRONE:
 			_detach(b)
 			b.queue.clear()
 		if mode == Rules.HOLD or mode != b.mode or target != b.focus or (mode != Rules.FOCUS and Rules.dist(b.goal,goal)>5.):
 			b.jam_time = 0.0
+		if b.melee:
+			b.melee.chasing = -1
+			if mode==Rules.TRAVEL:
+				b.melee.cancel()
 		b.mode = mode
 		b.focus = target if mode==Rules.FOCUS else -1
 		b.moving = false
@@ -1262,7 +1309,7 @@ func order(team: int,ids: Array,mode: int,goal:=Vector3.ZERO,target:=-1,axis:=Ve
 			var width := mini(cols,valid.size()-row*cols)
 			var x := k%cols-(width-1)*.5
 			var z := row-(rows-1)*.5
-			b.goal = Sphere.point_on_sphere(goal,(side*x+side.cross(goal)*z)*4.25)
+			b.goal = Sphere.point_on_sphere(goal,(side*x+side.cross(goal)*z)*formation_width)
 		if mode==Rules.FOCUS:
 			b.goal = goal
 		if mode!=Rules.HOLD:
@@ -1295,6 +1342,7 @@ func _torpedo_lock(b: Body) -> void:
 				break
 
 func _acquire(b: Body) -> void:
+	b.spotted = -1
 	if b.kind==Rules.SUB:
 		_torpedo_lock(b)
 		return
@@ -1304,16 +1352,25 @@ func _acquire(b: Body) -> void:
 	var focus: Body = bodies.get(b.focus)
 	var pos := b.up*Sphere.R
 	for channel in b.guns:
-		var reach: float = b.guns[channel][0]
-		if focus and focus.riding<0 and focus.channel()==channel and Rules.dist(b.up,focus.up)<=reach:
-			b.locks[channel] = focus.id
-			continue
-		var extent := Vector3.ONE*(reach+_padding)
+		var reach: float = Rules.MELEE_ENGAGE if b.melee else b.guns[channel][0]
+		var scan_reach: float = maxf(reach,b.vision_range) if channel=="ground" and b.kind==Rules.RECON else reach
+		if focus and focus.riding<0 and focus.channel()==channel:
+			var focus_d := Rules.dist(b.up,focus.up)
+			if focus_d<=reach:
+				b.locks[channel] = focus.id
+				b.spotted = focus.id
+				continue
+			if focus_d<=scan_reach:
+				b.spotted = focus.id
+		var extent := Vector3.ONE*(scan_reach+_padding)
 		var low := Vector3i(((pos-extent)/CELL).floor())
 		var high := Vector3i(((pos+extent)/CELL).floor())
 		var best := INF
 		var closest := -1
 		var limit := reach*reach/(Sphere.R*Sphere.R)
+		var spot_best := INF
+		var spot_id := b.spotted
+		var spot_limit := scan_reach*scan_reach/(Sphere.R*Sphere.R)
 		var grid: Dictionary = _enemies[b.team+(2 if channel=="air" else 0)]
 		for x in range(low.x,high.x+1):
 			for y in range(low.y,high.y+1):
@@ -1323,23 +1380,28 @@ func _acquire(b: Body) -> void:
 						continue
 					for other: Body in grid[key]:
 						var gap := b.up.distance_squared_to(other.up)
-						if gap>limit or other.hp<=0.:
+						if gap>spot_limit or other.hp<=0. or (b.melee and (other.layer!=Rules.LAND or other.riding>=0)):
 							continue
 						var distance := Rules.dist(b.up,other.up)
-						if distance>reach:
+						if distance>scan_reach:
 							continue
-						if Rules.building(other.kind):
-							distance += 35.
-						if distance<best or (distance==best and other.id<closest):
-							best = distance
-							closest = other.id
-							limit = minf(limit,best*best/(Sphere.R*Sphere.R))
+						var score := distance + (35. if Rules.building(other.kind) else 0.)
+						if (b.focus<0 or spot_id!=b.focus) and (score<spot_best or (score==spot_best and other.id<spot_id)):
+							spot_best = score
+							spot_id = other.id
+						if gap<=limit and distance<=reach:
+							if score<best or (score==best and other.id<closest):
+								best = score
+								closest = other.id
+								limit = minf(limit,best*best/(Sphere.R*Sphere.R))
 		if closest>=0:
 			b.locks[channel] = closest
+		if channel=="ground":
+			b.spotted = closest if closest>=0 else spot_id
 
-func _advance(b: Body,dt: float) -> void:
+func _advance(b: Body,dt: float,charging:=false) -> void:
 	var focus: Body = bodies.get(b.focus)
-	if b.mode==Rules.FOCUS:
+	if not charging and b.mode==Rules.FOCUS:
 		if not focus or focus.riding>=0 or not b.guns.has(focus.channel()):
 			b.mode = Rules.HOLD
 			b.focus = -1
@@ -1348,28 +1410,30 @@ func _advance(b: Body,dt: float) -> void:
 			b.path = nav.path(b.layer,b.up,b.goal)
 			b.waypoint = 0
 			b.retarget = time+1.5
-	if b.waypoint>=b.path.size() and b.mode!=Rules.FOCUS:
+	if not charging and b.waypoint>=b.path.size() and b.mode!=Rules.FOCUS:
 		b.mode = Rules.HOLD
-	var closing := b.mode!=Rules.HOLD and b.waypoint<b.path.size()
-	if not b.turret and b.mode==Rules.MARCH and not b.locks.is_empty():
+	var closing := (charging or b.mode!=Rules.HOLD) and b.waypoint<b.path.size()
+	if not b.melee and not b.turret and b.mode==Rules.MARCH and not b.locks.is_empty():
 		closing = false
-	if b.mode==Rules.FOCUS and focus and Rules.dist(b.up,focus.up)<=b.guns[focus.channel()][0]*(1. if b.turret else .93):
+	if not charging and b.mode==Rules.FOCUS and focus and Rules.dist(b.up,focus.up)<=b.guns[focus.channel()][0]*(1. if b.turret else .93):
 		closing = false
 	if b.site>=0 and Rules.dist(b.up,b.goal)<bodies[b.site].radius+WORK_RANGE*.7:
 		closing = false
 	b.moving = closing
 	if not closing:
+		if b.mode==Rules.HOLD:
+			b.staging = -1
 		b.jam_time = 0.0
 		return
 	var target := b.path[b.waypoint]
 	var d := Rules.dist(b.up,target)
-	if d<.12 or (d<2.6 and b.waypoint+1<b.path.size() and nav.clear(b.layer,b.up,b.path[b.waypoint+1])):
+	if d<.12 or (b.staging<0 and d<2.6 and b.waypoint+1<b.path.size() and nav.clear(b.layer,b.up,b.path[b.waypoint+1])):
 		b.waypoint += 1
 		b.jam_time = 0.0
 		return
 	# Ở R=1.000 m, còn dưới 32 cm dễ kích hoạt hướng dự phòng của tangent.
 	# Dùng độ lệch theo mét để thân xe không đảo hướng khi sắp dừng.
-	var route_dir := Sphere.tangent(b.up,(target-b.up)*Sphere.R if b.turret else target)
+	var route_dir := Sphere.tangent(b.up,(target-b.up)*Sphere.R if b.turret or b.melee or b.staging>=0 else target)
 	var dir := route_dir
 	if b.layer!=Rules.AIR:
 		b.near_wall = false
@@ -1387,9 +1451,13 @@ func _advance(b: Body,dt: float) -> void:
 					return
 				b.jam_time = JAM_DELAY - 1.0
 	var angle := b.forward.signed_angle_to(dir,b.up)
-	var turn_rate := 5.4*(Rules.TITAN_PACE if b.titan else 1.0)
+	var turn_rate := (13. if b.melee else 5.4)*(Rules.TITAN_PACE if b.titan else 1.0)
 	b.forward = b.forward.rotated(b.up,clampf(angle,-turn_rate*dt,turn_rate*dt))
+	if b.melee and absf(angle)>turn_rate*dt:
+		return # Xoay tại chỗ trước khi chạy, tránh trượt chân ngang.
 	var speed := b.travel_speed*(sides[b.team].skill.speed_factor if b.titan and is_player(b.team) else 1.)
+	if charging:
+		speed *= b.melee.boost
 	if b.layer==Rules.LAND:
 		speed /= 1.+b.slope
 	if b.slow>time:
@@ -1411,7 +1479,7 @@ func _advance(b: Body,dt: float) -> void:
 				b.replans += 1
 				b.blocked = 0.
 				if b.replans<=2:
-					b.path = nav.path(b.layer,b.up,b.goal)
+					b.path = nav.path(b.layer,b.up,b.melee.destination if charging else b.goal)
 					b.waypoint = 0
 				else:
 					b.mode = Rules.HOLD
@@ -1516,6 +1584,8 @@ func _steer(b: Body,dir: Vector3) -> Vector3:
 			continue
 		b.near_wall = true
 		if Rules.dist(b.path[b.waypoint],other.up)<radius+.3:
+			if b.melee and b.melee.chasing==other.id:
+				continue
 			b.waypoint += 1
 			return dir
 		if distance<.01:
@@ -1592,6 +1662,8 @@ func _separate(parts: int) -> void:
 						_push(a,away*push)
 
 func _fire(b: Body,dt: float) -> void:
+	if b.melee:
+		return # Kiếm gây sát thương ngay khi chạm, không tạo đường đạn.
 	if b.team==1 and not powers.ghosts.is_empty() and not b.guns.is_empty():
 		for uid in powers.ghosts:
 			var ghost: Body = bodies.get(uid)
@@ -1601,7 +1673,8 @@ func _fire(b: Body,dt: float) -> void:
 	# Góc tháp pháo cập nhật cả khi nạp đạn. Hiệu ứng chậm bắn chỉ làm chậm bộ đếm.
 	var aligned := true
 	if b.turret:
-		aligned = b.turret.update(b,bodies.get(b.locks.get("ground",-1)),time,dt)
+		var track_id: int = b.locks.get("ground",b.spotted)
+		aligned = b.turret.update(b,bodies.get(track_id),time,dt)
 	if b.lock_until>time:
 		dt *= 1.6
 	if b.disarmed_until>time:
@@ -1621,11 +1694,20 @@ func _fire(b: Body,dt: float) -> void:
 		var distance := Rules.dist(b.up,target.up)
 		if distance>gun[0]:
 			continue
-		var duration := maxf(.12,distance/gun[3])
+		var is_recon := b.kind==Rules.RECON
+		var duration := maxf(.045 if is_recon else .12,distance/gun[3])
 		b.timers[channel] = gun[1]
 		if b.turret:
 			b.turret.last_shot = time
-		_flights.append({"target":target.id,"damage":gun[2]*(.12 if b.decoy else (1.2 if b.rally>time else 1.0)),"left":duration,"source":b.id,"air":b.kind in Rules.AIR_LINE,"splash":b.kind==Rules.MORTAR})
+			b.turret.last_muzzle = b.turret.muzzle_index
+			b.turret.muzzle_index = 1-b.turret.muzzle_index
+		var shot_dmg: float = gun[2]*(.12 if b.decoy else (1.2 if b.rally>time else 1.0))
+		if is_recon:
+			if target.titan or target.kind in [Rules.TANK,Rules.COMMANDER]:
+				shot_dmg *= .65
+			elif not target.structure and (target.kind<5 or target.kind in [Rules.DRONE,Rules.RECON,Rules.INTERCEPTOR]):
+				shot_dmg *= 1.15
+		_flights.append({"target":target.id,"damage":shot_dmg,"left":duration,"source":b.id,"air":b.kind in Rules.AIR_LINE,"splash":b.kind==Rules.MORTAR,"rifle":is_recon})
 		fired.emit(b.id,channel,target.id,duration)
 
 func _erase(b: Body,combat: bool) -> void:
@@ -1647,6 +1729,8 @@ func _erase(b: Body,combat: bool) -> void:
 		builders.erase(b)
 	elif b.kind==Rules.CARRIER:
 		base.carriers.erase(b.id)
+	if b.kind==Rules.DOCK:
+		harbor.yards.erase(b.id)
 	if Rules.building(b.kind):
 		obstacles_dirty = true
 	base.buildings.erase(b.id)
@@ -1845,11 +1929,12 @@ func _spatial_tick() -> void:
 		rows[k+8] = float(b.structure)
 		if b.complete() and not b.demolishing and b.transition<=0:
 			if b.guns.has("ground"):
-				rows[k+9] = b.guns.ground[0]
+				rows[k+9] = Rules.MELEE_ENGAGE if b.melee else b.guns.ground[0]
 			if b.guns.has("air"):
 				rows[k+10] = b.guns.air[0]
 		rows[k+11] = b.focus
 		k += 17
+	var indexed_land := false
 	var result: PackedFloat32Array = ClassDB.class_call_static(&"BattleSpatial",&"scan",rows)
 	k = 0
 	for b: Body in units:
@@ -1861,7 +1946,15 @@ func _spatial_tick() -> void:
 			if b.kind==Rules.SUB:
 				_torpedo_lock(b)
 			elif result[k+15]>=0:
-				b.locks.ground = int(result[k+15])
+				var id := int(result[k+15])
+				if b.melee and bodies[id].layer!=Rules.LAND:
+					# Bản native gộp tàu và bộ binh. Chỉ tìm lại khi nó trả về tàu.
+					if not indexed_land:
+						_rebuild_grid()
+						indexed_land = true
+					_acquire(b)
+				else:
+					b.locks.ground = id
 			if result[k+16]>=0:
 				b.locks.air = int(result[k+16])
 		k += 17
@@ -1887,6 +1980,7 @@ func tick(dt: float) -> void:
 	if winner>=0:
 		return
 	bot.think(self)
+	harbor.clear_gates(self)
 	_mend(dt)
 	_scan -= dt
 	var parts := 4 if bodies.size()>200 else 1
@@ -1907,12 +2001,23 @@ func tick(dt: float) -> void:
 				_acquire(b)
 		_scan = .15
 	for b: Body in bodies.values():
-		if b.riding>=0 or not b.complete() or b.demolishing or b.transition>0:
+		if b.hp<=0. or b.riding>=0 or not b.complete() or b.demolishing or b.transition>0:
+			if b.melee:
+				b.melee.cancel()
 			b.locks.clear()
 			continue
 		if b.stunned>time or (b.team==0 and b.titan and powers.dash_end>time):
+			if b.melee:
+				b.melee.cancel()
 			b.moving = false
 			b.locks.clear()
+			continue
+		if b.melee:
+			if b.guns.is_empty():
+				continue
+			b.melee.step(self,b,dt)
+			if winner>=0:
+				return
 			continue
 		if b.lock_until>time or b.rooted>time or (b.titan and b.team==0 and sides[0].second and sides[0].second.moving):
 			b.moving = false

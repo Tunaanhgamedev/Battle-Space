@@ -26,8 +26,9 @@ func _survey(game: State) -> void:
 		var ends := Rules.HOMES.duplicate()
 		if layer==Rules.WATER:
 			for side in 2:
-				var atlas := game.terrain
-				ends[side] = atlas.points[atlas.launches[atlas.dock(ends[side])]]
+				var berth := game.harbor.suggest(game,ends[side],true)
+				if not berth.is_empty():
+					ends[side] = game.Harbor.pos(berth.point,berth.forward,game.Harbor.LAUNCH)
 		var route := game.nav.path(layer,ends[0],ends[1])
 		var d := 0.
 		for j in range(1,route.size()):

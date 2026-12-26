@@ -1,7 +1,7 @@
 extends RefCounted
 ## The bot can control either side, including offline spectator battles.
 const R = preload("res://battle/rules.gd")
-const SEQUENCE = [0,1,3,4,2,R.TANK,3,2,4,1]
+const SEQUENCE = [0,1,3,R.RECON,4,2,R.TANK,3,2,4,1]
 const SITES = [Vector2(-14,-8),Vector2(15,-8),Vector2(0,13),Vector2(11,11),
 	Vector2(-14,11),Vector2(-7,16),Vector2(18,9),Vector2(-17,-15),Vector2(15,-17)]
 var team := 1
@@ -16,6 +16,7 @@ var defense_until := 0.
 var raid := -1
 var next_raid := 90.
 var next_expansion := 65.
+var next_dock := 0.
 var next_patrol := 140.
 var advance_until := 0.
 var next_outpost := 0.
@@ -41,7 +42,7 @@ func _plan(sim) -> int:
 		return R.MINE
 	if power<2:
 		return R.POWER
-	if sim.time>72. and ports==0:
+	if sim.time>maxf(72.,next_dock) and ports==0:
 		return R.DOCK
 	if sim.time>100. and power<4:
 		return R.POWER
@@ -93,15 +94,9 @@ func _build(sim,kind: int) -> void:
 		_claim(sim)
 		return
 	if kind==R.DOCK:
-		var coast = sim.terrain
-		var nearest: int = coast.dock(sim.homes[team])
-		var here: Vector3 = coast.points[coast.ports[nearest]]
-		if sim.construct(team,kind,here)=="":
-			return
-		for candidate in coast.ports:
-			var p: Vector3 = coast.points[candidate]
-			if R.dist(sim.homes[team],p)<320 and sim.construct(team,kind,p)=="":
-				return
+		var coast: Dictionary = sim.harbor.suggest(sim,sim.homes[team],true)
+		if coast.is_empty() or sim.construct(team,kind,coast.point)!="":
+			next_dock = sim.time+12.
 		return
 	if kind==R.FACTORY and not sim.building_ids(team,kind).is_empty():
 		next_outpost = sim.time+65.

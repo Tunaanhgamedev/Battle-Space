@@ -40,6 +40,13 @@ const CRUISER = 31
 const FERRY = 32
 const CARRIER = 33
 const SUB = 34
+const VANGUARD = Roster.VANGUARD
+const INFANTRY = [VANGUARD]
+const MELEE_REACH = Roster.MELEE_REACH
+const MELEE_ENGAGE := 32.
+const RECON = 35
+const RECON_VISION = 68.
+const DEFAULT_VISION = 42.
 const ASSETS = ["silo","missileworks","airbase","mortar","artillery","flak","battery","depot","shield","repair","truck","tank","heavyjet","interceptor","rocketjet","gunship","cruiser","ferry","carrier","sub","achilles","anubis","hades","poseidon","vigilante","thor","wukong","zeus"]
 const BUILTIN_SKILLS = {
 	"Achilles": preload("res://assets/titans/achilles/skill.gd"),
@@ -95,7 +102,7 @@ const SHIELD_RANGE = 40.
 const ROLES = ["Phóng từ kho chung","Chế tạo đạn chiến lược","Sản xuất máy bay","Đạn nổ lan 9 m","Chống thiết giáp","Chặn máy bay","+100 sức chứa điện","+100 sức chứa kim loại","Giảm sát thương không kích","Sửa chữa và hỗ trợ xây","Chở 6 lính","Giáp nặng","Đa nhiệm","Đánh chặn","Phóng tên lửa","Pháo bay","Phóng tên lửa","Chở 10 lính","Xưởng bay nổi","Ngư lôi"]
 const BUILD = [MINE,POWER,FACTORY,DOCK,AIRBASE,BATTERY,DEPOT,REPAIR,ARTILLERY,FLAK,MORTAR,SHIELD,MISSILEWORKS,SILO]
 const LAUNCHERS = [SILO,ROCKETJET,CRUISER]
-const LAND_LINE = [0,1,2,3,4,DRONE,TRUCK,TANK]
+const LAND_LINE = [VANGUARD,1,2,3,4,DRONE,RECON,TRUCK,TANK]
 const AIR_LINE = [4,HEAVYJET,INTERCEPTOR,ROCKETJET,GUNSHIP]
 const PLANTS = [FACTORY,DOCK,AIRBASE,CARRIER]
 const NAVAL_LINE = [BARRACUDA,MANTA,LEVIATHAN,KRAKEN,CRUISER,FERRY,CARRIER,SUB]
@@ -116,14 +123,17 @@ const QUEUE = 8
 const SNAP = 4.3
 const RED = 1
 const BLUE = 0
-const NAMES = ["Vanguard","Skyguard","Earthbreaker","Gemini","Falcon","Commander","Mỏ kim loại","Máy phát điện","Nhà máy","Drone","Xưởng tàu","Barracuda","Manta","Leviathan","Kraken","Bệ tên lửa", "Xưởng tên lửa", "Xưởng bay", "Pháo cối", "Pháo đất", "Phòng không", "Kho điện", "Kho quặng", "Trạm chắn", "Trạm sửa", "Xe chở quân", "Tăng nặng", "Chiến cơ nặng", "Siêu thanh", "Máy bay TL", "Tàu bay", "Tuần dương TL", "Tàu vận tải", "Tàu sân bay", "Tàu ngầm"]
+const NAMES = ["Vanguard","Skyguard","Earthbreaker","Gemini","Falcon","Commander","Mỏ kim loại","Máy phát điện","Nhà máy","Drone","Xưởng tàu","Barracuda","Manta","Leviathan","Kraken","Bệ tên lửa", "Xưởng tên lửa", "Xưởng bay", "Pháo cối", "Pháo đất", "Phòng không", "Kho điện", "Kho quặng", "Trạm chắn", "Trạm sửa", "Xe chở quân", "Tăng nặng", "Chiến cơ nặng", "Siêu thanh", "Máy bay TL", "Tàu bay", "Tuần dương TL", "Tàu vận tải", "Tàu sân bay", "Tàu ngầm", "Xe trinh sát"]
 # The price in metal is reserved when the order is placed. Power is drawn while working.
-const PRICE = [70,80,145,125,100,0,70,75,155,60,180,85,95,175,150,220, 240, 200, 165, 120, 130, 85, 85, 180, 165, 120, 190, 180, 110, 170, 245, 290, 160, 380, 190]
-const SECONDS = [8,9,15,13,11,0,6,6,10,8,12,9,10,17,14,16, 18, 14, 11, 9, 9, 7, 7, 12, 12, 10, 15, 13, 9, 12, 19, 18, 13, 24, 15]
-const DRAIN = [10,11,17,15,15,0,8,9,13,9,14,11,12,19,16,14, 15, 14, 10, 9, 9, 6, 6, 12, 11, 11, 16, 16, 12, 15, 21, 20, 13, 25, 16]
-const HEALTH = [310,270,275,350,195,7000,650,720,1350,180,1450,340,305,460,405,980, 1350, 1350, 720, 800, 680, 680, 680, 850, 800, 480, 950, 450, 190, 270, 690, 820, 790, 1550, 510]
-const RADIUS = [1.5,1.5,2.02,1.72,2.05,3.5,2.2,2.15,3.55,1.28,4.35,1.88,2.02,2.65,2.38,3, 3.6, 4, 2.4, 2, 2, 2, 2, 2.7, 2.4, 2, 2.2, 2, 1.6, 1.8, 2.6, 3.2, 3, 4.4, 2.1]
-const HEIGHT = [1.65,1.32,1.42,1.15,4.65,3.0,1.4,2.0,1.85,5.2,1.75,1.05,1.4,1.15,1.3,4, 4, 4, 3, 2, 2, 3, 2, 3, 3, 2, 2, 6, 6, 6, 6, 3, 3, 4, 1]
+const PRICE = [70,80,145,125,100,0,70,75,155,60,180,85,95,175,150,220, 240, 200, 165, 120, 130, 85, 85, 180, 165, 120, 190, 180, 110, 170, 245, 290, 160, 380, 190, 95]
+const SECONDS = [8,9,15,13,11,0,6,6,10,8,12,9,10,17,14,16, 18, 14, 11, 9, 9, 7, 7, 12, 12, 10, 15, 13, 9, 12, 19, 18, 13, 24, 15, 9]
+const DRAIN = [10,11,17,15,15,0,8,9,13,9,14,11,12,19,16,14, 15, 14, 10, 9, 9, 6, 6, 12, 11, 11, 16, 16, 12, 15, 21, 20, 13, 25, 16, 11]
+const COMMANDER_BASE_HP := 15000
+const COMMANDER_HP_PER_LEVEL := 1700
+const TITAN_HP := 25000
+const HEALTH = [430,270,275,350,195,COMMANDER_BASE_HP,650,720,1350,180,1450,340,305,460,405,980, 1350, 1350, 720, 800, 680, 680, 680, 850, 800, 480, 950, 450, 190, 270, 690, 820, 790, 1550, 510, 360]
+const RADIUS = [1.5,1.5,2.02,1.72,2.05,3.5,2.2,2.15,3.55,1.28,4.35,1.88,2.02,2.65,2.38,3, 3.6, 4, 2.4, 2, 2, 2, 2, 2.7, 2.4, 2, 2.2, 2, 1.6, 1.8, 2.6, 3.2, 3, 4.4, 2.1, 1.75]
+const HEIGHT = [1.65,1.32,1.42,1.15,4.65,3.0,1.4,2.0,1.85,5.2,1.75,1.05,1.4,1.15,1.3,4, 4, 4, 3, 2, 2, 3, 2, 3, 3, 2, 2, 6, 6, 6, 6, 3, 3, 4, 1, 1.75]
 const COLORS = ["2382ff","ef493d"]
 const METAL_BASE = 1.6
 const METAL_PER_LEVEL = 1.0
@@ -175,15 +185,28 @@ static func line(kind: int) -> Array:
 const EXTRA_GUNS = {
 	MORTAR:{"ground":[66.,2.7,120,32.]}, ARTILLERY:{"ground":[46.,1.2,85,55.]},
 	FLAK:{"air":[48.,.55,59,72.]}, TANK:{"ground":[37.,1.6,123,42.]},
+	RECON:{"ground":[35.,.20,19.,115.]},
 	HEAVYJET:{"ground":[29.,.85,55,55.],"air":[31.,.8,47,55.]},
 	INTERCEPTOR:{"air":[33.,.5,38,80.]}, GUNSHIP:{"ground":[39.,1.1,89,46.]},
 	CRUISER:{"ground":[34.,1.,46,42.]}, CARRIER:{"air":[29.,.8,46,42.]},
 	SUB:{"ground":[38.,1.6,118,36.]}
 }
 static func spec(kind: int) -> Dictionary:
+	if kind==RECON:
+		return {"id":"recon","role":"Trinh sát liên thanh","speed":16.5,"vision":RECON_VISION,"weapons":EXTRA_GUNS[RECON]}
 	if kind>=TRUCK:
 		return {"id":ASSETS[kind-15],"role":ROLES[kind-15],"speed":[12.,6.,19.,29.,22.,14.,9.,10.,7.,12.][kind-TRUCK],"weapons":EXTRA_GUNS.get(kind,{})}
 	return VEHICLES[kind-BARRACUDA] if kind in NAVAL_LINE else Roster.UNITS[kind]
+
+static func vision_range(kind: int) -> float:
+	if kind==RECON:
+		return RECON_VISION
+	var r := DEFAULT_VISION
+	if not building(kind) and kind!=DRONE:
+		var guns: Dictionary = EXTRA_GUNS.get(kind,{}) if kind>=SILO else (DEFENSE if kind==COMMANDER else spec(kind).weapons)
+		for g in guns.values():
+			r = maxf(r,float(g[0])+5.)
+	return r
 
 const TITAN_BASE_SPEED = 7.0
 const TITAN_PACE = 0.67
@@ -194,6 +217,9 @@ static func speed(kind: int) -> float:
 	if kind==DRONE:
 		return 24.
 	return spec(kind).speed*(1.48 if kind<COMMANDER else 1.)
+
+static func commander_hp(level: int,titan: bool) -> float:
+	return TITAN_HP if titan else COMMANDER_BASE_HP+(level-1)*COMMANDER_HP_PER_LEVEL
 
 static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
 	if kind>=SILO:
