@@ -1,0 +1,37 @@
+﻿Planet,Titan,FPS,P95_ms,P99_ms,Max_ms,Shots,Frames,End_units,Zoom_min_max,Cast_count,Commander_skill,Commander_before_blue_red,Commander_time_s,Titan_skill,Titan_before_blue_red,Titan_time_s
+Terra,Achilles,30.1,74.373,151.34,168.598,8850,254,1000,"13.0, 3700.0",2,Phalanx Rally,"500, 500",0.65,Phalanx Salvo,"500, 500",3.3
+Terra,Anubis,30.0,70.025,153.83,162.856,8504,254,1000,"13.0, 3700.0",2,Judgment Obliteration,"500, 500",0.65,Sands of Judgment,"500, 500",3.3
+Terra,Hades,26.6,87.105,169.24,189.562,7889,226,1000,"13.0, 3700.0",2,Underworld Protocol,"500, 500",0.65,Soul Siphon,"500, 500",3.3
+Terra,Poseidon,38.0,56.843,62.12,84.793,8095,320,1000,"13.0, 3700.0",2,Tidal Barrage,"500, 500",0.65,Riptide Surge,"500, 500",3.3
+Terra,Vigilante,36.1,63.453,86.74,101.333,8706,303,1000,"13.0, 3700.0",2,Orbital Rail-Strike,"500, 500",0.65,Target Lock-On,"500, 500",3.3
+Terra,Thor,23.0,102.426,122.19,149.742,7880,193,1000,"13.0, 3700.0",2,Mjolnir Tempest,"500, 500",0.65,Mjolnir Stormfall,"500, 500",3.3
+Terra,Wukong,34.6,71.378,104.42,164.538,8942,292,1000,"13.0, 3700.0",2,Phantom Drop,"495, 500",0.65,Nimbus Vault,"499, 500",3.3
+Terra,Zeus,43.2,49.951,59.34,67.708,8495,363,1000,"13.0, 3700.0",2,Overcharge Grid,"500, 500",0.65,Aegis Overload,"500, 500",3.3
+Terra,Classic,46.4,46.043,54.06,58.361,8703,390,1000,"13.0, 3700.0",2,Tên lửa tầm xa,"500, 500",0.65,Tactical Repair Field,"500, 500",3.3
+Oceanis,Achilles,37.7,54.269,87.95,210.487,9034,320,1000,"13.0, 3700.0",2,Phalanx Rally,"500, 500",0.65,Phalanx Salvo,"500, 500",3.3
+Oceanis,Anubis,47.7,43.735,53.51,72.236,8795,400,1000,"13.0, 3700.0",2,Judgment Obliteration,"500, 500",0.65,Sands of Judgment,"500, 500",3.3
+Oceanis,Hades,37.3,60.483,114.42,129.899,8107,318,1000,"13.0, 3700.0",2,Underworld Protocol,"500, 500",0.65,Soul Siphon,"500, 500",3.3
+Oceanis,Poseidon,37.0,62.308,90.62,128.455,8223,311,1000,"13.0, 3700.0",2,Tidal Barrage,"500, 500",0.65,Riptide Surge,"500, 500",3.3
+Oceanis,Vigilante,29.6,68.82,110.14,139.75,8936,249,1000,"13.0, 3700.0",2,Orbital Rail-Strike,"500, 500",0.65,Target Lock-On,"500, 500",3.3
+Oceanis,Thor,19.8,104.147,139.16,156.804,8178,166,1000,"13.0, 3700.0",2,Mjolnir Tempest,"500, 500",0.65,Mjolnir Stormfall,"500, 500",3.3
+Oceanis,Wukong,18.8,112.443,141.94,153.982,9153,158,1000,"13.0, 3700.0",2,Phantom Drop,"495, 500",0.65,Nimbus Vault,"499, 500",3.3
+Oceanis,Zeus,18.3,122.33,150.36,164.465,8609,155,1000,"13.0, 3700.0",2,Overcharge Grid,"500, 500",0.65,Aegis Overload,"500, 500",3.3
+Oceanis,Classic,21.0,100.525,134.78,135.301,8964,176,1000,"13.0, 3700.0",2,Tên lửa tầm xa,"500, 500",0.65,Tactical Repair Field,"500, 500",3.3
+Vulkar,Achilles,33.3,60.683,148.85,207.694,9509,285,1000,"13.0, 3700.0",2,Phalanx Rally,"500, 500",0.65,Phalanx Salvo,"500, 500",3.3
+Vulkar,Anubis,38.6,54.43,70.84,72.389,9254,324,1000,"13.0, 3700.0",2,Judgment Obliteration,"500, 500",0.65,Sands of Judgment,"500, 500",3.3
+Vulkar,Hades,33.2,64.812,109.1,152.19,8520,278,1000,"13.0, 3700.0",2,Underworld Protocol,"500, 500",0.65,Soul Siphon,"500, 500",3.3
+Vulkar,Poseidon,36.4,54.064,62.86,109.479,8896,307,1000,"13.0, 3700.0",2,Tidal Barrage,"500, 500",0.65,Riptide Surge,"500, 500",3.3
+Vulkar,Vigilante,26.6,90.865,174.18,188.379,9305,227,1000,"13.0, 3700.0",2,Orbital Rail-Strike,"500, 500",0.65,Target Lock-On,"500, 500",3.3
+Vulkar,Thor,33.3,65.922,87.23,106.121,8685,279,1000,"13.0, 3700.0",2,Mjolnir Tempest,"500, 500",0.65,Mjolnir Stormfall,"500, 500",3.3
+Vulkar,Wukong,38.7,50.052,79.68,179.62,9503,325,1000,"13.0, 3700.0",2,Phantom Drop,"495, 500",0.65,Nimbus Vault,"499, 500",3.3
+Vulkar,Zeus,19.4,116.948,169.42,181.34,9135,166,1000,"13.0, 3700.0",2,Overcharge Grid,"500, 500",0.65,Aegis Overload,"500, 500",3.3
+Vulkar,Classic,35.2,59.439,126.79,267.079,9406,299,1000,"13.0, 3700.0",2,Tên lửa tầm xa,"500, 500",0.65,Tactical Repair Field,"500, 500",3.3
+Cryonis,Achilles,22.0,118.791,208.94,244.621,9190,191,1000,"13.0, 3700.0",2,Phalanx Rally,"500, 500",0.65,Phalanx Salvo,"500, 500",3.3
+Cryonis,Anubis,20.9,111.293,143.06,169.708,8964,177,1000,"13.0, 3700.0",2,Judgment Obliteration,"500, 500",0.65,Sands of Judgment,"500, 500",3.3
+Cryonis,Hades,23.0,92.084,130.13,134.193,8210,193,1000,"13.0, 3700.0",2,Underworld Protocol,"500, 500",0.65,Soul Siphon,"500, 500",3.3
+Cryonis,Poseidon,31.0,85.385,125.16,143.914,8539,262,1000,"13.0, 3700.0",2,Tidal Barrage,"500, 500",0.65,Riptide Surge,"500, 500",3.3
+Cryonis,Vigilante,38.6,55.332,76.27,104.3,9046,324,1000,"13.0, 3700.0",2,Orbital Rail-Strike,"500, 500",0.65,Target Lock-On,"500, 500",3.3
+Cryonis,Thor,28.0,85.385,155.17,176.511,8315,239,1000,"13.0, 3700.0",2,Mjolnir Tempest,"500, 500",0.65,Mjolnir Stormfall,"500, 500",3.3
+Cryonis,Wukong,27.9,102.274,133.55,138.312,9276,238,1000,"13.0, 3700.0",2,Phantom Drop,"495, 500",0.65,Nimbus Vault,"499, 500",3.3
+Cryonis,Zeus,26.4,92.979,160.29,213.978,8707,227,1000,"13.0, 3700.0",2,Overcharge Grid,"500, 500",0.65,Aegis Overload,"500, 500",3.3
+Cryonis,Classic,28.9,69.392,91.98,106.131,9117,242,1000,"13.0, 3700.0",2,Tên lửa tầm xa,"500, 500",0.65,Tactical Repair Field,"500, 500",3.3

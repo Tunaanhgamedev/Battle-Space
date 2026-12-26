@@ -2,6 +2,21 @@
 
 Mở **[Battle Space.cmd](Battle%20Space.cmd)** trên máy Windows này hoặc mở [game/project.godot](game/project.godot) bằng Godot 4.8 và nhấn **F5**. Chọn một hành tinh, mức Dễ, Vừa hoặc Khó rồi bắt đầu. Bạn chỉ huy phe xanh. Hạ Commander hoặc Titan đỏ để thắng. **Xem AI đấu** cho phép tiếp quản quân xanh giữa trận.
 
+## Vanguard Trooper · Đột kích cận chiến
+
+Mở [bãi tập Vanguard](Thu%20Vanguard.cmd) để quan sát hai bia bộ binh đỏ, xe chở quân, máy phát điện và tiêm kích. Hai bia đứng yên, không phản công. Trong trận, chọn Nhà máy, mở **Sản xuất** và nhấn **1**. Nhấp phải vào địch mặt đất để đột kích hoặc nhấp phải vào đất trống để rút lui. Khi đứng chờ hay hành quân với lệnh **Đánh**, Vanguard tự truy đuổi trong 32 m.
+
+- Khiên tăng sức chống chịu lên **430 HP**. Tốc độ trên đất bằng tăng từ 10,95 lên 15,55 m/s khi đột kích.
+- Tầm chém **2,8 m** tính từ tâm Vanguard đến rìa mục tiêu. Mỗi 0,9 giây, kiếm gây 145 sát thương cơ bản và quét 30% lên tối đa hai bộ binh cạnh đích trong nón 76°. Máy bay, drone và tàu không phải mục tiêu hợp lệ.
+- Clip `fire_ground` phát ở tốc độ 0,9×. Điểm chạm 45% ở giây 0,25, đúng 5 bước mô phỏng. Mục tiêu né khỏi tầm hay hướng kiếm sẽ tránh được đòn. Nhịp chân `move_loop` tính theo quãng đường thực đi được.
+- Chỉnh [thông số kiếm](game/scripts/roster.gd), [hành vi chiến đấu](game/battle/vanguard.gd), [đồng hồ đòn đánh](game/scripts/sword_motion.gd) và [hoạt ảnh, vệt MeleeTip](game/battle/vanguard_rig.gd). Thêm `-- --vanguard-range --close-up --melee-log` khi chạy Godot để xem thời điểm chạm và số mục tiêu bị quét trong console.
+
+## Xe tăng hạng nặng
+
+Mở [bãi tập xe tăng](Thu%20xe%20tang.cmd) để xem xe bắn ra sau khi đang chạy, bắn sang hai bên và tự đưa tháp về giữa sau 2,5 giây mất mục tiêu. Lăn chuột để xem toàn bãi. Trong trận, nhấp phải để di chuyển. Chỉ định địch trong tầm khi đang di chuyển chỉ đổi mục tiêu của tháp pháo. Nếu ra lệnh tấn công địch ngoài tầm, xe sẽ tiến đến tầm bắn.
+
+Có thể chạy `godot --path game -- --tank-range --planet=2 --hills` để thử trên dốc. Thêm `--close-up` để xem gần hoặc `--turret-log` để ghi góc thân, tháp, độ nâng và tọa độ hai nòng. [tank_aim.gd](game/battle/tank_aim.gd) đặt tốc độ xoay 180°/giây, góc cho phép khai hỏa 8° và giới hạn nâng nòng −8° đến +18°. [tank_rig.gd](game/battle/tank_rig.gd) ghép chuyển động bánh xe với độ giật hai nòng. Cả hai nòng dùng chung một loạt 123 sát thương, nạp 1,6 giây.
+
 ## Commander và trạm sửa chữa
 
 [Thử trạm sửa và Zeus](Thu%20tram%20sua.cmd) · [Video từ Godot](art/gameplay/zeus-repair.mp4) · [Chọn Commander](art/gameplay/commander-choice.png)
@@ -66,7 +81,7 @@ Mở [Thu mo rong.cmd](Thu%20mo%20rong.cmd) để điều khiển Thor trên Ter
 - **Kho quặng** và **kho điện** tăng riêng từng trần từ 500. Mỗi kho hoàn thành cộng 100, 150 hoặc 225 ở cấp 1, 2 hoặc 3. Kho bị phá làm mất phần vượt trần. Để trả 675 mỗi loại cho cấp 5, cần hai kho cấp 1 hoặc một kho cấp 3 của mỗi loại.
 - **Vận tải**. Chọn lính bộ trong 16 m rồi nhấp phải vào xe hoặc tàu vận tải. Chọn phương tiện và bấm **Thả quân**. Lính trên xe vẫn tính vào quân số. Tàu sân bay có dây chuyền của xưởng bay.
 - **Tên lửa**. Chọn xưởng tên lửa để đặt chế tạo mỗi quả với 300 kim loại và 400 điện, thời gian cơ bản 90 giây. Mỗi xưởng thêm ba chỗ vào kho chung. Chọn bệ phóng, máy bay tên lửa hoặc tuần dương tên lửa, bấm **Phóng** và chọn điểm cách 100–2.094 m. Chỉ cặp Commander và Titan gốc có tên lửa riêng từ cấp 3. Cả hai dạng dùng chung thời gian hồi và không tốn đạn trong kho.
-- **Titan**. Achilles chắn và phản đòn, Anubis hút điện, Hades đánh diện rộng, Poseidon vượt biển, Vigilante tăng tốc và giáp, Thor đánh sét lan, Wukong phân thân. Zeus chưa có kỹ năng. Để thêm Titan, chép [Titan_Template](Titan_Template) vào `game/assets/titans/` và đổi tên bản sao. Xem [cách thay ảnh, animation và kỹ năng của từng cặp](game/assets/titans/README.md).
+- **Titan**. Achilles chắn và phản đòn, Anubis hút điện, Hades đánh diện rộng, Poseidon vượt biển, Vigilante tăng tốc và giáp, Thor đánh sét lan, Wukong phân thân. Zeus có Overcharge Grid và Aegis Overload. Xem [bảng kỹ năng và cách thử](game/battle/skills/BALANCE.md). Để thêm Titan, chép [Titan_Template](Titan_Template) vào `game/assets/titans/` và đổi tên bản sao. Xem [cách thay ảnh, animation và kỹ năng của từng cặp](game/assets/titans/README.md).
 - **Đồ họa**. 28 ảnh gốc dùng trên thẻ và màn hình chọn Titan. [Tệp Blender](art/blender/BattleSpace_Expansion.blend) chứa mô hình low-poly dựng theo ảnh bằng [mã nguồn](art/blender/sources/expansion.py). Mỗi mẫu có ba mức chi tiết. Trên 200 thực thể, robot cơ bản dùng chung lưới đơn giản khi hiện gần. Trên 400, giảm tỷ lệ kết xuất 3D xuống 70%, tắt bóng mặt trời và MSAA. Dưới 300, khôi phục thiết lập thường. Giao diện giữ nguyên độ phân giải.
 - **Mô phỏng**. Godot 4.8 Windows x64 dùng [BattleSpatial](tools/battle_spatial.cpp) khi đông quân. Thêm `--script-grid` sau `--` để dùng lưới GDScript. Lệnh `godot --path game --headless --script res://battle/broadcast.gd -- 0 2200 --titans` chạy cặp Titan theo bản đồ 0–3. Dùng `godot --path game --resolution 1280x720 --disable-vsync -- --frontline --planet=0 --seed=731` để đo khi camera xoay và zoom.
 
@@ -123,7 +138,7 @@ Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bư
 | 4 | 200 giây | 450 / 450 | Tầm pháo thường tăng 50% |
 | 5 | 320 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
 
-Dạng trụ có 7.000 HP. Titan có 10.000 HP, di chuyển 7 m/s trên đất bằng, tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Hai dạng giữ chung tỷ lệ máu và thời gian hồi.
+Dạng trụ bắt đầu với 15.000 HP. Mỗi lần lên cấp cộng 1.700 vào cả HP hiện tại và HP tối đa, đạt trần 21.800 HP ở cấp 5. Titan có 25.000 HP, di chuyển 7 m/s trên đất bằng, tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Hai dạng giữ chung tỷ lệ máu. Tám cặp có tên hồi kỹ năng độc lập. Chọn Titan và nhấn **G** để dùng kỹ năng phụ. Cặp gốc giữ tên lửa cũ và có thêm trường sửa chữa. Nhấp trái để xác nhận điểm ngắm, chuột phải hoặc Esc để hủy.
 
 ## Điều khiển
 
@@ -158,7 +173,7 @@ Trên màn hình cảm ứng ngang, chạm robot để chọn, chạm mặt cầ
 
 ## Mô hình và cơ chế
 
-- **1 Vanguard** bắn mặt đất. **2 Skyguard** bắn bia bay. **3 Earthbreaker** bắn pháo xa nhất. **4 Gemini** có hai tháp độc lập. **5 Falcon** bay và bắn xuống đất.
+- **1 Vanguard** áp sát và chém bia mặt đất. **2 Skyguard** bắn bia bay. **3 Earthbreaker** bắn pháo xa nhất. **4 Gemini** có hai tháp độc lập. **5 Falcon** bay và bắn xuống đất.
 - Vị trí đơn vị được lưu bằng pháp tuyến trên mặt cầu bán kính 1.000 m. Sân tập riêng cho năm robot cũ cho phép di chuyển tự do. Nước, đá và đèn hiệu là cảnh trí. Falcon di chuyển trên một lớp cao hơn mặt đất.
-- [Thông số](game/scripts/roster.gd) tách khỏi [mô phỏng](game/scripts/simulation.gd) và [hiển thị](game/scripts/actors.gd). Mỗi bộ thông số súng lần lượt gồm tầm bắn theo cung mặt cầu, giây giữa hai lần bắn, sát thương và tốc độ đạn. Thay đổi ở đây để cân bằng sân tập.
+- [Thông số](game/scripts/roster.gd) tách khỏi [mô phỏng](game/scripts/simulation.gd) và [hiển thị](game/scripts/actors.gd). Mỗi bộ thông số súng lần lượt gồm tầm bắn theo cung mặt cầu, giây giữa hai lần bắn, sát thương và tốc độ đạn. Kiếm Vanguard dùng ba số đầu. Thay đổi ở đây để cân bằng sân tập.
 - [Danh mục robot và nguồn gốc](art/ASSET_CREDITS.md) mô tả các GLB và file Blender. Bản chạy dùng LOD0 của năm robot và ảnh chân dung từ bộ render. Hành tinh, bia, hiệu ứng, âm thanh và HUD được tạo riêng trong dự án. Shader bầu trời và mặt đất nằm trong `game/shaders`.

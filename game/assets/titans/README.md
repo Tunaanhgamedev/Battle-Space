@@ -34,7 +34,9 @@ Game dùng AnimationPlayer đầu tiên bên trong cảnh. Nếu dùng thư vi�
 
 ## Kỹ năng
 
-Mỗi phe giữ một bản kỹ năng riêng qua cả hai dạng. Với Zeus, sửa [zeus/skill.gd](zeus/skill.gd). Với Titan mới, sửa `skill.gd` ngay trong thư mục vừa sao chép. Cả chín cặp đều dùng `skill.gd` trong thư mục riêng. Các đường dẫn cũ chỉ để tương thích. [classic/skill.gd](classic/skill.gd) là ví dụ chọn điểm. [skill.gd](../../battle/skills/skill.gd) khai báo các trường chung.
+Tám cặp có tên dùng [bảng chiêu Commander và Titan](../../battle/skills/forms.gd). Xem [thông số và luồng kỹ năng](../../battle/skills/BALANCE.md). File `skill.gd` trong thư mục của từng cặp giữ nội tại hoặc chiêu tự động cũ. Chọn Titan và nhấn G để dùng kỹ năng phụ, kể cả Zeus và Classic. File [classic/skill.gd](classic/skill.gd) giữ tên lửa gốc. Các lớp dùng chung quy ước trong [skill.gd](../../battle/skills/skill.gd).
+
+Titan tự thêm bằng thư mục mẫu vẫn dùng `skill.gd` như trước. Nếu muốn dùng cả hai dạng, thêm tên hiển thị vào cả hai bảng trong `forms.gd`, cài đặt mã hiệu ứng trong `powers.gd` và hình ảnh trong `visuals.gd`.
 
 ```gdscript
 extends "res://battle/skills/skill.gd"
@@ -54,4 +56,4 @@ func cast(sim, cmd, point: Vector3) -> String:
     return "Chưa cài đặt kỹ năng."
 ```
 
-`POINT` chọn điểm trên mặt cầu (vector đơn vị), `INSTANT` dùng ngay, `AUTO` do mô phỏng kích hoạt cho cả hai phe, `PASSIVE` áp dụng qua `on_transform(sim, cmd)` khi chuyển sang Titan hoặc hệ số `speed_factor` và `damage_taken`. Hai chế độ chủ động nhận lệnh từ người chơi. AI không tự chọn điểm. Đặt `titan_only = false` nếu Commander cũng dùng được. Khoảng cách tính bằng mét, hồi chiêu tính bằng giây. Chuỗi lỗi giữ nguyên thời gian hồi. Kỹ năng tự động thất bại thử lại sau một giây.
+`POINT` chọn điểm trên mặt cầu (vector đơn vị), `INSTANT` dùng ngay, `AUTO` do mô phỏng tự kích hoạt cho người chơi, `PASSIVE` áp dụng qua `on_transform(sim, cmd)` khi chuyển sang Titan hoặc hệ số `speed_factor` và `damage_taken`. Hai chế độ chủ động nhận lệnh từ người chơi. AI bị khóa toàn bộ kỹ năng độc quyền. Đặt `titan_only = false` nếu Commander cũng dùng được. Khoảng cách tính bằng mét, hồi chiêu tính bằng giây. Chuỗi lỗi giữ nguyên thời gian hồi. Kỹ năng tự động thất bại thử lại sau một giây.
