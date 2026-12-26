@@ -15,11 +15,34 @@ var inspected := -1
 var preview := {}
 var show_units := false
 var planet := 0
-var aiming := false
+var secondary_aim := false
+var lock_id := -1
+var tactical_aim := false
+var aiming := false:
+	set(value):
+		aiming = value
+		if not value:
+			tactical_aim = false
+			secondary_aim = false
+			lock_id = -1
+
+func selected_power() -> State.Forms:
+	if watching or not state:
+		return null
+	if state.sides[0].variant == R.CLASSIC or selected.has(state.sides[0].commander):
+		return state.tactical(0)
+	return null
+
+func cursor_target(point: Vector3) -> Vector3:
+	var k := selected_power() if tactical_aim else null
+	return State.Ground.constrain(k,state.commander(0).up,point,R) if k else point
+
 var aim := Vector3.ZERO
 var watching := false
 var pads: Array = []
 var pad := -1
+var harbor_pad := Vector3.ZERO
+var harbor_distance := ""
 var portraits := {}
 var offsets := [0,0]
 var variant := R.CLASSIC
@@ -37,7 +60,7 @@ func scroll_cards(step: int) -> void:
 	offsets[int(show_units)] = posmod(offsets[int(show_units)]+step,pages)
 
 func missile_zone() -> bool:
-	return aiming and (launcher >= 0 or state.sides[0].variant == R.CLASSIC)
+	return aiming and not secondary_aim and not tactical_aim and (launcher >= 0 or state.sides[0].variant == R.CLASSIC)
 
 func aiming_body() -> State.Body:
 	return state.bodies.get(launcher,state.commander(0))
@@ -60,6 +83,7 @@ func _ready() -> void:
 			paired[index] = pair
 	for kind in [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN]:
 		portraits[kind] = load("res://assets/portraits/%s.png" % R.spec(kind).id)
+	portraits[R.RECON] = load("res://assets/portraits/recon.png")
 
 func action_at(p: Vector2) -> String:
 	var hit := super.action_at(p)
@@ -101,7 +125,13 @@ func _start_menu() -> void:
 	_tiny_button("prevhero",Rect2(panel+Vector2(11,249),Vector2(44,43)),"‹",false,24)
 	_tiny_button("nexthero",Rect2(panel+Vector2(320,249),Vector2(44,43)),"›",false,24)
 	_label(R.TITANS[variant],panel+Vector2(187,265),19,PAPER,true,1)
-	_label(skill_titles[variant],panel+Vector2(187,291),14,SUB,true,1)
+	if State.Forms.commander_skills.has(R.TITANS[variant]):
+		_label("%s  /  %s" % [State.Forms.commander_skills[R.TITANS[variant]][0],State.Forms.titan_skills[R.TITANS[variant]][0]],panel+Vector2(187,291),12,SUB,true,1)
+	elif State.Forms.titan_skills.has(R.TITANS[variant]):
+		var t_code: String = State.Forms.titan_skills[R.TITANS[variant]][1]
+		_label("%s  /  %s" % [skill_titles[variant],State.Forms.tips[t_code][0]],panel+Vector2(187,291),12,SUB,true,1)
+	else:
+		_label(skill_titles[variant],panel+Vector2(187,291),14,SUB,true,1)
 	if paired.has(variant):
 		_tiny_button("togglepair",Rect2(panel+Vector2(65,307),Vector2(245,36)),"Xem ảnh mô hình Blender" if reference else "Xem ảnh gốc",false,15)
 	var t := Vector2(size.x*.5+75,size.y*.5+280)
@@ -180,8 +210,11 @@ func _landing_page() -> void:
 		_tiny_button("pad%d" % i,Rect2(o+Vector2(36+(i%2)*211,222+(i/2)*54),Vector2(201,45)),"Điểm %d" % (i+1),pad==i,18)
 	if pad>=0:
 		var here: Vector3 = pads[pad][0]
-		var port := state.terrain.points[state.terrain.ports[state.terrain.dock(here)]]
-		_label("Độ cao %d m   ·   Bến tàu gần nhất %d m" % [roundi(state.terrain.sample(here).y),roundi(R.dist(here,port))],o+Vector2(36,516),15,PAPER)
+		if here!=harbor_pad:
+			harbor_pad = here
+			var coast := state.harbor.suggest(state,here)
+			harbor_distance = "Chưa có bến" if coast.is_empty() else "Bến gợi ý cách %d m" % roundi(R.dist(here,coast.point))
+		_label("Độ cao %d m   ·   %s" % [roundi(state.terrain.sample(here).y),harbor_distance],o+Vector2(36,516),15,PAPER)
 		_label("Cách căn cứ địch %d m" % roundi(R.dist(here,pads[pad][1])),o+Vector2(36,540),15,PAPER)
 		_tiny_button("land",Rect2(o+Vector2(36,558),Vector2(412,52)),"HẠ CÁNH",true,21)
 	else:
@@ -305,28 +338,97 @@ func _commander(o: Vector2) -> void:
 		var t := ceili(cmd.cooldown-state.time)
 		var action := ("Hạ trụ" if cmd.titan else "Biến Titan") if t<=0 else "Đổi dạng %ds" % t
 		_tiny_button("morph",Rect2(o+Vector2(0,79),Vector2(129,37)),action,t<=0,14)
-	var skill := state.sides[0].skill
-	var timer := ceili(cmd.skill_time-state.time)
-	var box := Rect2(o+Vector2(136,79),Vector2(134,37))
-	var label := skill.title
-	var targeting := aiming and launcher < 0
-	if skill.active() and skill.unlocked(cmd) and timer <= 0:
-		_tiny_button("skill",box,"Hủy ngắm" if targeting else label,targeting,13)
+	var skill := state.primary(0)
+	if cmd.titan and state.sides[0].second:
+		var k := state.sides[0].second
+		var left := ceili(k.ready_at-state.time)
+		var ready := state.secondary(0)!=null and left<=0 and not watching
+		var box := Rect2(o+Vector2(136,79),Vector2(134,37))
+		var hover := box.has_point(pointer)
+		buttons["secondary"] = box
+		var tint := CYAN if secondary_aim else (k.tint if ready else BORDER)
+		var sub_tint := CYAN if secondary_aim else (k.tint if ready else SUB)
+		_panel(box,Color("163d52") if secondary_aim else (Color("123343") if ready and hover else BG),tint,5)
+		var caption := "Hủy ngắm" if secondary_aim else ("Đang đổi dạng" if cmd.transition>0 else ("Sẵn sàng" if ready else ("Hồi %ds" % left if left>0 else "Đang khóa")))
+		var title_px := 10 if bold.get_string_size(k.title,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x>122. else 11
+		_label(k.title,box.position+Vector2(67,15),title_px,PAPER if ready or secondary_aim else SUB,true,1)
+		_label("[V]  "+caption,box.position+Vector2(67,30),11,sub_tint,true,1)
+		if hover:
+			var at := o+Vector2(280,79)
+			var header := "%s (%s)\nHồi %ds   ·   Tầm %d m" % [k.title,k.english,roundi(k.cooldown),roundi(k.reach)]
+			var body_h := regular.get_multiline_string_size(k.tip,HORIZONTAL_ALIGNMENT_LEFT,348,14).y
+			_panel(Rect2(at,Vector2(376,maxf(116.,64.+body_h))),BG,k.tint,8)
+			_paragraph(header,at+Vector2(14,20),348,14,k.tint)
+			_paragraph(k.tip,at+Vector2(14,58),348,14,PAPER)
+	elif skill is State.Forms:
+		var targeting := aiming and not tactical_aim and launcher < 0
+		var left := ceili(skill.ready_at-state.time)
+		var box := Rect2(o+Vector2(136,79),Vector2(134,37))
+		var info: String = skill.tips[skill.code][0] if skill.tips.has(skill.code) else skill.title
+		if cmd.transition>0:
+			info = "Đang đổi dạng"
+		elif cmd.level<skill.level:
+			info += " · C%d" % skill.level
+		elif left>0:
+			info += " · %ds" % left
+		if skill.unlocked(cmd) and left<=0:
+			_tiny_button("skill",box,"Hủy ngắm" if targeting else info,targeting,11)
+		else:
+			_panel(box,BG,BORDER)
+			_label(info,o+Vector2(203,102),10,SUB,true,1)
+		if box.has_point(pointer) and skill.tips.has(skill.code):
+			var origin := o+Vector2(280,79)
+			var tip := "%s (%s)   ·   Hồi %ds\n%s" % [skill.tips[skill.code][0],skill.title,skill.cooldown,skill.tips[skill.code][1]]
+			_panel(Rect2(origin,Vector2(360,118)),BG,skill.tint,8)
+			_paragraph(tip,origin+Vector2(12,21),336,14,PAPER)
+
 	else:
-		_panel(box,BG,BORDER)
-		if cmd.level < skill.level:
-			label += " · C%d" % skill.level
-		elif not skill.unlocked(cmd):
-			label = "Đang đổi dạng" if cmd.transition > 0 else "Cần dạng Titan"
-		elif timer > 0:
-			label = "Hồi %ds" % timer
-		_label(label,o+Vector2(203,103),12,SUB,true,1)
+		var timer := ceili(cmd.skill_time-state.time)
+		var box := Rect2(o+Vector2(136,79),Vector2(134,37))
+		var label := skill.title
+		var targeting := aiming and not tactical_aim and launcher < 0
+		if skill.active() and skill.unlocked(cmd) and timer <= 0:
+			_tiny_button("skill",box,"Hủy ngắm" if targeting else label,targeting,13)
+		else:
+			_panel(box,BG,BORDER)
+			if cmd.level < skill.level:
+				label += " · C%d" % skill.level
+			elif not skill.unlocked(cmd):
+				label = "Đang đổi dạng" if cmd.transition > 0 else "Cần dạng Titan"
+			elif timer > 0:
+				label = "Hồi %ds" % timer
+			_label(label,o+Vector2(203,103),12,SUB,true,1)
 	_tiny_button("harbor",Rect2(o+Vector2(0,164),Vector2(270,34)),"[N]   Tìm bến xây xưởng" if state.building_ids(0,R.DOCK).is_empty() else "[N]   Xem xưởng tàu",false,14)
 	var total := state.drones(0).size()
 	if state.can_rescue(0):
 		_tiny_button("rescue",Rect2(o+Vector2(0,122),Vector2(270,36)),"Cứu trợ drone · 60 KL" if cmd.jobs.is_empty() else "Đang tạo drone %d%%" % int(cmd.progress*100),true,15)
 	else:
 		_tiny_button("workers",Rect2(o+Vector2(0,122),Vector2(270,36)),"[D]  Drone     %d/%d rảnh" % [state.drones(0,true).size(),total],false,15)
+
+	var power := selected_power()
+	if power:
+		_power_card(power,o+Vector2(0,205))
+
+func _power_card(k: State.Forms,pos: Vector2) -> void:
+	var rect := Rect2(pos,Vector2(270,59))
+	var hover := rect.has_point(pointer)
+	var seconds := maxf(0.,k.ready_at-state.time)
+	var color := k.tint if seconds<=0 else SUB
+	buttons["tactical"] = rect
+	_panel(rect,Color("123343") if hover or tactical_aim else BG,color,8)
+	var center := pos+Vector2(31,29)
+	draw_circle(center,22,INK)
+	draw_texture_rect(heroes[state.sides[0].variant],Rect2(center-Vector2.ONE*16,Vector2.ONE*32),false,Color.WHITE if seconds<=0 else Color(.35,.35,.35))
+	draw_arc(center,23,-PI*.5,TAU*(1.-seconds/k.cooldown)-PI*.5,54,color,3,true)
+	if seconds>0:
+		_label(str(ceili(seconds)),center+Vector2(0,6),18,PAPER,true,1)
+	_label("[G]  "+("Hủy ngắm" if tactical_aim else k.tips[k.code][0]),pos+Vector2(64,24),14,color,true)
+	_label(k.title,pos+Vector2(64,44),13,PAPER,true)
+	if hover:
+		var origin := pos+Vector2(280,0)
+		var tip := "%s   ·   Hồi %ds\n%s" % [k.title,k.cooldown,k.tips[k.code][1]]
+		_panel(Rect2(origin,Vector2(340,96)),BG,k.tint,8)
+		_paragraph(tip,origin+Vector2(12,21),316,14,PAPER)
 
 func _zone(up: Vector3,radius: float,tint: Color) -> void:
 	var offset := Sim.tangent(up,view.axes.x)*radius
@@ -343,23 +445,33 @@ func _zone(up: Vector3,radius: float,tint: Color) -> void:
 		previous = here
 
 func _zones() -> void:
+	if secondary_aim:
+		var k := state.secondary(0)
+		if k:
+			State.Ground.secondary_preview(self,k,state.commander(0),aim,state.bodies.get(lock_id))
+		return
 	if aiming:
 		var cmd := aiming_body()
-		var skill := state.sides[0].skill
-		var reach := skill.reach if launcher < 0 else float(R.STRIKE_RANGE)
-		var minimum := skill.minimum if launcher < 0 else float(R.STRIKE_MIN)
-		var radius := skill.radius if launcher < 0 else float(R.BLAST)
-		if reach > 0:
-			_zone(cmd.up,reach,CYAN)
-		if minimum > 0 and not missile_zone():
-			_zone(cmd.up,minimum,RED)
-		if not aim.is_zero_approx():
-			var d := R.dist(cmd.up,aim)
-			var invalid := d < minimum or (reach > 0 and d > reach+.05)
-			if radius > 0:
-				_zone(aim,radius,RED if invalid else GOLD)
-			var limit := " / %d m" % roundi(reach) if reach > 0 else ""
-			_label("%d m" % roundi(d)+limit,pointer+Vector2(12,-16),16,RED if invalid else PAPER,true)
+		var skill := state.tactical(0) if tactical_aim else state.primary(0)
+		if not cmd or (launcher<0 and not skill):
+			return
+		if launcher<0 and skill is State.Forms:
+			State.Ground.preview(self,skill,cmd.up,aim,R)
+		else:
+			var reach := skill.reach if launcher < 0 else float(R.STRIKE_RANGE)
+			var minimum := skill.minimum if launcher < 0 else float(R.STRIKE_MIN)
+			var radius := skill.radius if launcher < 0 else float(R.BLAST)
+			if reach > 0:
+				_zone(cmd.up,reach,CYAN)
+			if minimum > 0 and not missile_zone():
+				_zone(cmd.up,minimum,RED)
+			if not aim.is_zero_approx():
+				var d := R.dist(cmd.up,aim)
+				var invalid := d < minimum or (reach > 0 and d > reach+.05)
+				if radius > 0:
+					_zone(aim,radius,RED if invalid else GOLD)
+				var limit := " / %d m" % roundi(reach) if reach > 0 else ""
+				_label("%d m" % roundi(d)+limit,pointer+Vector2(12,-16),16,RED if invalid else PAPER,true)
 	for f in state.strikes:
 		var tint := RED if f.team else GOLD
 		_zone(f.up,R.BLAST,tint)
@@ -368,25 +480,6 @@ func _zones() -> void:
 			var p := view.screen(pos)
 			_reticle(p,19.,tint)
 			_label("%.1f s" % (f.due-state.time),p-Vector2(0,25),18,tint,true,1)
-	if placing==R.DOCK:
-		var drawn := {}
-		for index in state.terrain.ports:
-			var up := state.terrain.points[index]
-			if view.distance<320. and up.dot(view.axes.y)<.78:
-				continue
-			var position := state.terrain.surface(up,.35)
-			if view.visible(position):
-				var p := view.screen(position)
-				if not Rect2(Vector2.ZERO,size).grow(12.).has_point(p):
-					continue
-				var key := Vector2i(p/39.)
-				if drawn.has(key):
-					continue
-				drawn[key] = true
-				draw_circle(p,9.,INK)
-				draw_arc(p,6.,.22,2.92,10,CYAN,2.)
-				draw_line(p-Vector2(0,5),p+Vector2(0,6),CYAN,2.)
-				draw_circle(p-Vector2(0,4),2.,CYAN)
 
 func _field() -> void:
 	_zones()
@@ -397,7 +490,7 @@ func _field() -> void:
 		var up := state.deposits[i]
 		if view.distance<230. and up.dot(view.axes.y)<.80:
 			continue
-		var point := state.terrain.surface(up,1.9)
+		var point := state.ore_positions[i]
 		if not view.visible(point):
 			continue
 		var p := view.screen(point)
@@ -413,31 +506,51 @@ func _field() -> void:
 			_panel(Rect2(p.x-37,p.y-38,74,24),INK)
 			_label("Đặt mỏ",p+Vector2(0,-21),15,CYAN,true,1)
 	var dots := {}
+	var camera := view.camera
+	var origin := camera.global_position
+	var axes := camera.global_basis.transposed()
+	var half := size*.5
+	var focal := half.y/tan(deg_to_rad(camera.fov)*.5)
+	var dense := state.bodies.size()>200
+	var limit := pow(view.distance*1.75+32.,2.)
 	for id in state.bodies:
 		var b: State.Body = state.bodies[id]
-		var pos := b.center()
-		if b.riding>=0 or not view.visible(pos):
+		if dense and view.distance<300. and b.up.distance_squared_to(view.axes.y)*Sim.R*Sim.R>limit:
 			continue
-		var p := view.screen(pos)
+		var pos := b.center()
+		if b.riding>=0:
+			continue
+		var local := axes*(pos-origin)
+		if local.z>=-.01:
+			continue
+		var p := half-Vector2(local.x,-local.y)*(focal/local.z)
 		if not viewport.has_point(p):
 			continue
+		# local.z đã loại điểm sau camera. Kiểm tra phần khuất sau hành tinh.
+		var ray := origin-pos
+		var closest := pos+ray*clampf(-pos.dot(ray)/ray.length_squared(),0.,1.)
+		if closest.length_squared()<(Sim.R-.12)*(Sim.R-.12):
+			continue
+		if b.marked>state.time:
+			draw_arc(p,17.,0.,TAU,28,CYAN,2.,true)
+			_label("ẤN KÝ · %ds" % ceili(b.marked-state.time),p-Vector2(0,29),13,CYAN,true,1)
 		var active: bool = selected.has(id) or id==inspected or group.has(id)
 		var color := RED if b.team else (CYAN if active else BLUE)
 		var cmd := b.kind==R.COMMANDER
 		if view.distance>72:
-			if cmd or R.building(b.kind):
+			if cmd or b.structure:
 				_diamond(p,11 if cmd else 6,color)
 				if cmd:
 					_diamond(p,6,INK)
 			else:
 				if view.distance>175 and state.bodies.size()>200:
-					var bucket := Vector3i(int(p.x/5.),int(p.y/5.),2*b.team+int(active))
+					var bucket := Vector3i(int(p.x/7.),int(p.y/7.),2*b.team+int(active))
 					if dots.has(bucket):
 						continue
 					dots[bucket] = true
 				draw_circle(p,6 if active else 4,color)
 			continue
-		var rad := view.pixels(b.radius*1.15,pos)
+		var rad := b.radius*1.15*focal/maxf(.1,-local.z)
 		if active and b.mobile() and b.mode in [R.TRAVEL,R.MARCH] and b.moving:
 			var last := b.up
 			for j in range(b.waypoint,mini(b.waypoint+4,b.path.size())):
@@ -514,6 +627,10 @@ func station_selection() -> Array:
 	return ids
 
 func _hint() -> String:
+	if placing>=0:
+		if not preview.is_empty() and preview.error!="":
+			return preview.error+"    •    Esc để hủy"
+		return ("Chọn quặng trên đất hoặc ngoài biển" if placing==R.MINE else ("Chọn bờ biển hoặc hồ · Mũi tên chỉ hướng ra tàu" if placing==R.DOCK else "Nhấp vùng đất bằng phẳng"))+"    •    Chuột phải hoặc Esc để hủy"
 	if status_left>0:
 		return status
 	if not watching and not aiming and placing<0:
@@ -537,13 +654,13 @@ func _hint() -> String:
 	if watching:
 		return "Đang xem AI đấu    •    N xem xưởng tàu    •    Chọn Tiếp quản quân xanh để ra lệnh"
 	if aiming:
+		if secondary_aim and state.secondary(0):
+			return state.secondary(0).title+"   •   Nhấp trái xác nhận   •   Chuột phải hoặc Esc để hủy"
+		if tactical_aim and selected_power():
+			return selected_power().title+"   •   Nhấp trái xác nhận   •   Chuột phải hoặc Esc để hủy"
 		if not missile_zone():
-			return state.sides[0].skill.title + "    •    Chọn mục tiêu    •    Chuột phải hoặc Esc để hủy"
+			return state.primary(0).title + "    •    Chọn mục tiêu    •    Chuột phải hoặc Esc để hủy"
 		return "Chọn điểm phóng trong tầm " + R.STRIKE_TEXT + "    •    Chuột phải hoặc Esc để hủy"
-	if placing>=0:
-		if not preview.is_empty() and preview.error!="":
-			return preview.error+"    •    Esc để hủy"
-		return ("Chọn quặng trên đất hoặc ngoài biển" if placing==R.MINE else ("Chọn ký hiệu neo sát bờ" if placing==R.DOCK else "Nhấp vùng đất bằng phẳng"))+"    •    Chuột phải hoặc Esc để hủy"
 	if state.can_rescue(0):
 		return "Mất đội xây dựng    •    Chọn Cứu trợ drone dưới thông tin Commander"
 	if state.drones(0).is_empty():
@@ -558,6 +675,8 @@ func _hint() -> String:
 		return "Drone đang thi công    •    Chọn công trình để kiểm tra hoặc hủy"
 	var dock: State.Body = state.bodies.get(factory)
 	if show_units and dock and dock.kind==R.DOCK:
+		if dock.progress>=1. and not dock.jobs.is_empty():
+			return "Đang chờ luồng ra hoặc ô đậu trống · Di chuyển tàu chắn cửa xưởng"
 		return "1 tuần tra    •    2 phòng không    •    3 pháo hạm    •    4 đa năng    •    5 drone"
 	if state.sides[0].produced==0:
 		return "Nhấn 1–6 hoặc chọn Sản xuất để thêm robot vào hàng đợi"
@@ -612,7 +731,7 @@ func _bottom() -> void:
 		var low_power: bool = R.DRAIN[kind]>0 and side.power+side.generation<other_drain+R.DRAIN[kind]
 		var thumb := 36 if show_units else 54
 		if kind>=R.SILO:
-			role = R.ROLES[kind-15]
+			role = R.spec(kind).role if kind==R.RECON else R.ROLES[kind-15]
 			draw_texture_rect(portraits[kind],Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
 		elif show_units:
 			role = "Xây dựng" if kind==R.DRONE else R.spec(kind).role
@@ -646,6 +765,12 @@ func _bottom() -> void:
 		if hot:
 			tip = [label,role,"%d KL" % R.PRICE[kind],"%d giây" % seconds,"%d điện/s" % R.DRAIN[kind],"%d HP" % R.HEALTH[kind]]
 			tip_colors = [PAPER,PAPER,RED if low_metal else PAPER,PAPER,RED if low_power else PAPER,PAPER]
+			if kind==R.VANGUARD:
+				tip.append("Kiếm %.1f m · Chỉ đánh đất" % R.MELEE_REACH)
+				tip_colors.append(CYAN)
+			elif kind==R.RECON:
+				tip.append("Tầm nhìn %d m" % roundi(R.RECON_VISION))
+				tip_colors.append(CYAN)
 	if not tip.is_empty():
 		var rect := Rect2(line+Vector2(0,-96),Vector2(833,34))
 		_panel(rect,BG,CYAN)
@@ -794,7 +919,7 @@ func _reference() -> void:
 		["Hỗ trợ","Chọn drone rồi nhấp phải: xây, nâng cấp hoặc sửa đơn vị mất máu."],
 		["Sản xuất  [T]","Cuộn trên thẻ hoặc bấm mũi tên. Alt + kéo chọn công trình, U nâng cấp."],
 		["Commander  [C]","Lên cấp khi đủ giờ, kim loại, điện. Cấp 2 tự hồi máu, cấp 4 tăng 50% tầm."],
-		["Kỹ năng riêng",R.TITANS[variant]+" · "+skill_titles[variant]+" · Cấp %d" % state.sides[0].skill.level],
+		["Kỹ năng riêng",R.TITANS[variant]+" · "+state.primary(0).title+" · Cấp %d" % state.primary(0).level],
 		["Titan cấp 5","Biến hình để hành quân. Hạ trụ trên đất bằng. Hồi 30 giây."],
 		["Chọn quân","Nhấp trái hoặc kéo khung. Shift để thêm bớt. 0 chọn quân chiến đấu."],
 		["Điều quân","Nhấp phải hoặc chạm để đi. Nhấp địch để bắn. F tiến đánh Commander. S dừng."],
