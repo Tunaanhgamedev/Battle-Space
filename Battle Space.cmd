@@ -12,7 +12,11 @@ if not exist "%~dp0game\.godot\imported" (
     start "" /wait "%engine%" --headless --path "%~dp0game" --import
     if errorlevel 1 exit /b 1
 )
-if /I "%~1"=="workshop" (
+if /I "%~1"=="vanguard" (
+    start "" "%engine%" --path "%~dp0game" -- --vanguard-range --close-up
+) else if /I "%~1"=="tank" (
+    start "" "%engine%" --path "%~dp0game" -- --tank-range --close-up
+) else if /I "%~1"=="workshop" (
     start "" "%engine%" --path "%~dp0game" -- --arsenal --workshop --titan=7
 ) else if /I "%~1"=="arsenal" (
     start "" "%engine%" --path "%~dp0game" -- --arsenal --titan=5
