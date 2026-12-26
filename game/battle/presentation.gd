@@ -3,6 +3,8 @@ const State = preload("res://battle/state.gd")
 const R = preload("res://battle/rules.gd")
 const Structures = preload("res://battle/structures.gd")
 const Orbit = preload("res://scripts/orbit.gd")
+const SkillVisuals = preload("res://battle/skills/visuals.gd")
+var skill_visuals: SkillVisuals
 var state: State
 var world: Node3D
 var view: Orbit
@@ -11,18 +13,34 @@ var art := Structures.new()
 var deposits := {}
 var ghost: Node3D
 var footprint: MeshInstance3D
+var dock_ghost: Node3D
+var dock_tint := Geo.paint(Color("44ffa6b0"))
+var lane_tint := Geo.paint(Color("60ffb3"),true)
 var exhaust := Geo.paint(Color("d0e1ed87"),true)
 var foam := Geo.paint(Color("baffffee"),true)
+var rifle_cyan := Geo.paint(Color("5ef7ff"),true)
+var rifle_gold := Geo.paint(Color("ffe675"),true)
 
 const TitanArt = preload("res://battle/titan_art.gd")
 var custom_scenes := {}
+const VanguardRig = preload("res://battle/vanguard_rig.gd")
+var swords := 0
+const TankRig = preload("res://battle/tank_rig.gd")
+var tank_template: TankRig
+var recon_template: TankRig
+var tank_phase := 0.
+var tank_batches := [[],[]]
+var recon_batches := [[],[]]
 const Rig = preload("res://battle/joint_motion.gd")
 static var motion_scenes := {}
 static var retained := {}
 var rig_count := 0
+var recycled := {}
 var rig_created := 0
 var motion_delta := 0.
 var batches := {}
+var distant_models := {}
+var distant_view := false
 var batch_counts := {}
 var group: Array = []
 
@@ -30,18 +48,48 @@ func _batch_mesh(asset: String,team: int,lod: int) -> MultiMesh:
 	var key := "%s_%d_%d" % [asset,team,lod]
 	if batches.has(key):
 		return batches[key]
+	if not shared_meshes.has(key):
+		shared_meshes[key] = _build_mesh(asset,team,lod)
+	var mesh: ArrayMesh = shared_meshes[key]
+	var inst := MultiMeshInstance3D.new()
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = 8
+	batch.visible_instance_count = 0
+	inst.multimesh = batch
+	world.add_child(inst)
+	batches[key] = batch
+	return batch
+
+# Dùng lại lưới bất biến giữa các trận, chỉ tạo lại bộ biến đổi cho từng phe.
+static var shared_meshes := {}
+
+func _build_mesh(asset: String,team: int,lod: int) -> ArrayMesh:
 	var path := "res://assets/expansion/%s_%d.glb" % [asset,lod]
 	if asset.begins_with("crowd_"):
 		var robot := asset.trim_prefix("crowd_")
 		path = "res://assets/robots/%s/%s_lod2.glb" % [robot,robot]
-	var scene: PackedScene = load(path)
+	var tank_part := asset.trim_prefix("tank/") if asset.begins_with("tank/") else ""
+	var recon_part := asset.trim_prefix("recon/") if asset.begins_with("recon/") else ""
+	var part_group := TankRig.RECON_PARTS if recon_part!="" else TankRig.PARTS
+	var target_part := recon_part if recon_part!="" else tank_part
+	var scene: PackedScene = TankRig.RECON_SCENES[lod] if recon_part!="" else (TankRig.SCENES[lod] if tank_part!="" else load(path))
 	var root := scene.instantiate()
 	var mesh := ArrayMesh.new()
 	var surfaces := {}
 	for piece: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
-		var pose := piece.transform
+		# Với xe tháp pháo 360°, gộp các mảnh tĩnh theo từng khớp thay vì hàn cả xe.
+		var pivot := root
+		if target_part!="":
+			pivot = piece
+			while pivot!=root and String(pivot.name) not in part_group:
+				pivot = pivot.get_parent()
+			if pivot.name!=target_part:
+				continue
+		var pose := Transform3D.IDENTITY if piece==pivot else piece.transform
 		var parent := piece.get_parent()
-		while parent and parent!=root:
+		while piece!=pivot and parent and parent!=pivot:
 			if parent is Node3D:
 				pose = parent.transform*pose
 			parent = parent.get_parent()
@@ -55,7 +103,15 @@ func _batch_mesh(asset: String,team: int,lod: int) -> MultiMesh:
 			surfaces[material].append_from(piece.mesh,i,pose)
 	for tool: SurfaceTool in surfaces.values():
 		tool.commit(mesh)
-	if team==1:
+	if team==2:
+		var gold := StandardMaterial3D.new()
+		gold.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gold.albedo_color = Color(1.,.68,.12,.52)
+		gold.emission_enabled = true
+		gold.emission = Color(.9,.45,.05)
+		for i in mesh.get_surface_count():
+			mesh.surface_set_material(i,gold)
+	elif team==1:
 		for i in mesh.get_surface_count():
 			var mat := mesh.surface_get_material(i)
 			if mat and (mat.resource_name.begins_with("Team") or mat.resource_name=="BS_Team"):
@@ -63,16 +119,7 @@ func _batch_mesh(asset: String,team: int,lod: int) -> MultiMesh:
 				red_mat.albedo_color = Color(R.COLORS[1])
 				mesh.surface_set_material(i,red_mat)
 	root.free()
-	var inst := MultiMeshInstance3D.new()
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = mesh
-	batch.instance_count = 8
-	batch.visible_instance_count = 0
-	inst.multimesh = batch
-	world.add_child(inst)
-	batches[key] = batch
-	return batch
+	return mesh
 
 func _rig(model: Dictionary,b: State.Body,asset: String) -> Rig:
 	if not model.has("rig"):
@@ -86,6 +133,94 @@ func _recoil(id: int) -> void:
 	if models.has(id):
 		models[id].last_shot = time
 
+# Một khung xương ẩn để lấy ma trận và vị trí nòng cho các xe vẽ bằng MultiMesh.
+# Trạng thái ngắm và thời điểm khai hỏa thuộc từng xe, không thuộc khung xương.
+func _tank_template(is_recon:=false) -> TankRig:
+	if is_recon:
+		if not recon_template:
+			recon_template = TankRig.new(2,world,Color.WHITE,true)
+			recon_template.root.visible = false
+		return recon_template
+	if not tank_template:
+		tank_template = TankRig.new(2,world,Color.WHITE)
+		tank_template.root.visible = false
+	return tank_template
+
+func _tank_batches(team: int,is_recon:=false) -> Array:
+	var store := recon_batches if is_recon else tank_batches
+	var parts: Array = store[team]
+	if parts.is_empty():
+		var names := TankRig.RECON_PARTS if is_recon else TankRig.PARTS
+		var prefix := "recon/" if is_recon else "tank/"
+		for part in names:
+			parts.append(_batch_mesh(prefix+part,team,2))
+	return parts
+
+func _draw_tank(b: State.Body,model: Dictionary) -> void:
+	var is_recon := b.kind==R.RECON
+	var detail := models.size()<=200 and view.distance<90. and rig_count<24
+	if detail and not model.has("rig") and rig_created<2:
+		model.rig = TankRig.new(0 if view.distance<48. else 1,model.node,Color(R.COLORS[b.team]),is_recon)
+		rig_created += 1
+	if model.has("rig"):
+		model.rig.root.visible = detail
+		if detail:
+			rig_count += 1
+			model.rig.place(b,motion_delta,state.time,tank_phase)
+			return
+	var shared := _tank_template(is_recon)
+	shared.place(b,0.,state.time,tank_phase)
+	var parts := _tank_batches(b.team,is_recon)
+	for i in parts.size():
+		var batch: MultiMesh = parts[i]
+		if not batch_counts.has(batch):
+			batch_counts[batch] = []
+		batch_counts[batch].append(shared.joints[i].global_transform)
+
+func _draw_vanguard(b: State.Body,model: Dictionary,active: bool) -> bool:
+	var rig: VanguardRig = model.get("rig")
+	# Khi có hàng trăm quân, giữ một LOD động ổn định qua các lần zoom.
+	# Nhường chỗ cho đơn vị được chọn hoặc đang chém trước khi dùng lưới gộp.
+	var dense := models.size()>400
+	var priority := active or state.time-b.melee.started<.56
+	var budget := (16 if priority else 10) if dense else (36 if priority else 24)
+	var high := view.distance<132. and swords<budget
+	if not high:
+		if rig:
+			rig.hide()
+		return false
+	var lod := 0 if view.distance<35. else (1 if view.distance<70. else 2)
+	if dense:
+		lod = 1 if active else 2
+	elif rig and absf(view.distance-(35. if mini(lod,rig.lod)==0 else 70.))<4.:
+		lod = rig.lod
+	if (not rig or rig.lod!=lod) and rig_created<(2 if dense else 3):
+		if rig:
+			rig.dispose()
+		rig = VanguardRig.new(lod,model.node,Color(R.COLORS[b.team]))
+		model.rig = rig
+		rig_created += 1
+	if not rig:
+		return false
+	swords += 1
+	rig.show_pose(b,state.time+tank_phase,clampf(tank_phase/.05,0.,1.))
+	return true
+
+func _blade_hit(point: Vector3) -> void:
+	if view.distance>132. or sparks.size()>90 or not view.camera.is_position_in_frustum(point) or not view.visible(point):
+		return
+	var burst := VanguardRig.spark()
+	effects.add_child(burst)
+	# Đẩy vệt lóe lên mặt trước lớp giáp để lưới trang trí không che mất tia lửa.
+	burst.position = point+view.camera.global_basis.z*.22
+	burst.basis = view.camera.global_basis
+	sparks.append({"node":burst,"velocity":point.normalized()*.7,"life":.19,"left":.19})
+	_flash(burst.position,ring,.22,.1)
+	for i in 5:
+		var ray := Vector3(cos(1.26*i),sin(1.26*i),.48)
+		_flash(burst.position,ring if i%2 else light,.065,.17,burst.basis*ray*6.)
+	audio.cue("hit")
+
 func _draw_batch(b: State.Body, model: Dictionary, active: bool) -> void:
 	var lod := 0 if view.distance<48. else (1 if view.distance<120. else 2)
 	if model.has("crowd") or (models.size()>200 and b.kind>=R.TRUCK):
@@ -93,7 +228,9 @@ func _draw_batch(b: State.Body, model: Dictionary, active: bool) -> void:
 	var normal := b.up
 	var lift := b.altitude
 	var scale := b.radius
-	if model.has("crowd"):
+	if b.decoy and model.asset=="wukong":
+		scale = 3.95
+	elif model.has("crowd"):
 		scale = .86
 		lift += R.spec(b.kind).alt
 	elif b.titan or b.illusion:
@@ -105,7 +242,7 @@ func _draw_batch(b: State.Body, model: Dictionary, active: bool) -> void:
 	elif b.layer==R.WATER:
 		lift += sin(time*2.+b.id)*.08
 	var direction := b.forward
-	if not b.locks.is_empty() and b.kind in [R.MORTAR,R.ARTILLERY,R.FLAK,R.TANK,R.COMMANDER]:
+	if not b.locks.is_empty() and b.kind in [R.MORTAR,R.ARTILLERY,R.FLAK,R.COMMANDER]:
 		var target: State.Body = state.bodies.get(b.locks.values()[0])
 		if target:
 			direction = Sim.tangent(normal,target.up)
@@ -113,10 +250,18 @@ func _draw_batch(b: State.Body, model: Dictionary, active: bool) -> void:
 	var origin := normal*(Sim.R+lift)
 	if active:
 		model.node.transform = Transform3D(frame,normal*(Sim.R+b.altitude))
-	model.marker.visible = active
+	if active and model.marker==null:
+		model.marker = Geo.ring(model.node,ring,Vector3.UP*.16,b.radius+.35,.058)
+	if model.marker!=null:
+		model.marker.visible = active
+	if b.melee and _draw_vanguard(b,model,active):
+		return
+	if b.turret:
+		_draw_tank(b,model)
+		return
 	var sizes := Vector3(scale,scale*maxf(.07,b.built),scale)
 	var jointed := b.titan or b.illusion or b.kind>=R.TRUCK
-	var limit := 8 if models.size()>200 else 24
+	var limit := 0 if models.size()>600 else (8 if models.size()>200 else 24)
 	if jointed and view.distance<=90. and (b.titan or (rig_count<limit and (model.has("rig") or rig_created<2))):
 		var rig := _rig(model,b,model.asset)
 		rig_count += 1
@@ -154,7 +299,7 @@ func _draw_batch(b: State.Body, model: Dictionary, active: bool) -> void:
 		model.rig.root.visible = false
 	if model.has("shell"):
 		model.shell.model.visible = false
-	var batch := _batch_mesh(model.asset,b.team,lod)
+	var batch := _batch_mesh(model.asset,2 if b.decoy else b.team,lod)
 	if not batch_counts.has(batch):
 		batch_counts[batch] = []
 	batch_counts[batch].append(Transform3D(frame.scaled_local(sizes),origin))
@@ -174,6 +319,9 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 	world = root_node
 	effects = fx
 	state = match_state
+	skill_visuals = SkillVisuals.new(state,fx,models)
+	skill_visuals.warm_up(orbit.camera)
+	skill_visuals.warm.add_child(VanguardRig.spark())
 	view = orbit
 	# Keep references across matches so camera and transformation changes do not
 	# reopen the same imported resources during combat.
@@ -188,15 +336,8 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 				if scene:
 					custom_scenes[Vector2i(side.variant,int(titan))] = scene
 					continue
-			if titan and fallback < 7:
-				var asset: String = R.ASSETS[20+fallback]
-				if not motion_scenes.has(asset):
-					motion_scenes[asset] = load("res://assets/expansion/motion/%s.glb" % asset)
-				for lod in 3:
-					paths.append("res://assets/expansion/%s_%d.glb" % [asset,lod])
-			else:
-				var slug: String = ("zeus" if fallback == 7 else "titan") if titan else R.HQ[fallback]
-				paths.append("res://assets/robots/%s/%s_lod0.glb" % [slug,slug])
+			var slug: String = ("titan" if fallback == R.CLASSIC else R.ASSETS[20+fallback]) if titan else R.HQ[fallback]
+			paths.append("res://assets/robots/%s/%s_lod0.glb" % [slug,slug])
 		for path in paths:
 			if not retained.has(path):
 				retained[path] = load(path)
@@ -206,6 +347,12 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 			if b.kind<R.TRUCK or seen.has(b.kind):
 				continue
 			seen[b.kind] = true
+			if b.turret:
+				var is_rec := b.kind==R.RECON
+				_tank_template(is_rec)
+				for team in 2:
+					_tank_batches(team,is_rec)
+				continue
 			var asset: String = R.ASSETS[b.kind-15]
 			if not motion_scenes.has(asset):
 				motion_scenes[asset] = load("res://assets/expansion/motion/%s.glb" % asset)
@@ -214,6 +361,9 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 		for team in 2:
 			for kind in 5:
 				_batch_mesh("crowd_"+R.spec(kind).id,team,2)
+	if state.sides[0].variant==6:
+		_batch_mesh("crowd_"+R.spec(3).id,2,2)
+		_batch_mesh("wukong",2,2)
 	for id in state.bodies:
 		create(id,2 if state.bodies.size()>200 else 1)
 	state.created.connect(create)
@@ -222,6 +372,7 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 	state.fired.connect(_shot)
 	state.launched.connect(_recoil)
 	state.hit.connect(_hit)
+	state.melee_hit.connect(_blade_hit)
 	state.strike.connect(_strike)
 	state.skill_used.connect(_skill_used)
 	ghost = art.root(world)
@@ -235,6 +386,14 @@ func _swap(id: int) -> void:
 func create(id: int,lod:=1) -> void:
 	var b: State.Body = state.bodies[id]
 	var model := {}
+	if not b.decoy and not b.illusion and state.bodies.size()>200 and (b.kind<5 or b.kind>=R.TRUCK):
+		var pool_key := b.kind*2+b.team
+		if recycled.has(pool_key) and not recycled[pool_key].is_empty():
+			model = recycled[pool_key].pop_back()
+			model.born = time
+			model.last_shot = -10.
+			models[id] = model
+			return
 	var command := b.kind==R.COMMANDER
 	var variant := state.sides[b.team].variant
 	var use_titan := b.titan or b.illusion
@@ -248,6 +407,7 @@ func create(id: int,lod:=1) -> void:
 			if b.illusion:
 				holder.scale = Vector3.ONE*(1.85/3.95)
 			elif variant == R.CLASSIC and not b.titan:
+				holder.position.y = .64
 				model.holder = holder
 				model.pad = art.root(base)
 				art.foundation(model.pad,b.team,3.62)
@@ -257,13 +417,14 @@ func create(id: int,lod:=1) -> void:
 	if not model.is_empty():
 		_register_model(model,b,id)
 		return
-	if b.kind<5 and not b.illusion and state.bodies.size()>200:
+	if b.kind<5 and not b.illusion and (b.melee or b.decoy or state.bodies.size()>200):
 		var base := art.root(world)
-		model = {"node":base,"crowd":true,"asset":"crowd_"+R.spec(b.kind).id,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
-	elif b.kind>=R.SILO or (b.titan and variant<7) or b.illusion:
+		model = {"node":base,"crowd":true,"asset":"crowd_"+R.spec(b.kind).id,"marker":null}
+		if b.decoy and state.commander(b.team).titan:
+			model.asset = "wukong"
+	elif b.kind>=R.SILO:
 		var base := art.root(world)
-		var index := 20+state.sides[b.team].variant if b.titan or b.illusion else b.kind-15
-		model = {"node":base,"asset":R.ASSETS[index],"born":time,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
+		model = {"node":base,"asset":"recon" if b.kind==R.RECON else R.ASSETS[b.kind-15],"born":time,"marker":null}
 	elif b.kind==R.DRONE or R.building(b.kind):
 		var base := art.root(world)
 		var marker := Geo.ring(base,ring,Vector3.UP*.14,b.radius+.35,.058)
@@ -280,9 +441,11 @@ func create(id: int,lod:=1) -> void:
 			model = {"node":base,"pivot":pivot,"rotor":rotor,"marker":marker}
 	else:
 		var fallback := mini(variant,R.CLASSIC)
-		var slug: String = ("titan" if fallback==R.CLASSIC else "zeus") if b.titan else R.HQ[fallback]
-		var spec: Dictionary = {"id":slug,"width":b.radius,"alt":0.,"weapons":b.guns} if command else R.spec(b.kind)
-		model = make_robot(world,spec,0 if command else lod,(2.86 if b.titan else 2.06) if command and fallback==R.CLASSIC else ((1.85 if b.titan else 1.03) if command else (.86 if b.kind<5 else 1.)))
+		var hero := command or b.illusion
+		var slug: String = ("titan" if fallback==R.CLASSIC else R.ASSETS[20+fallback]) if use_titan else R.HQ[fallback]
+		var spec: Dictionary = {"id":slug,"width":b.radius,"alt":0.,"weapons":b.guns} if hero else R.spec(b.kind)
+		var unit_scale := TitanArt.default_scale(fallback,use_titan)*(1.85/3.95 if b.illusion else 1.) if hero else (.86 if b.kind<5 else 1.)
+		model = make_robot(world,spec,0 if hero else lod,unit_scale)
 		model.lod = lod
 		if b.team==1:
 			model.visual.set_team_color(Color(R.COLORS[1]))
@@ -302,11 +465,31 @@ func create(id: int,lod:=1) -> void:
 
 func _register_model(model: Dictionary,b: State.Body,id: int) -> void:
 	var node: Node3D = model.node
+	if model.has("asset") and b.mobile() and b.kind!=R.COMMANDER:
+		if not b.decoy and not b.illusion and (b.kind<5 or b.kind>=R.TRUCK):
+			model.pool_key = b.kind*2+b.team
+		if distant_view:
+			node.visible = false
+	else:
+		distant_models[id] = true
 	node.name = "%s_%d" % [R.NAMES[b.kind],id]
 	node.transform = Transform3D(Sim.frame(b.up,b.forward),b.up*(Sim.R+b.altitude))
 	models[id] = model
 
 func remove(id: int) -> void:
+	distant_models.erase(id)
+	var old: Dictionary = models[id]
+	if old.has("pool_key") and state.bodies.size()>200 and not old.has("rig"):
+		var key: int = old.pool_key
+		if not recycled.has(key):
+			recycled[key] = []
+		if recycled[key].size()<24:
+			old.node.visible = false
+			if old.marker!=null:
+				old.marker.visible = false
+			recycled[key].append(old)
+			models.erase(id)
+			return
 	if models[id].has("beam"):
 		models[id].beam.queue_free()
 	if models[id].has("dish"):
@@ -319,7 +502,47 @@ func _shot(id: int,channel: String,target: int,seconds: float) -> void:
 	var victim: State.Body = state.bodies[target]
 	if b.titan or b.kind>=R.TRUCK or b.illusion:
 		_recoil(id)
+	if b.lock_until>state.time:
+		skill_visuals.trace(b.center(),victim.center())
 	if not models.has(id) or not models[id].node.visible or view.distance>260. or traces.size()>(32 if models.size()>200 else 90) or not view.visible(b.center()):
+		return
+	if b.turret:
+		var model: Dictionary = models[id]
+		var is_recon := b.kind==R.RECON
+		var rig: TankRig = model.rig if model.has("rig") and model.rig.root.visible else _tank_template(is_recon)
+		# Tín hiệu bắn đến trước khung vẽ kế tiếp. Cập nhật cả thân và tháp
+		# ngay tại đây để xe đang chạy không bắn từ vị trí của khung trước.
+		rig.place(b,0.,state.time)
+		if TankRig.diagnostics:
+			var turret := rig.joints[1]
+			var dir := Sim.tangent(b.up,victim.center()-turret.global_position)
+			var aim: Vector3 = (victim.center()-turret.global_position).normalized()
+			print("TANK FIRE t=%.3f id=%d moving=%s error=%.3f target_el=%.2f pitch=%.2f main=%s coax=%s" % [
+				state.time,id,b.moving,rad_to_deg(dir.angle_to(turret.global_basis.z)),
+				rad_to_deg(asin(clampf(aim.dot(b.up),-1.,1.))),rad_to_deg(b.turret.elevation),
+				rig.tips[0].global_position,rig.tips[1].global_position])
+		if is_recon:
+			# Súng trường liên thanh 2 nòng luân phiên từ GroundMuzzleL / GroundMuzzleR:
+			# vệt đạn mảnh dài (tracer) vàng sáng - xanh cyan, tia lửa đầu nòng nhỏ gọn.
+			var tip_i := clampi(b.turret.last_muzzle,0,rig.tips.size()-1)
+			var muzzle: Vector3 = rig.tips[tip_i].global_position
+			var jacket_mat := hot if b.team else rifle_cyan
+			var tracer := Geo.ball(effects,jacket_mat,muzzle,.036)
+			var core := Geo.ball(tracer,rifle_gold,Vector3.ZERO,.025)
+			core.scale = Vector3(.82,.82,1.35)
+			var jitter := Vector3(randf_range(-.16,.16),randf_range(-.12,.12),randf_range(-.16,.16))
+			traces.append({"node":tracer,"start":muzzle,"end":victim.center()+jitter,"jitter":jitter,"arc":.015,"time":0.,"span":seconds,"follow":victim,"stretch":Vector3(.52,.52,28.)})
+			_flash(muzzle,rifle_gold,.085,.042)
+			_flash(muzzle,jacket_mat,.055,.032)
+			audio.cue(channel)
+			return
+		var mat := hot if b.team else amber
+		for i in rig.tips.size():
+			var muzzle := rig.tips[i].global_position
+			var tracer := Geo.ball(effects,mat,muzzle,.19 if i==0 else .08)
+			traces.append({"node":tracer,"start":muzzle,"end":victim.center(),"arc":.27 if i==0 else .07,"time":0.,"span":seconds,"follow":victim})
+			_flash(muzzle,light,.31 if i==0 else .16,.09)
+		audio.cue(channel)
 		return
 	if models[id].has("custom"):
 		models[id].custom.trigger("fire",channel)
@@ -332,8 +555,18 @@ func _shot(id: int,channel: String,target: int,seconds: float) -> void:
 	fire_visual(models[id],2 if b.kind==R.LEVIATHAN else b.kind,channel,victim.center(),seconds,b.team==1,victim)
 
 func _skill_used(id: int) -> void:
-	if models.has(id) and models[id].has("custom"):
-		models[id].custom.trigger("skill")
+	if not models.has(id):
+		return
+	var unit = state.bodies.get(id)
+	var hero: String = R.TITANS[state.sides[unit.team].variant].to_lower() if unit else ""
+	if models[id].has("custom"):
+		if unit and not unit.titan and state.sides[unit.team].commander_skill:
+			models[id].custom.command_fire(hero)
+		else:
+			models[id].custom.trigger("skill")
+	elif models[id].has("visual") and unit and not unit.titan and state.sides[unit.team].commander_skill:
+		if not models[id].visual.fire(StringName(hero)):
+			models[id].visual.fire(&"ground")
 
 func _strike(start: Vector3,point: Vector3,team: int) -> void:
 	var node := Geo.ball(effects,hot if team else amber,start,1.74)
@@ -341,18 +574,46 @@ func _strike(start: Vector3,point: Vector3,team: int) -> void:
 	traces.append({"node":node,"start":start,"end":point,"arc":175.,"time":0.,"span":6.,"follow":null,"strike":true})
 	audio.cue("artillery")
 
-func _hit(point: Vector3,dead: bool) -> void:
+func _hit(point: Vector3,dead: bool,light_hit:=false) -> void:
 	if sparks.size()<(24 if models.size()>200 else 100) and view.distance<(72. if models.size()>200 else 300.) and view.camera.is_position_in_frustum(point) and view.visible(point):
-		_impact(point,dead)
+		if light_hit and not dead:
+			_rifle_impact(point)
+		else:
+			_impact(point,dead)
+
+# Dùng chính mô hình xưởng và trục +Z như khi xây xong. Hai ray đánh dấu
+# hành lang phải để trống, mũi tên ở giữa chỉ chiều tàu rời xưởng.
+func _dock_preview() -> void:
+	dock_ghost = art.root(ghost)
+	art.building(dock_ghost,0,R.DOCK)
+	for part: MeshInstance3D in dock_ghost.find_children("*","MeshInstance3D",true,false):
+		part.material_override = dock_tint
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var length := State.Harbor.EXIT_LENGTH-State.Harbor.GATE
+	for side in [-1,1]:
+		var x: float = side*State.Harbor.EXIT_CLEARANCE_RADIUS
+		Geo.box(dock_ghost,lane_tint,Vector3(x,.27,State.Harbor.GATE+length*.5),Vector3(.14,.08,length)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Geo.box(dock_ghost,lane_tint,Vector3(side*.93,.3,State.Harbor.PILOT-1.),Vector3(.4,.1,3.)).rotation.y = -side*.77
+	Geo.box(dock_ghost,lane_tint,Vector3(0,.30,State.Harbor.PILOT-4.),Vector3(.34,.1,7.8))
 
 func preview(kind: int,info: Dictionary) -> void:
 	ghost.visible = kind>=0 and not info.is_empty() and not info.point.is_zero_approx()
-	if ghost.visible:
-		var p: Vector3 = info.point
-		var radius: float = R.RADIUS[kind]
-		ghost.transform = Transform3D(Sim.frame(p,Vector3.BACK),state.terrain.surface(p))
-		footprint.scale = Vector3(radius,1.,radius)
-		footprint.material_override = ring if info.error=="" else hot
+	if not ghost.visible:
+		return
+	var p: Vector3 = info.point
+	var radius: float = R.RADIUS[kind]
+	ghost.transform = Transform3D(Sim.frame(p,info.get("forward",Vector3.BACK)),state.terrain.surface(p))
+	footprint.scale = Vector3(radius,1.,radius)
+	var allowed: bool = info.error==""
+	footprint.material_override = ring if allowed else hot
+	if kind==R.DOCK:
+		if not dock_ghost:
+			_dock_preview()
+		dock_tint.albedo_color = Color("23ef8fa8") if allowed else Color("ff3649be")
+		lane_tint.albedo_color = Color("60ffb3") if allowed else Color("ff4343")
+		footprint.material_override = lane_tint
+	if dock_ghost:
+		dock_ghost.visible = kind==R.DOCK
 
 # One transparent mesh for all visible repair stations. Coordinates are world-space.
 var radar: MeshInstance3D
@@ -432,12 +693,14 @@ func _scan_beams() -> void:
 		scan_mesh.surface_end()
 
 func _ores() -> void:
+	if view.distance>=210. and deposits.is_empty():
+		return
 	var camera := view.camera
 	for i in state.deposits.size():
 		var up := state.deposits[i]
 		var show_it := view.distance<210. and not state.owners.has(i) and up.dot(view.axes.y)>.84
 		if show_it:
-			show_it = camera.is_position_in_frustum(state.terrain.surface(up,1.))
+			show_it = camera.is_position_in_frustum(state.ore_positions[i]-.9*up)
 		if show_it and not deposits.has(i):
 			var node := art.ore(world)
 			node.transform = Transform3D(Sim.frame(up,Vector3.BACK),state.terrain.surface(up))
@@ -446,18 +709,35 @@ func _ores() -> void:
 			deposits[i].queue_free()
 			deposits.erase(i)
 
-func update(dt: float,selected: Array,inspected: int,speed: float) -> void:
+func _titan_pace(b: State.Body) -> float:
+	var boost: float = state.sides[b.team].skill.speed_factor if state.is_player(b.team) else 1.0
+	var drag: float = 1.0 + b.slope if b.layer == R.LAND else 1.0
+	return R.TITAN_PACE * boost / drag
+
+func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> void:
 	time += dt
 	motion_delta = dt
+	tank_phase = phase
+	skill_visuals.update(speed,view,phase)
 	rig_count = 0
+	swords = 0
 	rig_created = 0
 	_ores()
 	var swaps := 0
 	var crowded := models.size()>200
 	var viewport := view.camera.get_viewport().get_visible_rect().grow(90.)
-	for id in models.keys():
+	var near_limit := pow(view.distance*1.65+20.,2.)
+	# Sau khung chuyển sang ký hiệu chiến thuật, bỏ qua các lưới quân đã ẩn.
+	var far_now := crowded and view.distance>72.
+	var ids := distant_models.keys() if far_now and distant_view else models.keys()
+	distant_view = far_now
+	for id in ids:
 		var b: State.Body = state.bodies[id]
 		var model: Dictionary = models[id]
+		if crowded and model.has("asset") and b.kind!=R.COMMANDER and b.mobile() and (view.distance>72. or b.up.distance_squared_to(view.axes.y)*Sim.R*Sim.R>near_limit):
+			if model.node.visible:
+				model.node.visible = false
+			continue
 		if model.has("dish"):
 			model.dish.visible = false
 		var small := crowded and b.kind!=R.COMMANDER and b.mobile()
@@ -466,7 +746,7 @@ func update(dt: float,selected: Array,inspected: int,speed: float) -> void:
 		var visible := b.riding<0 and view.distance<=(72. if small else 420.) and view.visible(b.center()+b.up*2.)
 		if visible and small:
 			visible = viewport.has_point(view.screen(b.center()))
-		if visible and swaps<5 and b.kind<5 and not b.illusion and model.has("crowd")!=crowded:
+		if visible and swaps<5 and b.kind<5 and not b.melee and not b.illusion and not b.decoy and model.has("crowd")!=crowded:
 			remove(id)
 			create(id)
 			model = models[id]
@@ -491,12 +771,13 @@ func update(dt: float,selected: Array,inspected: int,speed: float) -> void:
 				var amount := smoothstep(0.,1.5,b.transition-state.time) if b.transition>0. else 1.0
 				model.pad.scale = Vector3.ONE*maxf(.01,amount)
 				model.holder.position.y = amount*.64
-			model.custom.play(b,state.time,speed)
+			model.custom.play(b,state.time,speed,_titan_pace(b))
 		elif model.has("asset"):
 			_draw_batch(b,model,id==inspected or selected.has(id) or group.has(id))
 		elif model.has("visual"):
 			var visual: Visual = model.visual
-			visual.motion.speed_scale = speed if visible else 0.
+			var pace := _titan_pace(b) if b.titan and b.moving and b.transition<=0. else 1.0
+			visual.motion.speed_scale = speed*pace if visible else 0.
 			for gun in visual.weapons.values():
 				gun.speed_scale = speed
 			if visible:
@@ -517,25 +798,19 @@ func update(dt: float,selected: Array,inspected: int,speed: float) -> void:
 					var progress := clampf(1.5-b.transition+state.time,0.,1.5)
 					var variant := state.sides[b.team].variant
 					visual.motion.seek(progress if variant>=R.CLASSIC else minf(1.5,progress*2.),true)
-					if variant==7 and progress>.55 and not custom_scenes.has(Vector2i(variant,int(not b.titan))):
+					if variant<R.CLASSIC and progress>.55 and not custom_scenes.has(Vector2i(variant,int(not b.titan))):
 						if not model.has("partner"):
-							var slug: String = "commander" if b.titan else "zeus"
+							var slug: String = R.HQ[variant] if b.titan else R.ASSETS[20+variant]
 							var partner := Visual.new(load("res://assets/robots/%s/%s_lod0.glb" % [slug,slug]))
 							model.node.add_child(partner.model)
 							if b.team==1:
 								partner.set_team_color(Color(R.COLORS[1]))
-							partner.motion.play("deploy")
+							partner.motion.play("fold" if b.titan else "deploy")
 							partner.motion.pause()
 							model.partner = partner
 						model.partner.motion.seek(clampf(2.*(progress-.75),0.,1.5),true)
 						model.partner.model.scale = Vector3.ONE*(1.03 if b.titan else 1.85)*smoothstep(.55,1.05,progress)
 						visual.model.visible = progress<.93
-					elif variant<7 and progress>=.55 and view.distance<=90. and not custom_scenes.has(Vector2i(variant,1)):
-						var rig := _rig(model,b,R.ASSETS[20+state.sides[b.team].variant])
-						rig.root.visible = true
-						rig.root.scale = Vector3.ONE*3.95*smoothstep(.55,1.03,progress)
-						rig.sample(false,0.,-1.,"deploy",maxf(0.,progress-.75))
-						visual.model.visible = progress<.94
 					else:
 						visual.model.visible = true
 						if model.has("rig"):
