@@ -185,9 +185,12 @@ static func spec(kind: int) -> Dictionary:
 		return {"id":ASSETS[kind-15],"role":ROLES[kind-15],"speed":[12.,6.,19.,29.,22.,14.,9.,10.,7.,12.][kind-TRUCK],"weapons":EXTRA_GUNS.get(kind,{})}
 	return VEHICLES[kind-BARRACUDA] if kind in NAVAL_LINE else Roster.UNITS[kind]
 
+const TITAN_BASE_SPEED = 7.0
+const TITAN_PACE = 0.67
+
 static func speed(kind: int) -> float:
 	if kind==COMMANDER:
-		return 7
+		return TITAN_BASE_SPEED*TITAN_PACE
 	if kind==DRONE:
 		return 24.
 	return spec(kind).speed*(1.48 if kind<COMMANDER else 1.)
