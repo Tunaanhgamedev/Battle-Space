@@ -10,6 +10,7 @@ const UpgradeTimers = preload("res://battle/upgrade_timers.gd")
 const Landing = preload("res://battle/landing.gd")
 const DROP_SECONDS := 3.2
 const STEP := .05
+var globe: Planet
 var timers := UpgradeTimers.new()
 var rings := RangeRings.new()
 var zone := StrikeZone.new()
@@ -18,8 +19,16 @@ var board: HUD
 var art: Art
 var previous := ""
 var elapsed := 0.0
+var showcase := false
+var filmed_unit := -1
 var observer: RefCounted
 var tour := false
+var parade := false
+var cast_stage := 0
+var reinforcements := [[],[]]
+var serial := [0,0]
+var cpu_sim := 0
+var cpu_art := 0
 var frontline := false
 var mixed := false
 var center := Vector3.ZERO
@@ -149,19 +158,116 @@ func _ready() -> void:
 			skip = clampi(int(option.get_slice("=",1)),0,1200)
 	tour = "--orbit-tour" in options
 	frontline = "--frontline" in options
-	var watch := "--spectate" in options or tour or frontline
+	parade = frontline and "--skill-showcase" in options
+	var watch := "--spectate" in options or tour or (frontline and not parade)
 	for option in options:
 		if option.begins_with("--seed="):
 			seed(int(option.get_slice("=",1)))
-	_new_game("" if watch or "--play" in options or "--arsenal" in options else "start",watch,skip)
-	if "--arsenal" in options:
+	_new_game("" if watch or "--play" in options or "--arsenal" in options or "--shipyard" in options or "--tank-range" in options or "--vanguard-range" in options or "--skill-showcase" in options else "start",watch,skip)
+	if ("--tank-range" in options or "--vanguard-range" in options) and not watch and not frontline:
+		_training_range("--vanguard-range" in options)
+	elif "--shipyard" in options and not watch and not frontline:
+		_shipyard()
+	elif "--arsenal" in options:
 		_arsenal()
+	elif "--skill-showcase" in options and not frontline and not watch and state.sides[0].titan_skill:
+		_page("")
+		view.camera.h_offset = 0.
+		view.home()
+		showcase = true
+		var cmd := state.commander(0)
+		cmd.level = 5
+		cmd.guns = R.weapon_set(R.COMMANDER,5,false)
+		state._income(0)
+		for i in 5:
+			state._spawn(1,R.TANK,R.local(0,Vector2(16,i*4-8)))
+		state._spawn(0,R.POWER,R.local(0,Vector2(-10,0)))
+		state.use_skill(0,R.local(0,Vector2(160 if board.variant==R.CLASSIC else 16,0)))
 	if watch and "--takeover" in options:
 		_action("control")
 	if watch and "--harbor" in options:
 		_harbor(true)
 	elif watch and "--factory" in options:
 		_production()
+
+# Bãi tập tùy chọn. Dùng đường đi, khóa mục tiêu và vũ khí của trận thường.
+func _training_range(melee: bool) -> void:
+	if "--write-movie" in OS.get_cmdline_args():
+		set_process_input(false) # Giữ khung hình khi xuất video bãi tập.
+	var origin: Vector3 = state.homes[0]
+	var positions: Array[Vector3] = []
+	var hills := "--hills" in OS.get_cmdline_user_args()
+	var best := -INF
+	for i in range(1,241):
+		var center_up := state.local(0,Vector2.from_angle(i*2.4)*(85.+3.*i))
+		if not state.nav.valid(R.LAND,center_up):
+			continue
+		var spots: Array[Vector3] = []
+		var frame := Sim.frame(center_up,Vector3.BACK)
+		var terrain_span := 0.
+		var level := state.terrain.sample(center_up).y
+		for offset in [Vector2(0,12),Vector2(0,19),Vector2(24,0),Vector2(0,-26),Vector2(-29,0)]:
+			var up := Sim.point_on_sphere(center_up,frame.x*offset.x+frame.z*offset.y)
+			if not state.nav.clear(R.LAND,center_up,up):
+				break
+			spots.append(up)
+			terrain_span += absf(state.terrain.sample(up).y-level)
+		if spots.size()==5 and terrain_span>best:
+			best = terrain_span
+			origin = center_up
+			positions = spots
+			if not hills:
+				break
+	if positions.size()!=5:
+		_message("Không tìm được bãi tập trên hành tinh này.")
+		return
+	if melee:
+		_vanguard_range(origin)
+		return
+	var tank: State.Body = state.bodies[state._spawn(0,R.TANK,positions[0])]
+	tank.forward = Sim.tangent(tank.up,origin)
+	var rear := -1
+	for i in range(1,positions.size()):
+		var target: State.Body = state.bodies[state._spawn(1,R.TRUCK,positions[i])]
+		target.hp = 100.
+		if i==1:
+			rear = target.id
+	state.order(0,[tank.id],R.TRAVEL if hills else R.MARCH,origin)
+	state.order(0,[tank.id],R.FOCUS,Vector3.ZERO,rear)
+	_select([tank.id])
+	var close_up := "--close-up" in OS.get_cmdline_user_args()
+	var pivot := origin.slerp(tank.up,.55 if close_up else .1)
+	view.axes = Sim.frame(pivot,Vector3.BACK)
+	view.distance = 24. if close_up else 71.
+	view.desired = view.distance
+	view.update(0.)
+	_message("Bãi tập xe tăng  •  Nhấp phải để lái xe trong khi tháp pháo tự ngắm.")
+
+# Bãi tập kiếm. Hai Vanguard đỏ làm bia đứng cạnh nhau, một xe chở quân, một máy phát
+# và một tiêm kích trên không. Hai bia giữ nguyên máu nhưng không phản công.
+func _vanguard_range(origin: Vector3) -> void:
+	var axes := Sim.frame(origin,Vector3.BACK)
+	var trooper := state._spawn(0,R.VANGUARD,Sim.point_on_sphere(origin,-axes.x*11.))
+	var front := state._spawn(1,R.VANGUARD,Sim.point_on_sphere(origin,axes.x*1.5))
+	var flank := state._spawn(1,R.VANGUARD,Sim.point_on_sphere(origin,axes.x*.58-axes.z*2.66))
+	for id in [front,flank]:
+		state.bodies[id].guns = {}
+		state.bodies[id].lock_until = INF
+		state.bodies[id].forward = Sim.tangent(state.bodies[id].up,-axes.x)
+	state._spawn(1,R.TRUCK,Sim.point_on_sphere(origin,axes.x*6.3-axes.z*2.))
+	state._spawn(1,R.POWER,Sim.point_on_sphere(origin,axes.x*12.5))
+	state._spawn(1,R.INTERCEPTOR,Sim.point_on_sphere(origin,-axes.x*5.-axes.z*3.))
+	state.order(0,[trooper],R.FOCUS,Vector3.ZERO,front)
+	_select([trooper])
+	view.axes = Sim.frame(origin,axes.z-.4*axes.x)
+	if "--write-movie" in OS.get_cmdline_args():
+		filmed_unit = trooper
+		view.axes = Sim.frame(Sim.point_on_sphere(origin,-axes.x*8.),view.axes.z)
+	view.manual_elevation = 29.
+	view.distance = 10. if "--close-up" in OS.get_cmdline_user_args() else 22.
+	view.desired = view.distance
+	view.update(0.)
+	_message("Vanguard  •  Nhấp phải vào mục tiêu mặt đất để đột kích.")
 
 # Optional playable demonstration, separate from the normal starting economy.
 func _arsenal() -> void:
@@ -171,14 +277,14 @@ func _arsenal() -> void:
 		state._spawn(0,R.SILO+i,p)
 	for i in 6:
 		state._spawn(0,R.TRUCK+i,Sim.point_on_sphere(o,Vector3(-15.+6.*i,0.,-14.)))
-	var port := state.terrain.dock(o)
-	var coast := state.terrain.points[state.terrain.ports[port]]
-	var yard: State.Body = state.bodies[state._spawn(0,R.DOCK,coast)]
-	yard.port = port
-	for i in 4:
-		var p := state._rally_point(yard,R.CRUISER+i)
-		if not p.is_zero_approx():
-			state._spawn(0,R.CRUISER+i,p)
+	state._spawn(0,R.RECON,Sim.point_on_sphere(o,Vector3(-21.,0.,-14.)))
+	var coast := state.harbor.suggest(state,o)
+	if not coast.is_empty():
+		var yard: State.Body = state.bodies[state._spawn(0,R.DOCK,coast.point,false,false,coast.forward)]
+		for i in 4:
+			var p := state._rally_point(yard,R.CRUISER+i)
+			if not p.is_zero_approx():
+				state._spawn(0,R.CRUISER+i,p)
 	state.commander(0).level = 5
 	state._income(0)
 	state.transform_commander(0)
@@ -205,13 +311,36 @@ func _arsenal() -> void:
 	if "--harbor" in OS.get_cmdline_user_args():
 		_harbor(true)
 
+# Bãi tập xây ven bờ, dùng đúng mô hình, hàng đợi và luật đặt của trận thường.
+func _shipyard() -> void:
+	var coast := state.harbor.suggest(state,state.homes[0])
+	if coast.is_empty():
+		_message("Chưa tìm thấy bờ phù hợp.")
+		return
+	var id := state._spawn(0,R.DOCK,coast.point,false,false,coast.forward)
+	state.train(0,id,R.BARRACUDA)
+	state.train(0,id,R.MANTA)
+	var second := state.harbor.suggest(state,coast.point)
+	var center: Vector3 = coast.point if second.is_empty() else second.point
+	if "--close-up" in OS.get_cmdline_user_args():
+		center = coast.point.slerp(center,.48)
+	view.axes = Sim.frame(center,-coast.forward)
+	view.distance = 58.
+	view.desired = view.distance
+	view.manual_elevation = 63.
+	view.update(0.)
+	_place(R.DOCK)
+	board.pointer = get_viewport().get_visible_rect().size*.5
+
 func _harbor(instant:=false) -> void:
 	var docks := state.building_ids(0,R.DOCK)
 	if docks.is_empty():
 		if not observer:
 			_place(R.DOCK)
-		view.focus(state.terrain.points[state.terrain.ports[state.terrain.dock(state.commander(0).up)]],true)
-		_message("Cho drone xây xưởng tại một ký hiệu neo ven bờ." if not observer else "Phe xanh chưa có xưởng tàu.")
+		var coast := state.harbor.suggest(state,state.commander(0).up)
+		if not coast.is_empty():
+			view.focus(coast.point,true)
+		_message("Rê chuột dọc bờ để tìm cửa ra màu xanh." if not observer else "Phe xanh chưa có xưởng tàu.")
 		return
 	var pos := (docks.find(board.factory)+1)%docks.size()
 	board.factory = docks[pos]
@@ -226,7 +355,51 @@ func _harbor(instant:=false) -> void:
 	else:
 		view.focus(point,true)
 
+# Trình diễn kỹ năng trong chế độ giao tranh đông quân. Chỉ phe người chơi thi triển.
+func _front_skills() -> void:
+	var cmd := state.commander(0)
+	var kit := state.tactical(0) if cmd.titan else state.primary(0)
+	if cast_stage==1 and state.time>=1.45:
+		if state.transform_commander(0)=="":
+			cast_stage = 2
+	if (cast_stage==0 and state.time>=.65) or (cast_stage==2 and cmd.titan and state.time>=3.25):
+		var aim := Sim.point_on_sphere(cmd.up,Sim.tangent(cmd.up,center)*160.) if board.variant==R.CLASSIC and not cmd.titan else center
+		if kit is State.Forms and kit.code=="mark":
+			aim = state.commander(1).up
+		elif kit is State.Forms and kit.code=="vault":
+			for i in 16:
+				var point := Sim.point_on_sphere(cmd.up,Sim.tangent(cmd.up,center).rotated(cmd.up,i*TAU/16)*12.)
+				if state.nav.clear(cmd.layer,cmd.up,point) and not state.occupied(point,cmd.radius,cmd.id):
+					aim = point
+					break
+		_refill_front()
+		var before := Vector2i(state.sides[0].units.size(),state.sides[1].units.size())
+		var issue := state.use_tactical(0,aim) if cmd.titan else state.use_skill(0,aim)
+		if issue=="":
+			print("CAST ",kit.title," before=",before," t=",state.time," shots=",shots," units=",state.sides[0].units.size(),"/",state.sides[1].units.size())
+			cast_stage += 1
+		elif Engine.get_physics_frames()%60==0:
+			print("WAIT ",kit.title," ",issue)
+	_refill_front()
+
+func _refill_front() -> void:
+	for team in 2:
+		var cap := R.LIMIT
+		if team==0 and board.variant==6:
+			if cast_stage==0:
+				cap -= 5
+			elif cast_stage<3:
+				cap -= 1
+		while state.sides[team].units.size()<cap:
+			var slot: Array = reinforcements[team][serial[team]%reinforcements[team].size()]
+			serial[team] += 1
+			var unit: State.Body = state.bodies[state._spawn(team,slot[0],slot[1])]
+			unit.goal = center
+			unit.path = slot[2]
+			unit.mode = R.MARCH
+
 func _step_match() -> void:
+	var begin := Time.get_ticks_usec() if frontline else 0
 	if observer:
 		observer.think(state)
 	# The mixed benchmark puts both leaders in the firing line. Keep combat
@@ -235,9 +408,27 @@ func _step_match() -> void:
 		for team in 2:
 			var cmd := state.commander(team)
 			cmd.hp = cmd.maximum
+	if showcase and state.time>=2.0 and state.time<2.0+STEP:
+		state.transform_commander(0)
+	if showcase and state.time>=3.7:
+		showcase = false
+		var point := R.local(0,Vector2(16,0))
+		state._spawn(1,R.TANK,point)
+		_select([state.sides[0].commander])
+		_action("tactical")
+		if board.tactical_aim and "--aim" not in OS.get_cmdline_user_args():
+			var issue := state.use_tactical(0,point)
+			board.aiming = false
+			if issue!="":
+				_message(issue)
 	state.tick(STEP)
+	if parade and state.winner<0:
+		_front_skills()
+	if frontline:
+		cpu_sim += Time.get_ticks_usec()-begin
 
 func _new_game(page: String,watch:=false,skip:=0) -> void:
+	showcase = false
 	for layer in [$Units,$Effects]:
 		for child in layer.get_children():
 			layer.remove_child(child)
@@ -249,7 +440,8 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 		for child in $Planet.get_children():
 			$Planet.remove_child(child)
 			child.queue_free()
-		Planet.new().build($Planet,true,atlas,board.planet)
+		globe = Planet.new()
+		globe.build($Planet,true,atlas,board.planet)
 	view.terrain = atlas
 	state = State.new(board.level,board.planet,atlas,homes)
 	state.sides[0].variant = board.variant
@@ -258,12 +450,15 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 	board.offsets = [0,0]
 	board.launcher = -1
 	if frontline:
+		cast_stage = 0
+		serial = [0,0]
+		reinforcements = [[],[]]
 		var route := state.nav.path(R.LAND,state.homes[0],state.homes[1])
 		center = route[route.size() >> 1]
 		var right := Sim.tangent(center,state.homes[1])
 		var across := center.cross(right)
-		mixed = "--mixed" in OS.get_cmdline_user_args()
-		var roster := [0,1,2,3,4,R.TANK,R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP]
+		mixed = parade or "--mixed" in OS.get_cmdline_user_args()
+		var roster := [0,1,2,3,4,R.RECON,R.TANK,R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP]
 		for team in 2:
 			var dir := right if team else -right
 			if mixed:
@@ -272,7 +467,11 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 				cmd.altitude = state.terrain.sample(cmd.up).y
 				cmd.level = 5
 				cmd.forward = Sim.tangent(cmd.up,center)
-				state.transform_commander(team)
+				if parade and team==0:
+					cmd.guns = R.weapon_set(R.COMMANDER,5,false)
+					state._spawn(0,R.POWER,Sim.point_on_sphere(center,dir*23.))
+				else:
+					state.transform_commander(team)
 			for i in 6000:
 				if state.sides[team].units.size()>=R.LIMIT:
 					break
@@ -284,6 +483,8 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 					unit.mode = R.MARCH
 					unit.goal = center
 					unit.path = state.nav.path(unit.layer,pos,center)
+					if parade:
+						reinforcements[team].append([kind,pos,unit.path])
 		state.fired.connect(func(_id,_channel,_target,_seconds): shots+=1)
 		print("FRONT ",R.PLANETS[state.planet]," native=",state.use_spatial," units=",state.sides[0].units.size(),"/",state.sides[1].units.size())
 	if tour:
@@ -291,6 +492,7 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 			launches[team] += 1)
 	observer = null
 	if watch:
+		state.sides[0].ai = true
 		observer = State.Bot.new()
 		observer.start(board.level,0)
 		for i in skip*20:
@@ -354,7 +556,7 @@ func _message(text: String) -> void:
 func _removed(id: int) -> void:
 	selected.erase(id)
 	board.group.erase(id)
-	if board.launcher==id:
+	if board.launcher==id or id==state.sides[0].commander:
 		board.aiming = false
 		board.launcher = -1
 	if board.inspected==id:
@@ -369,7 +571,12 @@ func _physics_process(dt: float) -> void:
 	while elapsed>=STEP:
 		elapsed -= STEP
 		_step_match()
+		if board.aiming and board.launcher<0 and state.commander(0).transition>0:
+			board.aiming = false
+			zone.reset()
 		if state.winner>=0:
+			board.aiming = false
+			zone.reset()
 			_page("end")
 			audio.cue("select" if state.winner==0 else "burst")
 			return
@@ -377,6 +584,11 @@ func _physics_process(dt: float) -> void:
 var dense := false
 @onready var normal_msaa := get_viewport().msaa_3d
 func _process(dt: float) -> void:
+	_update_frame(dt)
+	if globe:
+		globe.update_horizon(view.camera.global_position)
+
+func _update_frame(dt: float) -> void:
 	var count := state.bodies.size() if state else 0
 	if (dense and count<300) or (not dense and count>400):
 		dense = not dense
@@ -393,16 +605,27 @@ func _process(dt: float) -> void:
 			start_tick = now
 		last_frame = now
 		var seconds := (now-start_tick)*.000001
-		var phase := seconds*TAU/6.
+		var phase := (state.time*.25 if parade else seconds/6.)*TAU
 		view.axes = Sim.frame(center,Sim.tangent(center,Vector3.RIGHT).rotated(center,phase))
 		view.distance = 13.*pow(3700./13.,.5-.5*cos(phase))
 		view.desired = view.distance
 		zoom_bounds.x = minf(zoom_bounds.x,view.distance)
 		zoom_bounds.y = maxf(zoom_bounds.y,view.distance)
-		if seconds>=18. or state.winner>=0:
+		if (state.time>=8.5 if parade else seconds>=18.) or state.winner>=0:
 			frame_times.sort()
 			var n := frame_times.size()
 			print("STATS zoom=",zoom_bounds," fps=",snappedf(n/seconds,.1)," p95_ms=",frame_times[int(n*.95)]," max_ms=",frame_times[-1]," winner=",state.winner," sim_s=",state.time," shots=",shots," units=",state.sides[0].units.size()+state.sides[1].units.size())
+			print("PROFILE planet=",board.planet," variant=",board.variant," casts=",cast_stage," p99=",frame_times[int(n*.99)]," sim_ms=",cpu_sim*.001/n," art_ms=",cpu_art*.001/n," frames=",n)
+			if parade and "--cycle" in OS.get_cmdline_user_args() and board.variant<8:
+				board.variant += 1
+				frame_times.clear()
+				last_frame = 0
+				shots = 0
+				cpu_sim = 0
+				cpu_art = 0
+				zoom_bounds = Vector2(2000.,0.)
+				_new_game("")
+				return
 			set_process(false)
 			get_tree().quit()
 			return
@@ -427,9 +650,9 @@ func _process(dt: float) -> void:
 		view.update(.4)
 		var cmd := state.commander(0)
 		# Preview the targeting overlay during the last seconds of cooldown.
-		board.aiming = state.sides[0].variant==R.CLASSIC and cmd.level>=3 and cmd.skill_time<=state.time+8.
+		board.aiming = state.is_player(0) and state.sides[0].variant==R.CLASSIC and cmd.level>=3 and cmd.skill_time<=state.time+8.
 		board.pointer = board.size*.5
-		board.aim = view.pick(board.pointer) if board.aiming else Vector3.ZERO
+		board.aim = board.cursor_target(view.pick(board.pointer)) if board.aiming else Vector3.ZERO
 		zone.refresh(cmd,state.terrain,board.missile_zone())
 		zoom_bounds.x = minf(zoom_bounds.x,view.distance)
 		zoom_bounds.y = maxf(zoom_bounds.y,view.distance)
@@ -457,25 +680,40 @@ func _process(dt: float) -> void:
 	var arrows := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if not arrows.is_zero_approx():
 		view.pan(arrows*dt*view.distance*.77)
+	if filmed_unit>=0 and state.bodies.has(filmed_unit):
+		var subject: State.Body = state.bodies[filmed_unit]
+		var pivot := Sim.point_on_sphere(subject.up,view.axes.x*1.8)
+		view.axes = Sim.frame(view.axes.y.slerp(pivot,1.-exp(-dt*9.)),view.axes.z)
 	view.update(dt)
+	if board.secondary_aim:
+		var k := state.secondary(0)
+		if not k:
+			board.aiming = false
+		elif k.hero=="Anubis":
+			var enemy := _pick_body(board.pointer)
+			if enemy and enemy.team==1:
+				board.lock_id = enemy.id
+			else:
+				board.lock_id = k.find_lock_target(state,state.commander(0),view.pick(board.pointer))
+	if board.tactical_aim and not board.selected_power():
+		board.aiming = false
 	board.preview = {}
 	if board.placing>=0 and board.action_at(board.pointer)=="":
 		board.preview = state.placement(0,board.placing,_site_point(board.pointer))
-	board.aim = view.pick(board.pointer) if board.aiming else Vector3.ZERO
+	board.aim = board.cursor_target(view.pick(board.pointer)) if board.aiming else Vector3.ZERO
 	zone.refresh(board.aiming_body(),state.terrain,board.missile_zone())
-	rings.refresh(state,selected,board.inspected,board.group)
+	var dock_point: Vector3 = board.preview.get("point",Vector3.ZERO) if board.placing==R.DOCK else Vector3.ZERO
+	rings.refresh(state,selected,board.inspected,board.group,dock_point)
 	timers.refresh(state)
 	art.preview(board.placing,board.preview)
-	art.update(dt*board.speed,selected,board.inspected,board.speed)
+	var art_start := Time.get_ticks_usec() if frontline else 0
+	# Nội suy hiệu ứng giữa các bước mô phỏng 50 ms, không thay đổi mốc sát thương.
+	var fraction := Engine.get_physics_interpolation_fraction()/Engine.physics_ticks_per_second
+	art.update(dt*board.speed,selected,board.inspected,board.speed,minf(STEP,elapsed+fraction*board.speed))
+	if frontline:
+		cpu_art += Time.get_ticks_usec()-art_start
 
 func _site_point(pixel: Vector2) -> Vector3:
-	if board.placing==R.DOCK:
-		var waterline := view.pick(pixel)
-		if not waterline.is_zero_approx():
-			var dock := state.terrain.points[state.terrain.ports[state.terrain.dock(waterline)]]
-			if pixel.distance_to(view.screen(state.terrain.surface(dock)))<=12.:
-				return dock
-		return waterline
 	if board.placing==R.MINE:
 		# Also accept the elevated icon, even if the ray misses its footprint.
 		var best := 12. if view.distance>220 else 33.
@@ -681,6 +919,9 @@ func _action(id: String) -> void:
 			_new_game("",true)
 		"control":
 			observer = null
+			state.sides[0].ai = false
+			if state.commander(0).titan:
+				state.sides[0].skill.on_transform(state,state.commander(0))
 			board.watching = false
 			board.notify("Bạn đang chỉ huy phe xanh.")
 		"menu":
@@ -712,6 +953,9 @@ func _action(id: String) -> void:
 		"enemy","ai_hp": view.focus(state.commander(1).up,true)
 		"fabricate": _message(state.fabricate(0,board.inspected))
 		"salvo":
+			board.tactical_aim = false
+			board.secondary_aim = false
+			board.lock_id = -1
 			var source: int = board.inspected if board.inspected>=0 else selected[0]
 			board.aiming = not board.aiming or board.launcher != source
 			board.launcher = source
@@ -742,17 +986,74 @@ func _action(id: String) -> void:
 		"charge":
 			var cmd := state.commander(0)
 			cmd.paused = not cmd.paused
+		"secondary":
+			if board.watching:
+				return
+			var k := state.secondary(0)
+			if not k or k.ready_at>state.time:
+				var raw_k := state.sides[0].second
+				if raw_k and state.commander(0).titan and raw_k.ready_at>state.time:
+					audio.cue("deny")
+					_message("%s còn %ds hồi chiêu." % [raw_k.title,ceili(raw_k.ready_at-state.time)])
+				return
+			var cancel := board.secondary_aim
+			board.aiming = false
+			board.launcher = -1
+			board.placing = -1
+			zone.reset()
+			if cancel:
+				audio.cue("select")
+				return
+			if k.hero=="Vigilante":
+				var cursor_pt := view.pick(board.pointer) if board.action_at(board.pointer)=="" else Vector3.ZERO
+				var problem := state.use_secondary(0,cursor_pt)
+				if problem!="":
+					audio.cue("deny")
+					_message(problem)
+				else:
+					audio.cue("order")
+			else:
+				board.aiming = true
+				board.secondary_aim = true
+				audio.cue("select")
+		"tactical":
+			var k := board.selected_power()
+			if not k or k.ready_at>state.time:
+				return
+			var cancel := board.tactical_aim
+			board.aiming = false
+			board.launcher = -1
+			board.placing = -1
+			zone.reset()
+			if cancel:
+				return
+			if k.mode==R.Skill.Mode.POINT:
+				board.aiming = true
+				board.tactical_aim = true
+			else:
+				var problem := state.use_tactical(0)
+				if problem!="":
+					audio.cue("deny")
+					_message(problem)
+				else:
+					audio.cue("order")
 		"skill":
+			if state.commander(0).titan and state.sides[0].commander_skill:
+				return
+			if board.tactical_aim:
+				board.aiming = false
 			board.placing = -1
 			board.status_left = 0.
 			board.aiming = not board.aiming or board.launcher >= 0
 			board.launcher = -1
-			if state.sides[0].skill.mode == R.Skill.Mode.INSTANT:
+			if state.primary(0).mode == R.Skill.Mode.INSTANT:
 				board.aiming = false
 				var issue := state.use_skill(0)
 				if not issue.is_empty():
 					_message(issue)
 		"morph":
+			board.aiming = false
+			zone.reset()
 			var err := state.transform_commander(0)
 			if err!="":
 				_message(err)
@@ -829,7 +1130,7 @@ func _key(event: InputEventKey) -> void:
 			_train(line[key-KEY_1])
 
 	else:
-		var shortcuts := {KEY_U:"upgrade",KEY_N:"harbor",KEY_R:"site10",KEY_D:"workers",KEY_C:"leader",KEY_Q:"site6",KEY_W:"site7",KEY_E:"site8",KEY_B:"build",KEY_T:"produce",
+		var shortcuts := {KEY_V:"secondary",KEY_G:"tactical",KEY_U:"upgrade",KEY_N:"harbor",KEY_R:"site10",KEY_D:"workers",KEY_C:"leader",KEY_Q:"site6",KEY_W:"site7",KEY_E:"site8",KEY_B:"build",KEY_T:"produce",
 			KEY_F:"attack",KEY_S:"stop",KEY_HOME:"home",KEY_END:"enemy",KEY_TAB:"planet",
 			KEY_SPACE:"focus",KEY_0:"all",KEY_P:"pause"}
 		if shortcuts.has(key):
@@ -838,6 +1139,10 @@ func _key(event: InputEventKey) -> void:
 func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 	var b := button
 	button = 0
+	if board.aiming and b==MOUSE_BUTTON_RIGHT and not dragged:
+		board.aiming = false
+		zone.reset()
+		return
 	if not pressed.is_empty():
 		if board.action_at(p)==pressed and b==MOUSE_BUTTON_LEFT:
 			_action(pressed)
@@ -879,14 +1184,32 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 		if b==MOUSE_BUTTON_RIGHT:
 			board.aiming = false
 			return
+		if b!=MOUSE_BUTTON_LEFT:
+			return
 		var target := view.pick(p)
 		var aimed := _pick_body(p)
 		if aimed and aimed.team==1:
 			target = aimed.up
-		var issue := state.use_skill(0,target) if board.launcher<0 else state.fire_ammo(0,board.launcher,target)
+		var issue := ""
+		if board.secondary_aim:
+			var lock_target := aimed.id if aimed and aimed.team==1 else board.lock_id
+			issue = state.use_secondary(0,target,lock_target)
+		elif board.tactical_aim:
+			if not board.selected_power():
+				board.aiming = false
+				return
+			if state.tactical(0).code!="mark":
+				target = view.pick(p)
+			issue = state.use_tactical(0,board.cursor_target(target))
+		elif board.launcher<0:
+			issue = state.use_skill(0,target)
+		else:
+			issue = state.fire_ammo(0,board.launcher,target)
 		if issue=="":
 			board.aiming = false
+			audio.cue("order")
 		else:
+			audio.cue("deny")
 			_message(issue)
 		return
 	if board.placing>=0:
@@ -928,7 +1251,7 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 		var hit := state.order(0,selected,R.FOCUS,Vector3.ZERO,item.id)
 		if hit==0:
 			audio.cue("deny")
-			_message("Chọn quân trước khi bắn." if selected.is_empty() else "Không có vũ khí phù hợp trong nhóm.")
+			_message("Chọn quân trước khi tấn công." if selected.is_empty() else "Không có vũ khí phù hợp trong nhóm.")
 		else:
 			board.designate(item.center(),true)
 			audio.cue("order")
