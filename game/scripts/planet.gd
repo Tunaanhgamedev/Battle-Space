@@ -6,6 +6,25 @@ var noise := FastNoiseLite.new()
 var rng := RandomNumberGenerator.new()
 
 var skirmish := false
+var patches: Array[MeshInstance3D] = []
+var centers := PackedVector3Array()
+var margins := PackedFloat32Array()
+var previous_eye := Vector3.ZERO
+
+# Hai điểm nhìn thấy nhau nếu góc giữa chúng không vượt tổng hai góc chân trời.
+# Tính dư theo hộp bao của mảnh đất để cả đỉnh núi vẫn hiện ở đường chân trời.
+func update_horizon(eye: Vector3) -> void:
+	if eye.distance_squared_to(previous_eye)<.25:
+		return
+	previous_eye = eye
+	var radius := Sim.R-1.
+	var direction := eye.normalized()
+	var horizon := acos(clampf(radius/maxf(eye.length(),radius),0.,1.))
+	for i in patches.size():
+		var visible := direction.dot(centers[i])>=cos(minf(PI,horizon+margins[i]))
+		if patches[i].visible!=visible:
+			patches[i].visible = visible
+
 
 func build(root: Node3D,duel:=false,atlas: Resource=null,planet:=0) -> void:
 	skirmish = duel
@@ -54,7 +73,14 @@ func build(root: Node3D,duel:=false,atlas: Resource=null,planet:=0) -> void:
 		for i in 5:
 			mat.set_shader_parameter(["valley","highland","stone","deep","lagoon"][i],Color(palette[planet][i]))
 		for chunk in atlas.chunks:
-			Geo.place(root,chunk,mat,Vector3.ZERO)
+			patches.append(Geo.place(root,chunk,mat,Vector3.ZERO))
+			var box: AABB = chunk.get_aabb()
+			var center := box.get_center()
+			var half := box.size.length()*.5
+			centers.append(center.normalized())
+			var span := asin(clampf(half/center.length(),0.,1.))
+			var top := (box.position.abs().max(box.end.abs())).length()
+			margins.append(span+acos(clampf((Sim.R-1.)/top,0.,1.))+.01)
 		return
 	var ground := SurfaceTool.new()
 	ground.begin(Mesh.PRIMITIVE_TRIANGLES)
