@@ -30,9 +30,16 @@ void fragment() {
     float slope = UV.y;
     float rim = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0), 4.0);
     float dist = length(VERTEX) * 0.5;
-    float micro = field(world*0.51);
+    // Fade subpixel features before skipping their eight-corner noise samples.
+    float micro = .5;
+    if (dist < 480.) {
+        micro = mix(field(world*.51), .5, smoothstep(180.,480.,dist));
+    }
     float wide = field(world*0.073);
-    float breakup = field(.21*world+wide*3.0);
+    float breakup = .5;
+    if (dist < 850.) {
+        breakup = mix(field(.21*world+wide*3.), .5, smoothstep(400.,850.,dist));
+    }
     vec3 c;
     if (h<0.) {
         float wave = sin(dot(world,vec3(.81,.65,.37))*2.6 + TIME*1.9+wide*7.+breakup*10.);
@@ -47,7 +54,10 @@ void fragment() {
         c = mix(vec3(.75,.61,.37),c,smoothstep(.18,.97,h));
         c = mix(c,stone,smoothstep(.31,.83,slope));
         c = mix(c,vec3(.81,.85,.88),smoothstep(15.,30.,h));
-        float grit = mix(.5,field(world*2.65),1.-smoothstep(48.,135.,dist));
+        float grit = .5;
+        if (dist < 135.) {
+            grit = mix(.5,field(world*2.65),1.-smoothstep(48.,135.,dist));
+        }
         float pockets = smoothstep(.58,.74,breakup+.17*micro);
         c *= .56+.16*wide+.16*micro+.13*grit-.1*pockets;
         c += .025*smoothstep(.68,.71,grit+breakup*.12);
