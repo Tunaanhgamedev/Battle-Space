@@ -19,7 +19,7 @@ func _init(scene: PackedScene,parent: Node3D,paint: Color) -> void:
 		rest[part] = part.transform
 		for i in part.mesh.get_surface_count():
 			var mat := part.mesh.surface_get_material(i)
-			if mat and mat.resource_name.begins_with("Team"):
+			if mat and (mat.resource_name.begins_with("Team") or mat.resource_name=="BS_Team"):
 				if not team_material:
 					team_material = mat.duplicate()
 					team_material.albedo_color = paint
