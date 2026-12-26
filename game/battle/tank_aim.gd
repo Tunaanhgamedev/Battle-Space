@@ -4,15 +4,25 @@ extends RefCounted
 const Sphere = preload("res://scripts/simulation.gd")
 const Rules = preload("res://battle/rules.gd")
 # Trong tank_lod*.glb, +Z hướng trước, Chassis cao 0,56 m, GroundYaw cao thêm 0,84 m.
+# Trong recon_lod*.glb, +Z hướng trước, Chassis cao 0,54 m, GroundYaw cao thêm 0,78 m, lùi 0,12 m.
 const MODEL_SCALE := 1.14
 const PIVOT := Vector3(0.,1.40,-.06)*MODEL_SCALE
+const RECON_PIVOT := Vector3(0.,1.32,-.12)*MODEL_SCALE
 const AIM_LIMIT := deg_to_rad(8.)
 const IDLE_DELAY := 2.5
 const PITCH_SPEED := deg_to_rad(75.)
 const MIN_ELEVATION := deg_to_rad(-8.)
 const MAX_ELEVATION := deg_to_rad(18.)
 
+var recon := false
+var pivot := PIVOT
+var aim_limit := AIM_LIMIT
 var turret_turn_speed := deg_to_rad(180.)
+var pitch_speed := PITCH_SPEED
+var min_elevation := MIN_ELEVATION
+var max_elevation := MAX_ELEVATION
+var muzzle_index := 0
+var last_muzzle := 0
 var yaw := 0.
 var elevation := 0.
 var desired_yaw := 0.
@@ -21,32 +31,45 @@ var last_update := -INF
 var last_contact := -INF
 var last_shot := -INF
 
+func _init(is_recon:=false) -> void:
+	recon = is_recon
+	if recon:
+		pivot = RECON_PIVOT
+		turret_turn_speed = deg_to_rad(320.)
+		pitch_speed = deg_to_rad(140.)
+		aim_limit = deg_to_rad(10.)
+		min_elevation = deg_to_rad(-12.)
+		max_elevation = deg_to_rad(24.)
+
 # Mô phỏng và hình ảnh cùng lấy mẫu từ góc hiện tại tới góc đích.
 # Khi sang bước kế tiếp, góc cuối của hình ảnh chính là góc đầu của mô phỏng.
 func yaw_after(seconds: float) -> float:
 	return wrapf(rotate_toward(yaw,desired_yaw,turret_turn_speed*seconds),-PI,PI)
 
 func elevation_after(seconds: float) -> float:
-	return move_toward(elevation,desired_elevation,PITCH_SPEED*seconds)
+	return move_toward(elevation,desired_elevation,pitch_speed*seconds)
 
 func update(tank,enemy,now: float,dt: float) -> bool:
 	if now-last_update<=dt+.00001:
 		yaw = yaw_after(dt)
 		elevation = elevation_after(dt)
 	last_update = now
+	var fire_reach: float = float(tank.guns.ground[0])
+	var track_reach: float = maxf(fire_reach,tank.vision_range) if recon else fire_reach
+	var dist_e: float = Rules.dist(tank.up,enemy.up) if is_instance_valid(enemy) else INF
 	var tracking: bool = (
 		is_instance_valid(enemy) and enemy.hp>0. and enemy.team!=tank.team
 		and enemy.riding<0 and enemy.layer!=Rules.AIR
-		and Rules.dist(tank.up,enemy.up)<=tank.guns.ground[0]
+		and dist_e<=track_reach
 	)
 	if tracking:
 		last_contact = now
 		var frame := Sphere.frame(tank.up,tank.forward)
 		var delta: Vector3 = enemy.center()-tank.up*(Sphere.R+tank.altitude)
-		var local := frame.transposed()*delta-PIVOT
+		var local := frame.transposed()*delta-pivot
 		desired_yaw = atan2(local.x,local.z)
-		desired_elevation = clampf(atan2(local.y,Vector2(local.x,local.z).length()),MIN_ELEVATION,MAX_ELEVATION)
-		return absf(angle_difference(yaw,desired_yaw))<=AIM_LIMIT
+		desired_elevation = clampf(atan2(local.y,Vector2(local.x,local.z).length()),min_elevation,max_elevation)
+		return dist_e<=fire_reach and absf(angle_difference(yaw,desired_yaw))<=aim_limit
 	# Dừng tại hướng cuối ngay khi mất mục tiêu, chỉ về giữa sau thời gian chờ.
 	var hold := now-last_contact<IDLE_DELAY
 	desired_yaw = yaw if hold else 0.
