@@ -1,8 +1,11 @@
 extends RefCounted
 # Distances and speeds are surface metres. Attack channels correspond to GLB clips.
+const VANGUARD := 0
+const MELEE_REACH := 2.8 # từ tâm Vanguard tới mép va chạm mục tiêu
+# Kiếm chỉ có tầm, chu kỳ và sát thương. Không có tốc độ đạn.
 const UNITS = [
-	{"id":"vanguard", "role":"Đối đất", "speed":7.4, "width":2.0, "height":2.0, "alt":0.0,
-	 "weapons":{"ground":[24.0, 0.6, 32, 36.0]}},
+	{"id":"vanguard", "role":"Đột kích cận chiến", "speed":7.4, "width":2.0, "height":2.0, "alt":0.0,
+	 "weapons":{"ground":[MELEE_REACH, .90, 145]}},
 	{"id":"skyguard", "role":"Phòng không", "speed":6.5, "width":1.9, "height":1.7, "alt":0.0,
 	 "weapons":{"air":[32.0, 0.9, 52, 28.0]}},
 	{"id":"earthbreaker", "role":"Pháo tầm xa", "speed":5.2, "width":2.65, "height":1.8, "alt":0.0,

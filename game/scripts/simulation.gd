@@ -2,11 +2,16 @@ extends RefCounted
 
 const Data = preload("res://scripts/roster.gd")
 const R = preload("res://battle/planets.gd").RADIUS
+const Blade = preload("res://scripts/sword_motion.gd")
+const TARGET_RADIUS := 1.16
 const RESPAWN = 4.0
 signal shot(index: int, channel: String, finish: Vector3, duration: float)
 signal impact(point: Vector3, destroyed: bool)
 
 class Unit:
+	var id: int
+	var altitude := 0.
+	var melee: Blade
 	var up: Vector3
 	var forward: Vector3
 	var goal: Vector3
@@ -30,6 +35,7 @@ var units: Array[Unit] = []
 var targets: Array[Dummy] = []
 var flights: Array[Dictionary] = []
 var score := 0
+var time := 0.
 
 static func point_on_sphere(up: Vector3, offset: Vector3) -> Vector3:
 	if offset.is_zero_approx():
@@ -52,6 +58,9 @@ static func frame(up: Vector3, forward: Vector3) -> Basis:
 func _init() -> void:
 	for p in Data.START:
 		var unit := Unit.new()
+		unit.id = units.size()
+		if unit.id==Data.VANGUARD:
+			unit.melee = Blade.new()
 		unit.up = at(p)
 		unit.goal = unit.up
 		unit.forward = tangent(unit.up, Vector3(-.72,0,1))
@@ -66,6 +75,8 @@ func halt(indices: Array) -> void:
 	for i in indices:
 		var unit := units[i]
 		unit.manual = false
+		if unit.melee:
+			unit.melee.cancel()
 		unit.moving = false
 		unit.focus = -1
 		unit.locks.clear()
@@ -129,6 +140,7 @@ func attack(indices: Array, target: int = -1) -> int:
 	return count
 
 func tick(delta: float) -> void:
+	time += delta
 	for t in targets:
 		if t.hp <= 0:
 			t.timer -= delta
@@ -144,17 +156,31 @@ func tick(delta: float) -> void:
 		var t := targets[f.target]
 		if t.life != f.life or t.hp <= 0:
 			continue
-		t.hp = maxi(t.hp-f.damage,0)
-		if t.hp == 0:
-			t.timer = RESPAWN
-			score += 1
-		impact.emit(t.center(), t.hp == 0)
+		_hit(t,f.damage)
 	for i in units.size():
 		_step(i,delta)
+
+func _hit(t: Dummy,damage: int) -> void:
+	t.hp = maxi(t.hp-damage,0)
+	if t.hp == 0:
+		t.timer = RESPAWN
+		score += 1
+	impact.emit(t.center(),t.hp == 0)
 
 func _step(i: int, delta: float) -> void:
 	var unit := units[i]
 	var spec: Dictionary = Data.UNITS[i]
+	if unit.melee:
+		var blade := unit.melee
+		blade.step_length = 0.
+		if blade.victim>=0 and time-blade.started>=Blade.CONTACT:
+			var dummy := targets[blade.victim]
+			if dummy.hp>0 and unit.up.angle_to(dummy.up)*R<=Data.MELEE_REACH+TARGET_RADIUS:
+				_hit(dummy,spec.weapons.ground[2])
+			blade.victim = -1
+		if time-blade.started<Blade.CLIP/Blade.SPEED:
+			unit.cooldown.ground = maxf(0.,unit.cooldown.ground-delta)
+			return
 	for channel in unit.locks.keys():
 		var j: int = unit.locks[channel]
 		if targets[j].hp <= 0:
@@ -169,7 +195,7 @@ func _step(i: int, delta: float) -> void:
 	if unit.focus >= 0:
 		var t := targets[unit.focus]
 		unit.goal = t.up
-		stop = spec.weapons[t.kind][0] * .85
+		stop = Data.MELEE_REACH+.65 if unit.melee else spec.weapons[t.kind][0] * .85
 	if unit.manual or unit.focus >= 0:
 		distance = unit.up.angle_to(unit.goal) * R
 		if distance > .01:
@@ -178,7 +204,12 @@ func _step(i: int, delta: float) -> void:
 		unit.forward = unit.forward.rotated(unit.up,clampf(turn,-delta*5.2,delta*5.2))
 	unit.moving = distance > stop + .002
 	if unit.moving:
-		var step := minf(distance-stop, spec.speed * delta)
+		var sprint := Blade.SPRINT if unit.melee and unit.focus>=0 else 1.
+		var step := minf(distance-stop, spec.speed * delta*sprint)
+		if unit.melee:
+			unit.melee.previous = unit.up
+			unit.melee.step_length = step
+			unit.melee.stride += step
 		var axis := unit.up.cross(direction).normalized()
 		unit.up = unit.up.rotated(axis,step/R).normalized()
 		unit.forward = tangent(unit.up,unit.forward.rotated(axis,step/R))
@@ -192,6 +223,12 @@ func _step(i: int, delta: float) -> void:
 		var t := targets[j]
 		var gun: Array = spec.weapons[channel]
 		var d := unit.up.angle_to(t.up)*R
+		if unit.melee:
+			if d<=gun[0]+TARGET_RADIUS and unit.forward.dot(direction)>=.94:
+				unit.melee.begin(time,j,d-TARGET_RADIUS)
+				unit.cooldown[channel] = gun[1]
+				unit.moving = false
+			continue
 		if d > gun[0] or (j == unit.focus and unit.forward.dot(direction)<.94):
 			continue
 		var duration := maxf(.16, d / gun[3])

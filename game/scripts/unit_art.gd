@@ -115,6 +115,12 @@ func _impact(pos: Vector3, destroyed: bool) -> void:
 		var direction := Vector3(randf_range(-1,1),randf_range(-1,1),randf_range(-1,1)).normalized()
 		_flash(pos,amber if k%2 else hot,size*.153,randf_range(.24,.49),direction*randf_range(5,13))
 
+func _rifle_impact(pos: Vector3) -> void:
+	_flash(pos,light,.13,.065)
+	for k in 3:
+		var direction := Vector3(randf_range(-1,1),randf_range(-.3,1),randf_range(-1,1)).normalized()
+		_flash(pos,amber if k%2==0 else ring,.036,randf_range(.11,.19),direction*randf_range(4.5,9.5))
+
 func _animate(dt: float) -> void:
 	for k in range(traces.size()-1,-1,-1):
 		var f := traces[k]
@@ -124,11 +130,12 @@ func _animate(dt: float) -> void:
 			continue
 		var t := clampf(f.time/f.span,0,1)
 		var a: Vector3 = f.start
-		var b: Vector3 = f.follow.center() if f.follow else f.end
+		var b: Vector3 = (f.follow.center()+f.get("jitter",Vector3.ZERO)) if f.follow else f.end
 		var next: Vector3 = a.normalized().slerp(b.normalized(),t) * (lerpf(a.length(),b.length(),t)+4.*t*(1.-t)*f.arc)
 		var velocity := next-node.position
 		if velocity.length_squared() > .000001:
-			node.basis = Sim.frame(Sim.tangent(velocity.normalized(),next),velocity).scaled_local(Vector3(1,1,6.7))
+			var stretch: Vector3 = f.get("stretch",Vector3(1.,1.,6.7))
+			node.basis = Sim.frame(Sim.tangent(velocity.normalized(),next),velocity).scaled_local(stretch)
 		node.position = next
 		node.visible = true
 		if t>=1:

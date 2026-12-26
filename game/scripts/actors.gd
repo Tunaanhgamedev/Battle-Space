@@ -1,5 +1,6 @@
 extends "res://scripts/unit_art.gd"
 
+const BladeRig = preload("res://battle/vanguard_rig.gd")
 var sim: Sim
 var squad: Array[Dictionary] = []
 var dummies: Array[Node3D] = []
@@ -11,7 +12,13 @@ func _init(state: Sim, root: Node3D, fx: Node3D, sound: Sound) -> void:
 	sim.shot.connect(_shot)
 	sim.impact.connect(_impact)
 	for spec in Data.UNITS:
-		squad.append(make_robot(root,spec))
+		if spec.id=="vanguard":
+			var base := Node3D.new()
+			root.add_child(base)
+			squad.append({"rig":BladeRig.new(0,base,Color("2382ff")),
+				"marker":Geo.ring(base,ring,Vector3.UP*.16,1.85,.058)})
+		else:
+			squad.append(make_robot(root,spec))
 	for target in sim.targets:
 		var model := _dummy(target.kind=="air")
 		root.add_child(model)
@@ -50,7 +57,11 @@ func update(dt: float, selected: Array) -> void:
 	for i in squad.size():
 		var robot := squad[i]
 		var u := sim.units[i]
-		pose(robot,u,sim.targets,i,selected.has(i),dt)
+		if u.melee:
+			robot.rig.show_pose(u,sim.time,1.)
+			robot.marker.visible = selected.has(i)
+		else:
+			pose(robot,u,sim.targets,i,selected.has(i),dt)
 	for j in dummies.size():
 		var t := sim.targets[j]
 		var node := dummies[j]
