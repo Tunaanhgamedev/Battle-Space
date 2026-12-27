@@ -1,0 +1,42 @@
+# Mac dinh: tu nhan dien file van ban va chuan hoa ve LF
+* text=auto eol=lf
+
+# Cac file van ban cua Godot (Godot luon ghi LF tren Windows)
+*.gd           text eol=lf
+*.gdshader     text eol=lf
+*.tscn         text eol=lf
+*.tres         text eol=lf
+*.godot        text eol=lf
+*.import       text eol=lf
+*.uid          text eol=lf
+*.cfg          text eol=lf
+*.json         text eol=lf
+
+# Ma nguon Blender Python, C++ GDExtension, tai lieu & SVG
+*.py           text eol=lf
+*.cpp          text eol=lf
+*.h            text eol=lf
+*.md           text eol=lf
+*.svg          text eol=lf
+.gitignore     text eol=lf
+.gitattributes text eol=lf
+
+# Script khoi chay Windows (.cmd/.bat/.ps1 can giu CRLF de khong loi batch)
+*.cmd          text eol=crlf
+*.bat          text eol=crlf
+*.ps1          text eol=crlf
+
+# Tai nguyen nhi phan (tuyet doi khong cham vao ky tu xuong dong)
+*.blend        binary
+*.glb          binary
+*.png          binary
+*.jpg          binary
+*.jpeg         binary
+*.webp         binary
+*.wav          binary
+*.ogg          binary
+*.mp3          binary
+*.dll          binary
+*.exe          binary
+*.ttf          binary
+*.otf          binary
