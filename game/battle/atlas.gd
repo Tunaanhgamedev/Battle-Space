@@ -104,14 +104,13 @@ func index_shore() -> void:
 					else:
 						_segment(b,d,c)
 
-func shore_point(up: Vector3,reach: float) -> Vector3:
+func shore_candidates(up: Vector3,reach: float) -> PackedVector3Array:
 	index_shore()
 	var point := up*Planets.RADIUS
 	var cell := Vector3i((point/SHORE_CELL).floor())
 	# Nửa đường chéo một ô địa hình nhỏ hơn 5 m.
 	var span := ceili((reach+5.)/SHORE_CELL)
-	var best := reach*reach
-	var closest := Vector3.ZERO
+	var nearby := []
 	for x in range(-span,span+1):
 		for y in range(-span,span+1):
 			for z in range(-span,span+1):
@@ -121,7 +120,23 @@ func shore_point(up: Vector3,reach: float) -> Vector3:
 				for i in shore_cells[key]:
 					var p := Geometry3D.get_closest_point_to_segment(point,shoreline[i],shoreline[i+1])
 					var gap := p.distance_squared_to(point)
-					if gap<best:
-						closest = p
-						best = gap
-	return closest.normalized()
+					if gap<reach*reach:
+						nearby.append([gap,p])
+	nearby.sort_custom(func(a,b): return a[0]<b[0])
+	var points := PackedVector3Array()
+	for entry in nearby:
+		var p: Vector3 = entry[1].normalized()
+		var duplicate_point := false
+		for q in points:
+			if p.distance_squared_to(q)*Planets.RADIUS*Planets.RADIUS<2.25:
+				duplicate_point = true
+				break
+		if not duplicate_point:
+			points.append(p)
+		if points.size()==6:
+			break
+	return points
+
+func shore_point(up: Vector3,reach: float) -> Vector3:
+	var points := shore_candidates(up,reach)
+	return Vector3.ZERO if points.is_empty() else points[0]
