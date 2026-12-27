@@ -1,6 +1,7 @@
 extends RefCounted
 ## Hướng pháo tính theo thân xe trên mặt cầu. Mô phỏng quyết định lúc bắn
 ## cả khi xe ngoài màn hình, không phụ thuộc tốc độ vẽ hay mức chi tiết.
+const State = preload("res://battle/state.gd")
 const Sphere = preload("res://scripts/simulation.gd")
 const Rules = preload("res://battle/rules.gd")
 # Trong tank_lod*.glb, +Z hướng trước, Chassis cao 0,56 m, GroundYaw cao thêm 0,84 m.
@@ -49,16 +50,16 @@ func yaw_after(seconds: float) -> float:
 func elevation_after(seconds: float) -> float:
 	return move_toward(elevation,desired_elevation,pitch_speed*seconds)
 
-func update(tank,enemy,now: float,dt: float) -> bool:
+func update(tank: State.Body,enemy: State.Body,now: float,dt: float) -> bool:
 	if now-last_update<=dt+.00001:
 		yaw = yaw_after(dt)
 		elevation = elevation_after(dt)
 	last_update = now
 	var fire_reach: float = float(tank.guns.ground[0])
 	var track_reach: float = maxf(fire_reach,tank.vision_range) if recon else fire_reach
-	var dist_e: float = Rules.dist(tank.up,enemy.up) if is_instance_valid(enemy) else INF
+	var dist_e := tank.up.angle_to(enemy.up)*Sphere.R if enemy else INF
 	var tracking: bool = (
-		is_instance_valid(enemy) and enemy.hp>0. and enemy.team!=tank.team
+		enemy!=null and enemy.hp>0. and enemy.team!=tank.team
 		and enemy.riding<0 and enemy.layer!=Rules.AIR
 		and dist_e<=track_reach
 	)
