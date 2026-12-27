@@ -62,7 +62,21 @@ func nearest(layer: int,p: Vector3) -> int:
 	cached_goals[key] = first
 	return first
 
-func path(layer: int,origin: Vector3,goal: Vector3,attempts:=0) -> PackedVector3Array:
+enum Arrival { BLOCKED, EXACT, APPROACH }
+
+static func arrival(route: PackedVector3Array,goal: Vector3) -> Arrival:
+	if route.is_empty():
+		return Arrival.BLOCKED
+	return Arrival.EXACT if R.dist(route[-1],goal)<.12 else Arrival.APPROACH
+
+# Lệnh di chuyển thường phải tới đích. Chỉ cho phép dừng gần bờ khi có chủ ý.
+func path(layer: int,origin: Vector3,goal: Vector3,approach:=0.) -> PackedVector3Array:
+	var route := _route(layer,origin,goal)
+	if arrival(route,goal)==Arrival.APPROACH and R.dist(route[-1],goal)>approach:
+		return PackedVector3Array()
+	return route
+
+func _route(layer: int,origin: Vector3,goal: Vector3,attempts:=0) -> PackedVector3Array:
 	if layer==R.AIR or (R.dist(origin,goal)<(112. if layer==R.WATER else 32.) and clear(layer,origin,goal)):
 		return PackedVector3Array([goal])
 	var a := nearest(layer,origin)
@@ -93,7 +107,7 @@ func path(layer: int,origin: Vector3,goal: Vector3,attempts:=0) -> PackedVector3
 			if j>0 and attempts<8:
 				graph.disconnect_points(ids[j-1],ids[j])
 				cache.clear()
-				return path(layer,origin,goal,attempts+1)
+				return _route(layer,origin,goal,attempts+1)
 			return PackedVector3Array()
 		if R.dist(cursor,next)>.35:
 			result.append(next)

@@ -1,7 +1,8 @@
 extends RefCounted
 ## The bot can control either side, including offline spectator battles.
 const R = preload("res://battle/rules.gd")
-const SEQUENCE = [0,1,3,R.RECON,4,2,R.TANK,3,2,4,1]
+var infantry_index := 0
+const SEQUENCE = [R.RECON,R.TANK,R.HOVERTANK,R.BURROWER,R.SIEGE,R.TANK]
 const SITES = [Vector2(-14,-8),Vector2(15,-8),Vector2(0,13),Vector2(11,11),
 	Vector2(-14,11),Vector2(-7,16),Vector2(18,9),Vector2(-17,-15),Vector2(15,-17)]
 var team := 1
@@ -54,6 +55,8 @@ func _plan(sim) -> int:
 		for kind in [R.DEPOT,R.BATTERY]:
 			if sim.building_ids(team,kind,false).size()<2:
 				return kind
+	if sim.time>170. and sim.building_ids(team,R.BARRACKS,false).is_empty():
+		return R.BARRACKS
 	if sim.time>250. and sim.building_ids(team,R.AIRBASE,false).is_empty():
 		return R.AIRBASE
 	if sim.time>350.:
@@ -128,7 +131,7 @@ func _raid(sim,army: Array) -> void:
 	var squad := []
 	for id in army:
 		var b = sim.bodies[id]
-		if b.guns.has("ground") and (b.layer==R.AIR or b.layer==sim.bodies[target].layer):
+		if b.can_target(sim.bodies[target]) and (b.layer==R.AIR or b.layer==sim.bodies[target].layer):
 			squad.append(id)
 		if squad.size()==2:
 			break
@@ -151,7 +154,7 @@ func _protect_mines(sim,available: Array) -> void:
 		for uid in sim.sides[1-team].units+[sim.sides[1-team].commander]:
 			var hostile = sim.bodies[uid]
 			var gap := R.dist(rig.up,hostile.up)
-			if gap<nearest and hostile.guns.has("ground"):
+			if gap<nearest and hostile.can_target(rig):
 				target = uid
 				nearest = gap
 		if target<0:
@@ -161,7 +164,7 @@ func _protect_mines(sim,available: Array) -> void:
 			var unit = sim.bodies[uid]
 			if unit.layer!=rig.layer and unit.layer!=R.AIR:
 				continue
-			if unit.guns.has(sim.bodies[target].channel()):
+			if unit.can_target(sim.bodies[target]):
 				guard.append(uid)
 		if guard.is_empty():
 			continue
@@ -234,7 +237,9 @@ func think(sim) -> void:
 	var threat := -1
 	for id in sim.sides[1-team].units:
 		var enemy = sim.bodies[id]
-		if enemy.kind==4:
+		if enemy.riding>=0:
+			continue
+		if enemy.layer==R.AIR and enemy.kind!=R.DRONE:
 			flyers += 1
 		var d := R.dist(enemy.up,sim.commander(team).up)
 		if d<closest:
@@ -242,7 +247,9 @@ func think(sim) -> void:
 			closest = d
 	for id in side.units:
 		var b = sim.bodies[id]
-		if b.kind in [1,3]:
+		if b.riding>=0:
+			continue
+		if b.guns.has("air"):
 			aa += 1
 		if b.kind==R.DRONE or b.mode!=R.HOLD:
 			continue
@@ -257,18 +264,21 @@ func think(sim) -> void:
 			continue
 		var sea: bool = plant.kind==R.DOCK
 		var unit: int = [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN,R.SUB,R.CARRIER,R.CRUISER][fleet%7] if sea else SEQUENCE[counter%SEQUENCE.size()]
-		if not sea and flyers>aa+1:
-			unit = 1
-		if not sea and workers.size()<3:
+		if plant.kind==R.ROBOT_FACTORY:
+			unit = R.ROBOT_LINE[infantry_index%R.ROBOT_LINE.size()]
+		elif plant.kind in [R.AIRBASE,R.CARRIER]:
+			unit = R.INTERCEPTOR if flyers>aa+1 else [R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP][counter%3]
+		if workers.size()<3 and plant.kind in [R.AIRBASE,R.DOCK]:
 			unit = R.DRONE
-		if plant.kind in [R.AIRBASE,R.CARRIER]:
-			unit = [R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP][counter%3]
-		if sea and fleet>=4 and fleet>counter/3:
+		if sea and unit!=R.DRONE and fleet>=4 and fleet>counter/3:
 			continue
 		var buffer := 175 if sim.time>58. and not workers.is_empty() else 0
-		if side.metal>=R.PRICE[unit]+reserve+buffer and sim.train(team,id,unit)=="":
-			if sea:
-				fleet += 1
+		if side.metal>=mini(side.metal_cap,R.PRICE[unit]+reserve+buffer) and sim.train(team,id,unit)=="":
+			if plant.kind==R.ROBOT_FACTORY:
+				infantry_index += 1
+			elif sea:
+				if unit!=R.DRONE:
+					fleet += 1
 			else:
 				counter += 1
 	if not saving and sim.time>=next_upgrade:
