@@ -140,12 +140,13 @@ class Body:
 	var bay_unit := -1
 	var exit_up := Vector3.ZERO   # nhà máy máy bay: hướng và độ cao của TakeoffExit,
 	var exit_height := 0.         # lớp hiển thị đọc từ model; ZERO = dùng AIR_EXIT
+	var ai_difficulty := -1
 	var level := 1:
 		set(value):
 			if kind==Rules.COMMANDER and value!=level:
 				# Tăng cả máu hiện tại và trần máu, giữ nguyên số HP đã mất.
 				# Dùng chung khi nạp cấp trong trận và đặt thẳng C5 ở bãi tập.
-				var total := Rules.commander_hp(value,titan)
+				var total := Rules.commander_hp(value,titan,ai_difficulty)
 				if hp>0.:
 					hp = clampf(hp+total-maximum,1.,total)
 				maximum = total
@@ -200,6 +201,12 @@ class Body:
 	func training_seconds(unit: int) -> int:
 		var bonus := Rules.TRAINING_REDUCTION*(level-1) if kind in Rules.PLANTS else 0
 		return maxi(1,Rules.SECONDS[unit]-bonus)
+
+	# Đổi dạng hoặc chuyển quyền điều khiển luôn giữ tỉ lệ HP đang có.
+	func refresh_commander_hp() -> void:
+		var ratio := hp/maximum
+		maximum = Rules.commander_hp(level,titan,ai_difficulty)
+		hp = maximum*ratio
 
 	func commander_power() -> float:
 		return Rules.POWER_BASE + (level-1)*Rules.POWER_PER_LEVEL
@@ -297,7 +304,6 @@ var debuff_until := 0.0
 
 func _init(level:=1,map_id:=0,world: Atlas=null,landing: Array=[]) -> void:
 	difficulty = level
-	sides[1].ai = true
 	homes = landing.duplicate() if landing.size()==2 else Rules.HOMES.duplicate()
 	planet = map_id
 	terrain = world if world else load("res://battle/planet%d.res" % planet)
@@ -308,6 +314,7 @@ func _init(level:=1,map_id:=0,world: Atlas=null,landing: Array=[]) -> void:
 			deposits.append(local(team,offset))
 		var base := sides[team]
 		base.commander = _spawn(team,Rules.COMMANDER,homes[team])
+		set_ai(team,team==1)
 		for j in 3:
 			_spawn(team,Rules.DRONE,local(team,Vector2((j-1)*7+(2.5 if j==1 else 0.),-7.6 if j!=1 else -10.)))
 		_spawn(team,0,local(team,Vector2(-5,5.4)))
@@ -1320,9 +1327,7 @@ func _charge(team: int,dt: float) -> void:
 		cmd.guard_until = 0.0
 		cmd.lock_until = 0.0
 		cmd.radius = 4.6 if cmd.titan else 3.5
-		var ratio := cmd.hp/cmd.maximum
-		cmd.maximum = Rules.commander_hp(cmd.level,cmd.titan)
-		cmd.hp = cmd.maximum*ratio
+		cmd.refresh_commander_hp()
 		cmd.guns = Rules.weapon_set(cmd.kind,cmd.level,cmd.titan)
 		cmd.layer = Rules.LAND
 		if cmd.titan and is_player(team):
@@ -1382,6 +1387,12 @@ func level_cost(team: int) -> Array:
 		return cost
 	var off := Rules.AI_LEVEL_DISCOUNT
 	return [cost[0]-Rules.AI_LEVEL_HEADSTART,cost[1]-off,cost[2]-off]
+
+func set_ai(team: int,enabled: bool) -> void:
+	sides[team].ai = enabled
+	var cmd := commander(team)
+	cmd.ai_difficulty = difficulty if enabled else -1
+	cmd.refresh_commander_hp()
 
 func is_player(team: int) -> bool:
 	return team == 0 and not sides[0].ai
@@ -1812,7 +1823,9 @@ func _advance(b: Body,dt: float,charging:=false) -> void:
 	if b.layer!=Rules.AIR:
 		b.near_wall = false
 		dir = _steer(b,dir)
-		if not b.near_wall or b.waypoint>=b.path.size() or b.path[b.waypoint]!=target:
+		# Titan còn có thể bị lính vây, hoặc bật qua lại ở mép vùng né công trình.
+		# Đo tiến độ liên tục, chỉ tìm vật cản khi đã chậm đủ lâu.
+		if (not b.near_wall and not b.titan) or b.waypoint>=b.path.size() or b.path[b.waypoint]!=target:
 			b.jam_time = 0.0
 		else:
 			# Đi vòng hoặc rung tại chỗ vẫn là kẹt nếu không tiến gần điểm kế tiếp.
@@ -1838,7 +1851,7 @@ func _advance(b: Body,dt: float,charging:=false) -> void:
 		surface = terrain.sample(p)
 		if not nav.valid_surface(b.layer,surface):
 			b.blocked += dt
-			if b.blocked>.35 and b.jam_time == 0.0:
+			if b.blocked>.35 and (not b.near_wall or b.jam_time == 0.0):
 				b.replans += 1
 				b.blocked = 0.
 				if b.replans<=2:
@@ -1870,25 +1883,35 @@ func _advance(b: Body,dt: float,charging:=false) -> void:
 	b.slope = surface.z
 
 const JAM_DELAY := 3.5
+const ESCAPE_RADIUS := 48
+const EXIT_RUNWAY := 4.0
 
 # Thử các vòng đồng tâm, ưu tiên lối ra gần nhất về hướng đang đi.
 func _escape_buildings(b: Body,target: Vector3) -> bool:
-	var forward := Sphere.tangent(b.up,target)
-	for distance in range(4,49,2):
-		for i in 16:
+	# Chỉ duyệt quân một lần cho cả lần tìm chỗ đáp, kể cả khi có 1.000 quân.
+	var nearby: Array[Body] = []
+	var obstructed := b.near_wall
+	for other: Body in bodies.values():
+		if other==b or other.riding>=0 or other.hp<=0. or other.layer!=b.layer:
+			continue
+		var gap := b.up.distance_to(other.up)*Sphere.R-b.radius-other.radius
+		if gap<=1.0:
+			obstructed = true
+		if gap<=ESCAPE_RADIUS+EXIT_RUNWAY:
+			nearby.append(other)
+	if not obstructed:
+		return false
+	var forward := Sphere.tangent(b.up,(target-b.up)*Sphere.R)
+	# Không cho Titan nhảy ngược vào khoảng trống giữa các nhà máy rồi kẹt lại.
+	var directions := 7 if b.titan else 16
+	for distance in range(4,ESCAPE_RADIUS+1,2):
+		for i in directions:
 			var angle := ceilf(i*.5)*TAU/16.0 * (-1.0 if i%2 else 1.0)
 			var point := Sphere.point_on_sphere(b.up,forward.rotated(b.up,angle)*distance)
-			if not _free_exit(b,point) or not nav.clear(b.layer,b.up,point):
+			if not _free_exit(b,point,nearby) or not nav.clear(b.layer,b.up,point):
 				continue
-			var ahead := Sphere.point_on_sphere(point,Sphere.tangent(point,target)*minf(4.,Rules.dist(point,target)))
-			if not _free_exit(b,ahead) or not nav.clear(b.layer,point,ahead):
-				continue
-			var crowded := false
-			for other: Body in bodies.values():
-				if other!=b and other.riding<0 and other.layer==b.layer and point.distance_to(other.up)*Sphere.R < b.radius+other.radius:
-					crowded = true
-					break
-			if crowded:
+			var ahead := Sphere.point_on_sphere(point,Sphere.tangent(point,target)*minf(EXIT_RUNWAY,Rules.dist(point,target)))
+			if not _free_exit(b,ahead,nearby if b.titan else []) or not nav.clear(b.layer,point,ahead):
 				continue
 			var route := nav.path(b.layer,point,b.goal,b.approach)
 			if route.is_empty():
@@ -1908,12 +1931,17 @@ func _escape_buildings(b: Body,target: Vector3) -> bool:
 			return true
 	return false
 
-func _free_exit(b: Body,point: Vector3) -> bool:
+func _free_exit(b: Body,point: Vector3,nearby: Array) -> bool:
 	var key := Vector3i((point*(Sphere.R/32.)).floor())
 	if obstacles.has(key):
 		for wall: Body in obstacles[key]:
 			if point.distance_to(wall.up)*Sphere.R < b.radius+wall.radius+1.0:
 				return false
+			if b.titan and wall.kind==Rules.BARRACKS and RobotFactory.hull_blocked(wall.up,wall.forward,point,b.radius):
+				return false
+	for other: Body in nearby:
+		if point.distance_to(other.up)*Sphere.R < b.radius+other.radius:
+			return false
 	return true
 
 # Expand each stationary obstacle into neighbouring cells at indexing time.

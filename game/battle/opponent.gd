@@ -198,7 +198,8 @@ func _command(sim,army: Array) -> void:
 		advance_until = sim.time+18.
 
 func think(sim) -> void:
-	sim.sides[team].ai = true
+	if not sim.sides[team].ai:
+		sim.set_ai(team,true)
 	if sim.time<next_think:
 		return
 	next_think = sim.time+.85

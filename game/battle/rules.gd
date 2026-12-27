@@ -217,9 +217,11 @@ static var NAMES = ["Vanguard Trooper","Skyguard","Earthbreaker","Gemini","Falco
 static var PRICE = [70,80,145,125,100,0,70,75,155,60,180,85,95,175,150,220, 240, 200, 165, 120, 130, 85, 85, 180, 165, 120, 190, 180, 110, 170, 245, 290, 160, 380, 190, 95, 165, 135]
 static var SECONDS = [8,9,15,13,11,0,6,6,10,8,12,9,10,17,14,16, 18, 14, 11, 9, 9, 7, 7, 12, 12, 10, 15, 13, 9, 12, 19, 18, 13, 24, 15, 9, 11, 12]
 static var DRAIN = [10,11,17,15,15,0,8,9,13,9,14,11,12,19,16,14, 15, 14, 10, 9, 9, 6, 6, 12, 11, 11, 16, 16, 12, 15, 21, 20, 13, 25, 16, 11, 13, 13]
-const COMMANDER_BASE_HP := 15000
-const COMMANDER_HP_PER_LEVEL := 1700
-const TITAN_HP := 25000
+const COMMANDER_BASE_HP := 20000
+const TITAN_BASE_HP := 30000
+const COMMANDER_HP_PER_LEVEL := 2000
+const AI_HP_PER_LEVEL := 2500
+const AI_HP_DIFFICULTY_FACTOR := 1.5
 static var HEALTH = [430,270,275,350,195,COMMANDER_BASE_HP,650,720,1350,180,1450,340,305,460,405,980, 1350, 1350, 720, 800, 680, 680, 680, 850, 800, 480, 950, 450, 190, 270, 690, 820, 790, 1550, 510, 360, 1350, 820]
 static var RADIUS = [1.5,1.5,2.02,1.72,2.05,3.5,2.2,2.15,3.55,1.28,4.35,1.88,2.02,2.65,2.38,3, 3.6, 4, 2.4, 2, 2, 2, 2, 2.7, 2.4, 2, 2.2, 2, 1.6, 1.8, 2.6, 3.2, 3, 4.4, 2.1, 1.75, 4.25, 1.95]
 static var HEIGHT = [1.65,1.32,1.42,1.15,4.65,3.0,1.4,2.0,1.85,5.2,1.75,1.05,1.4,1.15,1.3,4, 4, 4, 3, 2, 2, 3, 2, 3, 3, 2, 2, 6, 6, 6, 6, 3, 3, 4, 1, 1.75, 2.75, 1.65]
@@ -329,8 +331,12 @@ static func speed(kind: int) -> float:
 		return 24.
 	return spec(kind).speed*(1.48 if kind<COMMANDER else 1.)
 
-static func commander_hp(level: int,titan: bool) -> float:
-	return TITAN_HP if titan else COMMANDER_BASE_HP+(level-1)*COMMANDER_HP_PER_LEVEL
+static func commander_hp(level: int,titan: bool,ai_difficulty := -1) -> float:
+	# -1 là người chơi. AI Dễ/Vừa/Khó chỉ nhân phần tăng mỗi cấp.
+	var growth := float(COMMANDER_HP_PER_LEVEL)
+	if ai_difficulty >= 0:
+		growth = AI_HP_PER_LEVEL*pow(AI_HP_DIFFICULTY_FACTOR,ai_difficulty)
+	return (TITAN_BASE_HP if titan else COMMANDER_BASE_HP)+(level-1)*growth
 
 static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
 	if kind==MISSILE_PAD:

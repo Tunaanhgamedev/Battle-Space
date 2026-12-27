@@ -138,7 +138,16 @@ Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bư
 | 4 | 200 giây | 450 / 450 | Tầm pháo thường tăng 50% |
 | 5 | 320 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
 
-Dạng trụ bắt đầu với 15.000 HP. Mỗi lần lên cấp cộng 1.700 vào cả HP hiện tại và HP tối đa, đạt trần 21.800 HP ở cấp 5. Titan có 25.000 HP, di chuyển 7 m/s trên đất bằng, tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Hai dạng giữ chung tỷ lệ máu. Tám cặp có tên hồi kỹ năng độc lập. Chọn Titan và nhấn **G** để dùng kỹ năng phụ. Cặp gốc giữ tên lửa cũ và có thêm trường sửa chữa. Nhấp trái để xác nhận điểm ngắm, chuột phải hoặc Esc để hủy.
+Commander bắt đầu với 20.000 HP. Mỗi lần lên cấp cộng cùng một lượng vào HP hiện tại và HP tối đa. Titan mở ở cấp 5 với 30.000 HP gốc cộng cả bốn lần tăng cấp. Mỗi nấc khó hơn nhân phần tăng mỗi cấp của AI với 1,5. Khi đổi dạng hoặc tiếp quản phe xanh từ AI, tỉ lệ máu còn lại được giữ nguyên.
+
+| Điều khiển | HP cộng mỗi cấp | Commander cấp 5 | Titan cấp 5 |
+| --- | ---: | ---: | ---: |
+| Người chơi | 2.000 | 28.000 | 38.000 |
+| AI Dễ | 2.500 | 30.000 | 40.000 |
+| AI Vừa | 3.750 | 35.000 | 45.000 |
+| AI Khó | 5.625 | 42.500 | 52.500 |
+
+Khi có lệnh di chuyển nhưng bị công trình hoặc lính chặn khoảng 3,5 giây, Titan của cả hai phe sẽ tìm chỗ trống phía trước để dịch chuyển và tiếp tục đi. Titan tăng sát thương pháo 50% và bắn tầm ngắn hơn 25%. Tám cặp có tên hồi kỹ năng độc lập. Chọn Titan và nhấn **G** để dùng kỹ năng phụ. Cặp gốc giữ tên lửa cũ và có thêm trường sửa chữa. Nhấp trái để xác nhận điểm ngắm, chuột phải hoặc Esc để hủy.
 
 ## Điều khiển
 

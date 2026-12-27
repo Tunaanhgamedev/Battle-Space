@@ -474,6 +474,8 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 		sun = $Planet/KeyLight
 	view.terrain = atlas
 	state = State.new(board.level,board.planet,atlas,homes)
+	if watch:
+		state.set_ai(0,true)
 	state.sides[0].variant = board.variant
 	state.sides[1].variant = (board.variant+board.planet+1)%R.TITANS.size()
 	board.group.clear()
@@ -524,7 +526,6 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 			launches[team] += 1)
 	observer = null
 	if watch:
-		state.sides[0].ai = true
 		observer = State.Bot.new()
 		observer.start(board.level,0)
 		for i in skip*20:
@@ -986,7 +987,7 @@ func _action(id: String) -> void:
 			_new_game("",true)
 		"control":
 			observer = null
-			state.sides[0].ai = false
+			state.set_ai(0,false)
 			if state.commander(0).titan:
 				state.sides[0].skill.on_transform(state,state.commander(0))
 			board.watching = false
