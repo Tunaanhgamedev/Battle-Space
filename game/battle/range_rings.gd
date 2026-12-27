@@ -43,7 +43,7 @@ func refresh(state, selected: Array, inspected: int = -1, group: Array = [],dock
 		match b.kind:
 			Rules.REPAIR: rings.append([b.up,Rules.SERVICE_RANGE,"repair"])
 			Rules.SHIELD: rings.append([b.up,Rules.SHIELD_RANGE,"shield"])
-			Rules.SILO:
+			Rules.SILO,Rules.MISSILE_PAD:
 				rings.append([b.up,Rules.STRIKE_MIN,"min"])
 				rings.append([b.up,Rules.STRIKE_RANGE,"ground"])
 			_:
@@ -54,7 +54,9 @@ func refresh(state, selected: Array, inspected: int = -1, group: Array = [],dock
 			var r_gun := float(b.guns[channel][0])
 			max_gun = maxf(max_gun,r_gun)
 			rings.append([b.up, r_gun, channel])
-		if b.kind == Rules.RECON and b.vision_range > max_gun:
+		if b.kind==Rules.TACTICAL:
+			rings.append([b.up,Rules.AURA_RADIUS,"repair"])
+		if (b.kind==Rules.RECON or b.mech) and b.vision_range > max_gun:
 			rings.append([b.up, b.vision_range, "vision"])
 		count += 1
 		if count >= MAX_UNITS:
