@@ -11,6 +11,17 @@ var desired := HOME
 var framing := Vector3.ZERO
 var heading := Vector3.ZERO
 var manual_elevation := -1.0
+var shake_left := 0.0
+var shake_span := 0.55
+var shake_amp := 0.0
+var shake_clock := 0.0
+
+func trigger_shake(amp: float, duration := 0.55) -> void:
+	var current := shake_amp * (shake_left / maxf(0.01, shake_span))
+	if amp >= current:
+		shake_amp = amp
+		shake_span = maxf(0.05, duration)
+		shake_left = shake_span
 
 func _init(cam: Camera3D) -> void:
 	camera = cam
@@ -73,7 +84,14 @@ func update(delta: float) -> void:
 			framing = Vector3.ZERO
 	var elevation := deg_to_rad(lerpf(_elevation(),90.0,smoothstep(110,350,distance)))
 	var view := axes.rotated(axes.x,-elevation)
-	camera.global_transform = Transform3D(view, axes.y*(Sim.R + (terrain.sample(axes.y).y if terrain else 0.)) + view.z*distance)
+	var cam_pos: Vector3 = axes.y*(Sim.R + (float(terrain.sample(axes.y).y) if terrain else 0.)) + view.z*distance
+	if shake_left > 0.0:
+		shake_left = maxf(0.0, shake_left - delta)
+		shake_clock += delta * 46.0
+		var decay := pow(shake_left / shake_span, 1.7)
+		var mag := shake_amp * decay
+		cam_pos += (view.x * sin(shake_clock * 1.13) + view.y * cos(shake_clock * 1.71)) * mag
+	camera.global_transform = Transform3D(view, cam_pos)
 
 func pick(pixel: Vector2) -> Vector3:
 	var origin := camera.global_position

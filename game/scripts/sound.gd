@@ -6,6 +6,9 @@ var pool: Array[AudioStreamPlayer] = []
 var index := 0
 
 func _init(root: Node) -> void:
+	# Bộ trộn Dummy không có đầu ra khi mô phỏng nhanh. Xuất phim vẫn cần tiếng.
+	if DisplayServer.get_name()=="headless" and AudioServer.get_driver_name()=="Dummy" and "--write-movie" not in OS.get_cmdline_args():
+		return
 	for i in 10:
 		var voice := AudioStreamPlayer.new()
 		root.add_child(voice)
@@ -41,7 +44,7 @@ func _init(root: Node) -> void:
 		sounds[key] = audio
 
 func cue(key: String) -> void:
-	if not enabled:
+	if not enabled or pool.is_empty():
 		return
 	var voice := pool[index]
 	index = (index+1)%pool.size()
