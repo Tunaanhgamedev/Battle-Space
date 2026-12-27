@@ -12,3 +12,6 @@ __pycache__/
 
 # Blender autosave backups
 *.blend1
+
+# Temporary Windows DLL build locks
+~*.dll
