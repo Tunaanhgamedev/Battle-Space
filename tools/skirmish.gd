@@ -9,6 +9,40 @@ var point := Vector3.UP
 var selected := []
 var opponent := false
 
+# Không đổi điểm chọn hoặc đội quân khi đối số sai. Một lệnh lỗi trong chuỗi
+# không được ngăn các lệnh sau (kể cả quit) chạy.
+func _valid_command(parts: PackedStringArray) -> bool:
+    var op := parts[0]
+    var count := parts.size()-1
+    match op:
+        "team", "ore", "gate", "preview", "build", "repair", "service", "assist", "ammo", "launch", "load", "unload", "upgrade", "cancel":
+            if count!=1 or not parts[1].is_valid_int():
+                return false
+            var id := parts[1].to_int()
+            if op=="ore":
+                return id>=0 and id<sim.deposits.size()
+            return id>=0
+        "train":
+            return count==2 and parts[1].is_valid_int() and parts[2].is_valid_int()
+        "hit":
+            return count==2 and parts[1].is_valid_int() and _number(parts[2]) and parts[2].to_float()>=0.
+        "point":
+            if count==1:
+                return parts[1].is_valid_int() and sim.bodies.has(parts[1].to_int())
+            return count==2 and _number(parts[1]) and _number(parts[2])
+        "time":
+            return count==1 and _number(parts[1]) and parts[1].to_float()>=0.
+        "secondary":
+            return count==0 or (count==1 and parts[1].is_valid_int())
+        "select":
+            for i in range(1,parts.size()):
+                if not parts[i].is_valid_int():
+                    return false
+    return true
+
+func _number(value: String) -> bool:
+    return value.is_valid_float() and is_finite(value.to_float())
+
 func _initialize() -> void:
     var args := OS.get_cmdline_user_args()
     sim = State.new(1,clampi(int(args[0]),0,3) if not args.is_empty() else 0)
@@ -21,12 +55,20 @@ func _initialize() -> void:
     while true:
         var line: String = commands[cursor] if cursor<commands.size() else OS.read_string_from_stdin()
         cursor += 1
-        if line.is_empty() or line.strip_edges()=="quit":
+        if line.is_empty() and cursor>commands.size():
             break
-        var parts := line.strip_edges().split(" ",false)
+        line = line.strip_edges()
+        if line=="quit":
+            break
+        if line.is_empty():
+            continue
+        var parts := line.split(" ",false)
+        if not _valid_command(parts):
+            print("Lệnh không hợp lệ: ",line)
+            continue
         var op := parts[0]
         var arg := parts[1].to_float() if parts.size()>1 else 0.
-        var id := int(arg)
+        var id := parts[1].to_int() if parts.size()>1 else 0
         var base := sim.sides[team]
         var c := sim.commander(team)
         match op:
