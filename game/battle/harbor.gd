@@ -120,11 +120,21 @@ func _turning_room(p: Vector3,dir: Vector3) -> bool:
 	return false
 
 func site(sim,cursor: Vector3) -> Dictionary:
-	var p := terrain.shore_point(cursor,SHORE_SEARCH_RADIUS)
-	var info := {"point":cursor,"forward":S.tangent(cursor,Vector3.BACK),"ore":-1,"error":FAR}
-	if p.is_zero_approx():
-		return info
-	info.point = p
+	var points := terrain.shore_candidates(cursor,SHORE_SEARCH_RADIUS)
+	if points.is_empty():
+		return {"point":cursor,"forward":S.tangent(cursor,Vector3.BACK),"ore":-1,"error":FAR}
+	var first := _site_at(sim,points[0])
+	if first.error=="":
+		return first
+	# Thử các đoạn bờ lân cận theo khoảng cách. Nếu đều hỏng, báo lỗi của điểm gần nhất.
+	for i in range(1,points.size()):
+		var candidate := _site_at(sim,points[i])
+		if candidate.error=="":
+			return candidate
+	return first
+
+func _site_at(sim,p: Vector3) -> Dictionary:
+	var info := {"point":p,"ore":-1,"error":""}
 	var normal := _normal(p)
 	info.forward = normal
 	for id in yards:
@@ -133,6 +143,9 @@ func site(sim,cursor: Vector3) -> Dictionary:
 			return info
 	if reserved(sim,p,R.RADIUS[R.DOCK]):
 		info.error = BLOCKED
+		return info
+	if sim.occupied(p,R.RADIUS[R.DOCK]) or sim._ramp_reserved(p,R.RADIUS[R.DOCK]) or sim.nearest_ore(p)>=0:
+		info.error = "Bờ bị công trình, lối xuất quân hoặc vỉa quặng chắn."
 		return info
 	var best := -INF
 	var foundation := false
@@ -190,7 +203,7 @@ func _choose(sim,candidates: Array,ocean_first: bool) -> Dictionary:
 	candidates.sort_custom(func(a,b): return a[0]<b[0])
 	var fallback := {}
 	for entry in candidates:
-		var check := site(sim,entry[1])
+		var check := _site_at(sim,entry[1])
 		if check.error!="" or sim.occupied(check.point,R.RADIUS[R.DOCK]) or sim.nearest_ore(check.point)>=0:
 			continue
 		if ocean_first:
