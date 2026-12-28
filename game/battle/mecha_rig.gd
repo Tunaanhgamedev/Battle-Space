@@ -32,7 +32,7 @@ func _init(kind: int,level: int,parent: Node3D,paint_color: Color) -> void:
 		if "Muzzle" in String(part.name):
 			ports[String(part.name)] = part
 	for name in player.get_animation_list():
-		if not name.begins_with("fire_"):
+		if not name.begins_with("fire_") and name!="ram_attack":
 			continue
 		var a := player.get_animation(name)
 		var tracks := []
@@ -41,37 +41,51 @@ func _init(kind: int,level: int,parent: Node3D,paint_color: Color) -> void:
 				continue
 			var part := player.get_node(player.root_node).get_node_or_null(a.track_get_path(i)) as Node3D
 			if part and rest.has(part) and not String(part.name).begins_with("Hip"):
+				# Các track này là nhịp thở/chuyển động nền, không phải giật nòng.
+				if part==yaw or part==pitch or part.name in [&"Pelvis",&"RadarDish"]:
+					continue
+				if kind==R.GUNNER and name=="fire_air" and not String(part.name).begins_with("Missile"):
+					continue
+				if kind==R.HEXAPOD and name=="fire_ground" and part.name==&"RoofSlide":
+					actions.coax = [a,[[part,i]]]
+					continue
 				tracks.append([part,i])
 		actions[name] = [a,tracks]
 
 static func scale_for(kind: int) -> float:
 	return 1.22 if kind in R.WALKERS else (1. if kind in [R.SIEGE,R.HOVERTANK] else .86)
 
+func _brace_track(tag: String,_bank: String) -> bool:
+	return tag.begins_with("Arm") or tag.begins_with("MissileMount") or tag.begins_with("Spade") or tag=="DozerBlade"
+
 func place(sim,b,fraction: float) -> void:
+	controller.clear_layers()
 	var m = b.mech
 	var now: float = sim.time+.05*fraction
 	var base := root.get_parent() as Node3D
 	var p: Vector3 = b.up
-	if m.step>0. and b.moving:
+	if m.step>0. and b.walking():
 		p = m.previous.slerp(b.up,fraction)
 	base.transform = Transform3D(S.frame(p,b.forward),p*(S.R+b.altitude))
 	for part: Node3D in last_pose:
 		part.transform = last_pose[part]
 	last_pose.clear()
 	var dist: float = m.stride-m.step*(1.-fraction)
-	var moving: bool = b.moving and m.step>.0001
+	var moving: bool = b.walking() and m.step>.0001
 	var action := walk if moving else idle
 	var at := fposmod(dist/(float(STRIDES.get(b.kind,.86))*size),1.) if moving else fposmod(now,2.)
-	if b.kind==R.SCOUT and m.kneel>0. and not moving:
+	if m.kneel>0. and not moving:
 		action = "deploy" if m.deploying else "fold"
 		at = 1.5*(m.kneel if m.deploying else 1.-m.kneel)
 	if player.has_animation(action):
 		if action!=current:
 			for part: Node3D in rest:
 				part.transform = rest[part]
-			player.play(action)
 			current = action
-		player.seek(at,true)
+		controller.sample(action,at)
+		if moving and m.kneel>0. and not m.deploying:
+			# Thu bộ gá khi rời tư thế ngắm, chân vẫn theo quãng đường.
+			controller.overlay("fold","stance",1.5*(1.-m.kneel),_brace_track)
 	var target = sim.bodies.get(m.aim)
 	if target and target.riding<0 and yaw:
 		last_pose[yaw] = yaw.transform
@@ -89,6 +103,7 @@ func place(sim,b,fraction: float) -> void:
 		var age: float = now-m.actions[name]
 		if age<0. or age>=anim.length:
 			continue
+		controller.state = Anim.FIRING
 		for entry in actions[name][1]:
 			var part: Node3D = entry[0]
 			var i: int = entry[1]

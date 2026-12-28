@@ -45,6 +45,9 @@ func _shot(id: int,channel: String,target: int,seconds: float) -> void:
 	audio.cue("air" if channel.begins_with("missile") else "ground")
 
 func update(dt: float,selected: Array,inspected: int,speed: float,ahead:=0.) -> void:
+	for launch in state.takeoffs:
+		if models.has(launch[0]):
+			models[launch[0]].taking_off = true
 	super.update(dt,selected,inspected,speed,ahead)
 	var swaps := 0
 	for id in walkers:
@@ -59,12 +62,12 @@ func update(dt: float,selected: Array,inspected: int,speed: float,ahead:=0.) -> 
 		walker.update(dt,b,shown,selected.has(id) or id==inspected)
 	for id in hangars:
 		var hangar = hangars[id]
-		hangar.update(dt,state.bodies[id],hangar.root.is_visible_in_tree(),state.time)
+		hangar.update(state.bodies[id],hangar.root.is_visible_in_tree(),state.time,speed)
 	_takeoff(dt)
 	for id in factories:
 		var factory = factories[id]
 		var shown: bool = factory.root.is_visible_in_tree()
-		factory.update(dt,state.bodies[id],shown)
+		factory.update(dt,state.bodies[id],shown,speed)
 
 # Đơn vị vừa cất cánh bắt đầu đúng độ cao TakeoffExit rồi về độ cao bay.
 # Chỉ cộng thêm độ lệch lên vị trí mà lớp hiển thị gốc đã đặt.
@@ -87,4 +90,5 @@ func _takeoff(dt: float) -> void:
 		entry.written = entry.base+(entry.height-R.HEIGHT[unit.kind])*left
 		node.position = node.position.normalized()*entry.written
 		if left<=0.:
+			models[id].erase("taking_off")
 			rising.erase(id)

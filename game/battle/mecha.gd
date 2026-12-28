@@ -36,14 +36,18 @@ func interrupt() -> void:
 	step = 0.
 	actions.clear()
 
-func walk(b: State.Body,from: Vector3,dt: float) -> void:
+func has_stance() -> bool:
+	return kind in [R.SCOUT,R.GUNNER,R.SIEGE,R.SIEGE_WALKER,R.HEXAPOD]
+
+func walk(sim: State,b: State.Body,from: Vector3,dt: float) -> void:
 	previous = from
 	step = 0. if from==b.up else R.dist(from,b.up)
 	if step>dt*30.:
 		step = 0.
 	stride += step
-	if kind==R.SCOUT:
-		deploying = not b.moving and not b.locks.is_empty()
+	if kneel>0. or (b.mode==R.FOCUS and has_stance()):
+		var focus: State.Body = sim.bodies.get(b.focus)
+		deploying = b.mode==R.FOCUS and not b.walking() and b.can_target(focus) and R.dist(b.up,focus.up)<=b.guns[focus.channel()][0]
 		kneel = move_toward(kneel,1. if deploying else 0.,dt/1.5)
 
 func _target(sim: State,b: State.Body,channel: String) -> State.Body:
@@ -65,8 +69,9 @@ func _shoot(sim: State,b: State.Body,target: State.Body,gun: Array,muzzle: Strin
 				sim.time,b.id,key,target.id,target.kind,R.dist(b.up,target.up),power,b.tactical_buff])
 			sim.logged_weapons[key] += 1
 	port = muzzle
-	actions[animation] = sim.time
-	sim.fired.emit(b.id,target.channel(),target.id,span)
+	actions["coax" if muzzle=="CoaxMuzzle" else animation] = sim.time
+	if b.shot_visible or b.lock_until>sim.time:
+		sim.fired.emit(b.id,target.channel(),target.id,span)
 
 func _pair(sim: State,b: State.Body,target: State.Body,gun: Array,ports: Array,animation: String,missile:=false) -> void:
 	for muzzle in ports:

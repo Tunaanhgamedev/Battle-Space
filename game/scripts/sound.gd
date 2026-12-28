@@ -4,6 +4,7 @@ var enabled := true
 var sounds := {}
 var pool: Array[AudioStreamPlayer] = []
 var index := 0
+var cue_frames := {}
 
 func _init(root: Node) -> void:
 	# Bộ trộn Dummy không có đầu ra khi mô phỏng nhanh. Xuất phim vẫn cần tiếng.
@@ -46,9 +47,18 @@ func _init(root: Node) -> void:
 func cue(key: String) -> void:
 	if not enabled or pool.is_empty():
 		return
+	# Nhiều nòng có thể khai hỏa cùng khung. Một mẫu âm trùng thời điểm
+	# chỉ cần một giọng, tránh cắt và tạo lại hàng chục playback trong bộ trộn.
+	var frame := Engine.get_process_frames()
+	if cue_frames.get(key,-1)==frame:
+		return
+	cue_frames[key] = frame
 	var voice := pool[index]
 	index = (index+1)%pool.size()
-	voice.stream = sounds[key]
+	if voice.playing:
+		voice.stop()
+	if voice.stream!=sounds[key]:
+		voice.stream = sounds[key]
 	voice.volume_db = -10 if key!="hit" else -17
 	voice.play()
 

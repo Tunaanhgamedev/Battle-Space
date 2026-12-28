@@ -22,6 +22,8 @@ var planet := 0
 var secondary_aim := false
 var lock_id := -1
 var tactical_aim := false
+var launch_slot := -1
+var landing_ship := -1
 var aiming := false:
 	set(value):
 		if not value and aiming and launcher >= 0 and state != null:
@@ -29,6 +31,8 @@ var aiming := false:
 			launcher = -1
 		aiming = value
 		if not value:
+			launch_slot = -1
+			landing_ship = -1
 			tactical_aim = false
 			secondary_aim = false
 			lock_id = -1
@@ -66,8 +70,8 @@ func scroll_cards(step: int) -> void:
 	var pages := ceili(lineup().size()/6.) if show_units else ceili(R.BUILD.size()/4.)
 	offsets[int(show_units)] = posmod(offsets[int(show_units)]+step,pages)
 
-func missile_zone() -> bool:
-	return aiming and not secondary_aim and not tactical_aim and (launcher >= 0 or state.sides[0].variant == R.CLASSIC)
+func aiming_classic_missile() -> bool:
+	return aiming and launcher<0 and landing_ship<0 and not secondary_aim and not tactical_aim and state.sides[0].variant==R.CLASSIC
 
 func aiming_body() -> State.Body:
 	return state.bodies.get(launcher,state.commander(0))
@@ -109,6 +113,12 @@ func _ready() -> void:
 	if ResourceLoader.exists(AIR_ICON):
 		portraits[R.AIRBASE] = load(AIR_ICON)
 	portraits[R.MISSILE_PAD] = load("res://assets/portraits/missile_pad.png")
+	for code in State.Installation.TYPES:
+		var icon := "res://assets/portraits/%s.png" % State.Installation.TYPES[code]
+		if ResourceLoader.exists(icon):
+			portraits[code] = load(icon)
+	for kind in R.FLEET:
+		portraits[kind] = load("res://assets/portraits/%s.png" % R.spec(kind).id)
 
 func selected_burrowers() -> Array[State.Body]:
 	var list: Array[State.Body] = []
@@ -142,9 +152,10 @@ func _start_menu() -> void:
 		_tiny_button("level"+str(i),Rect2(o+Vector2(36+i*141,350),Vector2(130,49)),R.LEVELS[i],level==i,18)
 	_label("Đợt tiến công đầu tiên sau khoảng %d giây." % R.FIRST_WAVE[level],o+Vector2(36,433),16,SUB)
 	_tiny_button("start",Rect2(o+Vector2(36,471),Vector2(412,66)),"BẮT ĐẦU CỐT TRUYỆN",true,21)
-	_tiny_button("guide",Rect2(o+Vector2(36,555),Vector2(142,48)),"Hướng dẫn")
-	_tiny_button("watch",Rect2(o+Vector2(188,555),Vector2(134,48)),"Xem AI đấu")
-	_tiny_button("range",Rect2(o+Vector2(332,555),Vector2(116,48)),"Sân tập")
+	_tiny_button("guide",Rect2(o+Vector2(36,555),Vector2(102,48)),"Hướng dẫn",false,14)
+	_tiny_button("watch",Rect2(o+Vector2(144,555),Vector2(102,48)),"Xem AI đấu",false,14)
+	_tiny_button("range",Rect2(o+Vector2(252,555),Vector2(90,48)),"Sân tập",false,14)
+	_tiny_button("arsenal",Rect2(o+Vector2(348,555),Vector2(100,48)),"Kho mẫu",false,14)
 	_label("1 ĐẤU 1      /      NGOẠI TUYẾN      /      480 VỈA QUẶNG",o+Vector2(242,634),13,SUB,true,1)
 	var panel := Vector2(size.x-401,35)
 	var show_pair := reference and paired.has(variant)
@@ -179,6 +190,12 @@ func _start_menu() -> void:
 func _tiny_button(id: String,rect: Rect2,text: String,active:=false,px:=16,shortage:=false) -> void:
 	_button(id,rect,active and not shortage)
 	_label(text,rect.get_center()+Vector2(0,px*.33),px,RED if shortage else (INK if active else PAPER),true,1)
+
+func _missile_price(center: Vector2,power:=R.MISSILE_POWER) -> void:
+	var side := state.sides[0]
+	_label("%d KL" % R.MISSILE_METAL,center+Vector2(-41,5),14,RED if side.metal<R.MISSILE_METAL else GOLD,true,1)
+	_label("·",center+Vector2(0,5),14,SUB,true,1)
+	_label("%d Đ" % power,center+Vector2(41,5),14,RED if side.power<power else CYAN,true,1)
 
 func _draw() -> void:
 	if not state:
@@ -489,7 +506,10 @@ func _zones() -> void:
 		if k:
 			State.Ground.secondary_preview(self,k,state.commander(0),aim,state.bodies.get(lock_id))
 		return
-	if aiming:
+	if landing_ship>=0:
+		if not aim.is_zero_approx():
+			_zone(aim,4.,CYAN)
+	elif aiming:
 		var cmd := aiming_body()
 		var skill := state.tactical(0) if tactical_aim else state.primary(0)
 		if not cmd or (launcher<0 and not skill):
@@ -497,16 +517,16 @@ func _zones() -> void:
 		if launcher<0 and skill is State.Forms:
 			State.Ground.preview(self,skill,cmd.up,aim,R)
 		else:
-			var reach := skill.reach if launcher < 0 else float(R.STRIKE_RANGE)
-			var minimum := skill.minimum if launcher < 0 else float(R.STRIKE_MIN)
-			var radius := skill.radius if launcher < 0 else (State.MissilePad.ICBM_RADIUS if cmd.kind == R.MISSILE_PAD else float(R.BLAST))
+			var reach := skill.reach if launcher < 0 else 0.
+			var minimum := skill.minimum if launcher < 0 else R.MISSILE_MIN
+			var radius := skill.radius if launcher < 0 else (State.MissilePad.ICBM_RADIUS if cmd.kind in [R.MISSILE_PAD,R.CRUISER] else float(R.BLAST))
 			if reach > 0:
 				_zone(cmd.up,reach,CYAN)
-			if minimum > 0 and not missile_zone():
+			if minimum > 0 and not aiming_classic_missile():
 				_zone(cmd.up,minimum,RED)
 			if not aim.is_zero_approx():
 				var d := R.dist(cmd.up,aim)
-				var invalid := d < minimum or (reach > 0 and d > reach+.05)
+				var invalid := not R.missile_target_error(cmd.up,aim).is_empty() if launcher>=0 else (d < minimum or (reach > 0 and d > reach+.05))
 				if radius > 0:
 					_zone(aim,radius,RED if invalid else GOLD)
 				var limit := " / %d m" % roundi(reach) if reach > 0 else ""
@@ -652,17 +672,27 @@ func _draw_units(viewport: Rect2,dense: bool,strategic: bool) -> void:
 		for uid in group:
 			highlighted[uid] = true
 	var limit := pow(view.distance*1.75+32.,2.)
+	var frame_id := Engine.get_process_frames()
+	var shared_projection := dense and not strategic and size==camera.get_viewport().get_visible_rect().size
 	for id in state.bodies:
 		var b: State.Body = state.bodies[id]
 		if dense and view.distance<300. and b.up.distance_squared_to(view.axes.y)*Sim.R*Sim.R>limit:
 			continue
 		var pos := b.center()
-		if b.riding>=0:
+		if (b.hidden and b.team!=0) or b.riding>=0:
 			continue
-		var local := axes*(pos-origin)
-		if local.z>=-.01:
-			continue
-		var p := half-Vector2(local.x,-local.y)*(focal/local.z)
+		var local: Vector3
+		var p: Vector2
+		if shared_projection and b.projected_frame==frame_id:
+			local = b.projected
+			if local.z>=-.01:
+				continue
+			p = Vector2(local.x,local.y)
+		else:
+			local = axes*(pos-origin)
+			if local.z>=-.01:
+				continue
+			p = half-Vector2(local.x,-local.y)*(focal/local.z)
 		if not viewport.has_point(p):
 			continue
 		# local.z đã loại điểm sau camera. Kiểm tra phần khuất sau hành tinh.
@@ -676,6 +706,8 @@ func _draw_units(viewport: Rect2,dense: bool,strategic: bool) -> void:
 			_label("ẤN KÝ · %ds" % ceili(b.marked-state.time),p-Vector2(0,29),13,CYAN,true,1)
 		var active: bool = id==inspected or (highlighted.has(id) if dense else (selected.has(id) or group.has(id)))
 		var color := RED if b.team else (CYAN if active else BLUE)
+		if b.kind==R.SUB and b.platform.dive and not b.hidden:
+			draw_arc(p,12.+fmod(state.time,1.)*17.,0.,TAU,28,GOLD,2.,true)
 		var cmd := b.kind==R.COMMANDER
 		if view.distance>72:
 			if cmd or b.structure:
@@ -712,7 +744,7 @@ func _draw_units(viewport: Rect2,dense: bool,strategic: bool) -> void:
 		var mining_burrow := b.burrow!=null and b.burrow.anchored()
 		if not active and not mining_burrow and b.mobile() and not cmd and b.team==0 and b.hp>=b.maximum and b.under_fire<state.time:
 			continue
-		var w := 110 if cmd else (64 if R.building(b.kind) else 39)
+		var w := 110 if cmd or b.kind==R.CARRIER else (74 if b.radius>=8. or b.structure else 39)
 		var bar := Vector2(p.x-w*.5,p.y-maxf(13.,rad)-10)
 		draw_rect(Rect2(bar-Vector2(2,2),Vector2(w+4,9)),INK)
 		draw_rect(Rect2(bar,Vector2(w*b.hp/b.maximum,5)),color)
@@ -744,7 +776,7 @@ func _draw_units(viewport: Rect2,dense: bool,strategic: bool) -> void:
 			label = "%s  %d%%" % [R.NAMES[b.jobs.front()],int(100*b.progress)]
 		elif b.kind in [R.MINE,R.POWER,R.FACTORY,R.DOCK,R.BARRACKS] and (active or b.level>1):
 			label = "%s · C%d" % [R.NAMES[b.kind],b.level]
-		elif R.building(b.kind) and active:
+		elif b.structure and active:
 			label = R.NAMES[b.kind]
 		if label!="":
 			var length := bold.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+15
@@ -819,10 +851,17 @@ func _hint() -> String:
 			if target:
 				var task := "Phụ xây" if not target.complete() else ("Phụ nâng cấp" if target.upgrading else "Sửa")
 				job = "%s %s" % [task,R.NAMES[target.kind]]
-			return job+"  •  Nhấp phải vào mục tiêu trong 38 m để đổi việc"
+			return job+"  •  Nhấp phải vào mục tiêu trong 22 m để đổi việc"
 	if not group.is_empty():
 		return "U  •  Nâng các công trình đủ tiền theo thứ tự xây dựng"
+	if landing_ship>=0:
+		return "Chọn bãi đổ bộ gần bờ biển  •  Chuột phải hoặc Esc để hủy"
+	if aiming and launcher>=0:
+		var source := "Hầm %d" % (launch_slot+1) if launch_slot>=0 else "Tên lửa"
+		return source+"  •  Chọn mục tiêu cách hơn %d m  •  Chuột phải hoặc Esc để hủy" % R.MISSILE_MIN
 	if selected.size()==1 and state.bodies.has(selected[0]) and state.bodies[selected[0]].seats()>0:
+		if state.bodies[selected[0]].kind==R.FERRY:
+			return "Nhấp phải lên tàu khi đã chọn lính gần bờ  •  [U] Chọn bãi đổ bộ"
 		return "Chọn lính bộ rồi nhấp phải vào xe hoặc tàu trong 16 m để lên phương tiện"
 	if not watching and not aiming and placing<0 and not selected_burrowers().is_empty():
 		return "Robot khoan ngầm  •  Nhấp phải vỉa quặng trống để đào (+%.1f KL/s)  •  [J] Tự đào  •  +35%% dame công trình/tăng" % R.BURROWER_RATE
@@ -833,9 +872,9 @@ func _hint() -> String:
 			return state.secondary(0).title+"   •   Nhấp trái xác nhận   •   Chuột phải hoặc Esc để hủy"
 		if tactical_aim and selected_power():
 			return selected_power().title+"   •   Nhấp trái xác nhận   •   Chuột phải hoặc Esc để hủy"
-		if not missile_zone():
+		if not aiming_classic_missile():
 			return state.primary(0).title + "    •    Chọn mục tiêu    •    Chuột phải hoặc Esc để hủy"
-		return "Chọn điểm phóng trong tầm " + R.STRIKE_TEXT + "    •    Chuột phải hoặc Esc để hủy"
+		return "Classic  •  Chọn mục tiêu cách "+R.CLASSIC_STRIKE_TEXT+"  •  Chuột phải hoặc Esc để hủy"
 	if state.can_rescue(0):
 		return "Mất đội xây dựng    •    Chọn Cứu trợ drone dưới thông tin Commander"
 	if state.drones(0).is_empty():
@@ -895,7 +934,11 @@ func _bottom() -> void:
 		var rect := Rect2(p,Vector2(width-5,85))
 		var hot := rect.has_point(pointer)
 		var chosen := placing==kind
-		buttons[("unit" if show_units else "site")+str(kind)] = rect
+		var blocked := ""
+		if show_units and plant_ready(plant) and plant.kind==R.DOCK:
+			blocked = state.harbor.restriction(plant,kind)
+		if blocked.is_empty():
+			buttons[("unit" if show_units else "site")+str(kind)] = rect
 		_panel(rect,Color("16394e") if hot or chosen else BG,CYAN if hot or chosen else BORDER,7)
 		var label := R.NAMES[kind] as String
 		var role := ""
@@ -948,6 +991,13 @@ func _bottom() -> void:
 			var price_width := bold.get_string_size(price,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
 			_label("  ·  %ds" % seconds,p+Vector2(63+price_width,45),13,GOLD,true)
 			_label((["Q","W","E","R"][i]+"   " if current==0 else "")+role,p+Vector2(10,75),12,CYAN,true)
+		if not blocked.is_empty():
+			draw_rect(rect,Color("061423bb"))
+			_label("Biển quá hẹp",p+Vector2((width-5.)*.5,49),13,RED,true,1)
+			if hot:
+				tip = [blocked]
+				tip_colors = [RED]
+			continue
 		if low_power:
 			_label("−%d Đ/s" % R.DRAIN[kind],p+(Vector2(47,53) if show_units else Vector2(63,60)),12,RED,true)
 		if hot:
@@ -962,9 +1012,21 @@ func _bottom() -> void:
 			elif kind==R.BURROWER:
 				tip.append("Đào +%.1f KL/s · Khoan %.1f m (+35%% công trình/tăng)" % [R.BURROWER_RATE,R.BURROWER_REACH])
 				tip_colors.append(CYAN)
-			elif kind==R.MISSILE_PAD:
-				tip.append("Nổ lan %d m · Tầm %s" % [roundi(State.MissilePad.ICBM_RADIUS),R.STRIKE_TEXT])
+			elif kind in R.LAUNCHERS or kind in [R.MISSILE_PAD,R.CRUISER]:
+				var blast := R.BLAST if kind in R.LAUNCHERS else State.MissilePad.ICBM_RADIUS
+				tip.append("Tầm phóng > %d m · Nổ lan %d m" % [R.MISSILE_MIN,blast])
 				tip_colors.append(CYAN)
+	if tip.is_empty() and item and item.complete() and not item.demolishing:
+		if item.kind in [R.MISSILEWORKS,R.MISSILE_PAD]:
+			var is_shop := item.kind==R.MISSILEWORKS
+			var power := R.factory_missile_power(item.level) if is_shop else R.MISSILE_POWER
+			var seconds := R.factory_missile_seconds(item.level) if is_shop else R.missile_seconds(item.level)
+			tip = ["Chế tạo C%d · %ds/quả" % [item.level,seconds],"%d KL" % R.MISSILE_METAL,"%d điện" % power]
+			tip_colors = [PAPER,RED if side.metal<R.MISSILE_METAL else GOLD,RED if side.power<power else CYAN]
+		if item.kind in R.LAUNCHERS or item.kind==R.MISSILE_PAD:
+			var bonus := R.launcher_bonus(item.level)
+			tip.append("Sát thương C%d · %d lên quân · %d lên công trình" % [item.level,R.MISSILE_DAMAGE+bonus,R.MISSILE_STRUCTURE_DAMAGE+bonus])
+			tip_colors.append(PAPER)
 	if not tip.is_empty():
 		var rect := Rect2(line+Vector2(0,-96),Vector2(833,34))
 		_panel(rect,BG,CYAN)
@@ -985,6 +1047,8 @@ func _bottom() -> void:
 	_label("%d/%d" % [current+1,pages],line+Vector2(815,76),11,CYAN,true,1)
 	var chosen_body: State.Body = state.bodies.get(selected[0]) if selected.size()==1 else null
 	var ctx: State.Body = item if item else chosen_body
+	if not show_units and chosen_body and chosen_body.kind in [R.FERRY,R.CRUISER,R.SUB]:
+		ctx = chosen_body
 	var burrow_sel := selected_burrowers()
 	if not item and not burrow_sel.is_empty() and not watching:
 		var any_auto := false
@@ -995,7 +1059,32 @@ func _bottom() -> void:
 		_tiny_button("automine",Rect2(o+Vector2(0,-99),Vector2(172,43)),"[J] Tự đào: BẬT" if any_auto else "[J] Tự đào quặng",any_auto,14)
 	elif ctx and ctx.team==0 and ctx.complete() and not watching and not ctx.demolishing:
 		var action := Rect2(o+Vector2(0,-99),Vector2(172,43))
-		if ctx.kind==R.MISSILE_PAD and ctx.pad:
+		if ctx.kind==R.SUB:
+			var diving := ctx.platform.dive
+			_tiny_button("dive",action,"[D] Nổi lên" if diving else "[D] Lặn",diving,15)
+			if diving:
+				_label("Đã bị phát hiện" if not ctx.hidden else "Đang ẩn mình",action.position+Vector2(86,-9),14,GOLD if not ctx.hidden else CYAN,true,1)
+		elif ctx.kind==R.CRUISER:
+			var rack := ctx.platform
+			_tiny_button("radar",action,"[R] Radar ×2" if rack.radar else "[R] Bật radar",rack.radar,14)
+			for slot in 4:
+				var box := Rect2(o+Vector2((slot%2)*88,-195+floori(slot/2.)*48),Vector2(84,43))
+				var ready: bool = rack.slots[slot] and rack.slot<0 and rack.reload_slot<0
+				var caption := "[%d] %s" % [slot+1,"Phóng" if ready else ("Chờ" if rack.slots[slot] else "Trống")]
+				_tiny_button("tube"+str(slot),box,caption,launcher==ctx.id and launch_slot==slot,13)
+			var status := "Dự trữ %d/4" % rack.reserve
+			if rack.slot>=0:
+				status += " · Phóng"
+			elif rack.reload_slot>=0:
+				status += " · Nạp"
+			elif rack.production_duration>0.:
+				status += " · Còn %ds" % ceili(rack.production_duration-rack.production)
+			elif rack.reserve<4 or rack.slots.has(false):
+				status += " · %ds/quả" % rack.next_build_time()
+				_panel(Rect2(o+Vector2(0,-245),Vector2(172,24)),BG)
+				_missile_price(o+Vector2(86,-233))
+			_label(status,o+Vector2(86,-204),14,CYAN,true,1)
+		elif ctx.kind==R.MISSILE_PAD and ctx.pad:
 			var pad := ctx.pad
 			if pad.state==State.MissilePad.READY:
 				var pad_aim := aiming and launcher==ctx.id
@@ -1006,22 +1095,27 @@ func _bottom() -> void:
 				_tiny_button("pad_busy",action,"Đang khai hỏa...",false,14)
 			elif pad.state==State.MissilePad.RELOADING:
 				_tiny_button("pad_busy",action,"Đang đóng bệ...",false,14)
+			elif side.ammo>0:
+				_tiny_button("pad_produce",action,"Nạp từ kho",true,14)
 			else:
-				var need_m := roundi(State.MissilePad.ICBM_METAL)
-				var need_p := roundi(State.MissilePad.ICBM_POWER)
-				_tiny_button("pad_produce",action,"Nạp TL · %d KL %d Đ" % [need_m,need_p],false,13,side.metal<need_m or side.power<need_p)
+				_button("pad_produce",action)
+				_missile_price(action.get_center())
 		elif ctx.kind==R.MISSILEWORKS:
-			var text := "Đạn · %d KL %d Đ" % [R.MISSILE_METAL,R.MISSILE_POWER]
 			if ctx.fabricating:
-				text = "Chế tạo %d%% · +1" % int(ctx.progress*100)
+				_tiny_button("fabricate",action,"Chế tạo %d%% · +1" % int(ctx.progress*100),true,14)
 			elif ctx.rollout>=0.:
-				text = "Đang ra lò · +1"
-			_tiny_button("fabricate",action,text,ctx.fabricating,14,not ctx.fabricating and (side.metal<R.MISSILE_METAL or side.power<R.MISSILE_POWER))
+				_tiny_button("fabricate",action,"Đang ra lò · +1",false,14)
+			else:
+				_button("fabricate",action)
+				_missile_price(action.get_center(),R.factory_missile_power(ctx.level))
 			_tiny_button("autofab",Rect2(o+Vector2(0,-146),Vector2(172,43)),"Tự động "+("Bật" if ctx.auto_missile else "Tắt"),ctx.auto_missile,14)
 		elif ctx.kind in R.LAUNCHERS:
 			_tiny_button("salvo",action,"Phóng · %d/%d" % [side.ammo,side.slots] if ctx.missile<=state.time else "Hồi %ds" % ceili(ctx.missile-state.time),aiming and launcher>=0,14)
 		elif ctx.seats()>0:
-			_tiny_button("unload",action,"Thả quân · %d/%d" % [ctx.cargo.size(),ctx.seats()],false,14)
+			var caption := "Thả quân · %d/%d" % [ctx.cargo.size(),ctx.seats()]
+			if ctx.kind==R.FERRY:
+				caption = "[U] Đổ bộ · %d/16" % ctx.platform.loaded_weight
+			_tiny_button("unload",action,caption,landing_ship==ctx.id,14)
 	var bottom := line+Vector2(0,89)
 	_panel(Rect2(bottom,Vector2(833,34)),BG)
 	var label := "Drone đang chờ lệnh"
@@ -1046,7 +1140,7 @@ func _bottom() -> void:
 				label += "Tháo dỡ %d%%" % int(item.demolish_progress*100)
 			elif item.upgrading:
 				label += "Tạm dừng · nâng %d%%" % int(item.upgrade_progress*100)
-			elif item.kind==R.AIRBASE and item.bay_phase>0:
+			elif item.kind in [R.AIRBASE,R.CARRIER] and item.bay_phase>0:
 				label += "Đang cất cánh · %d/8" % item.jobs.size()
 			elif item.jobs.is_empty():
 				label += "Hàng đợi trống"
@@ -1054,7 +1148,7 @@ func _bottom() -> void:
 				label += "%s %d%% · %d/8" % [R.NAMES[item.jobs[0]],int(item.progress*100),item.jobs.size()]
 			can_cancel = item.demolishing or item.upgrading or not item.jobs.is_empty()
 			# Máy bay đang lăn trên đường băng thì không còn gì để hủy.
-			if item.kind==R.AIRBASE and item.bay_phase==1 and item.jobs.size()==1 and not item.upgrading:
+			if item.kind in [R.AIRBASE,R.CARRIER] and item.bay_phase==1 and item.jobs.size()==1 and not item.upgrading:
 				can_cancel = false
 			var cost := state.upgrade_cost(item)
 			if cost>0:
@@ -1102,7 +1196,7 @@ func _bottom() -> void:
 		if pad.state==State.MissilePad.PRODUCING:
 			draw_rect(Rect2(bottom+Vector2(4,28),Vector2(360,4)),BORDER)
 			draw_rect(Rect2(bottom+Vector2(4,28),Vector2(360*pad.progress,4)),CYAN)
-			var rem := ceili((1.-pad.progress)*State.MissilePad.produce_duration(item.level)/maxf(.1,side.rate))
+			var rem := ceili((1.-pad.progress)*R.missile_seconds(item.level)/maxf(.1,side.rate))
 			label = "Bệ phóng C%d · Đang nạp ICBM %d%% (%ds)" % [item.level,int(pad.progress*100.),rem]
 		elif pad.state==State.MissilePad.READY:
 			label = "Bệ phóng C%d · Tên lửa SẴN SÀNG PHÓNG" % item.level
@@ -1111,7 +1205,7 @@ func _bottom() -> void:
 		elif pad.state==State.MissilePad.RELOADING:
 			label = "Bệ phóng C%d · Thu cẩu & đóng bệ phóng..." % item.level
 		else:
-			label = "Bệ phóng C%d · Chờ nạp (%d KL · %d Đ)" % [item.level,roundi(State.MissilePad.ICBM_METAL),roundi(State.MissilePad.ICBM_POWER)]
+			label = "Bệ phóng C%d · Nạp từ kho hoặc chế tạo %ds" % [item.level,R.missile_seconds(item.level)]
 		_tiny_button("pad_auto",Rect2(bottom+Vector2(374,0),Vector2(106,34)),"Tự nạp: BẬT" if pad.auto_produce else "Tự nạp: TẮT",pad.auto_produce,13)
 		var cost := state.upgrade_cost(item)
 		if cost>0:
@@ -1123,10 +1217,9 @@ func _bottom() -> void:
 		if item.kind in [R.BATTERY,R.DEPOT]:
 			label = "%s  ·  C%d/3  ·  +%d sức chứa" % [R.NAMES[item.kind],item.level,[100,150,225][item.level-1]]
 		if item.kind==R.REPAIR:
-			label = "C%d · %d HP · +%d/nhịp · ×%.2f · 38 m" % [item.level,item.maximum,item.pulse_hp(),item.service_speed()]
+			label = "C%d · %d HP · +%d/nhịp · ×%.2f · 22 m" % [item.level,item.maximum,item.pulse_hp(),item.service_speed()]
 		if item.kind==R.MISSILEWORKS:
-			label = "Xưởng tên lửa C%d  ·  Kho đạn %d/%d" % [item.level,side.ammo,side.slots]
-			label += "  ·  Chờ %d" % item.orders
+			label = "Xưởng TL C%d · Kho %d/%d · Chờ %d · %ds/quả" % [item.level,side.ammo,side.slots,item.orders,R.factory_missile_seconds(item.level)]
 		var cost := state.upgrade_cost(item)
 		if cost>0:
 			_tiny_button("upgrade",Rect2(bottom+Vector2(390,0),Vector2(194,34)),"[U] Nâng · %d KL" % cost,side.metal>=cost,14,side.metal<cost)
@@ -1170,7 +1263,9 @@ func _reference() -> void:
 		["Chiến thắng","Hạ Commander hoặc Titan đối phương. Cả hai dạng dùng chung một mạng."],
 		["Q / W / E / R","Xây mỏ, điện, nhà máy, xưởng tàu. Chọn công trình và nhấn U để nâng cấp."],
 		["Drone  [D]","D chọn đội xây dựng. 0 chọn lính chiến. Bỏ chọn để tự phân công drone."],
-		["Hỗ trợ","Chọn drone rồi nhấp phải: xây, nâng cấp hoặc sửa đơn vị mất máu."],
+		["Hải quân","Tàu ngầm [D] lặn/nổi. Tuần dương [R] bật radar, [1–4] phóng tên lửa."],
+		["Đổ bộ","Chọn quân gần bờ, nhấp phải vào tàu. Chọn tàu, nhấn [U] rồi chọn bãi."],
+		["Hỗ trợ","Chọn drone rồi nhấp phải để xây, nâng cấp hoặc sửa đơn vị mất máu."],
 		["Sản xuất  [T]","Cuộn trên thẻ hoặc bấm mũi tên. Alt + kéo chọn công trình, U nâng cấp."],
 		["Commander  [C]","Lên cấp khi đủ giờ, kim loại, điện. Cấp 2 tự hồi máu, cấp 4 tăng 50% tầm."],
 		["Kỹ năng riêng",R.TITANS[variant]+" · "+state.primary(0).title+" · Cấp %d" % state.primary(0).level],
@@ -1180,7 +1275,7 @@ func _reference() -> void:
 		["Góc nhìn","Kéo giữa ngang để xoay, dọc để nghiêng. Kéo phải để đi quanh. Home về căn cứ."],
 		["Home / End","Xem Commander ta hoặc địch. Space tìm quân. P tạm dừng. M bật tắt âm thanh."]]
 	for i in rows.size():
-		var pos := o+Vector2(38,108+i*37)
+		var pos := o+Vector2(38,100+i*33)
 		_label(rows[i][0],pos,16,CYAN,true)
 		_label(rows[i][1],pos+Vector2(173,0),16,PAPER)
 	_tiny_button("back",Rect2(o+Vector2(38,552),Vector2(824,49)),"Quay lại",true,18)

@@ -46,7 +46,7 @@ func around(sim,team: int,p: Vector3,r: float) -> Array:
 	var list := []
 	var chord_sq := (r + .01) * (r + .01)
 	for b in sim.bodies.values():
-		if b.team == team and b.hp > 0 and b.riding < 0 and b.up.distance_squared_to(p)*S.R*S.R <= chord_sq and R.dist(b.up,p)<=r+.001:
+		if b.team == team and (team==0 or not b.hidden) and b.hp > 0 and b.riding < 0 and b.up.distance_squared_to(p)*S.R*S.R <= chord_sq and R.dist(b.up,p)<=r+.001:
 			list.append(b)
 	return list
 
@@ -248,6 +248,8 @@ func tick(sim) -> void:
 		if now<m.launch:
 			continue
 		var enemy = sim.bodies.get(m.id)
+		if enemy and enemy.hidden:
+			enemy = null
 		if not enemy and not m.sent:
 			var options := around(sim,1,c.up,48.)
 			if not options.is_empty():

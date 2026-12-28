@@ -211,7 +211,7 @@ func think(sim) -> void:
 		for launch in sim.building_ids(team,R.SILO):
 			if sim.fire_ammo(team,launch,sim.commander(1-team).up)=="":
 				break
-	elif side.metal>=600 and side.power>=600 and sim.commander(team).charge<.8:
+	elif side.metal>=R.MISSILE_METAL and sim.commander(team).charge<.8:
 		for shop in sim.building_ids(team,R.MISSILEWORKS):
 			sim.fabricate(team,shop)
 	var plan := _plan(sim)
@@ -238,7 +238,7 @@ func think(sim) -> void:
 	var threat := -1
 	for id in sim.sides[1-team].units:
 		var enemy = sim.bodies[id]
-		if enemy.riding>=0:
+		if enemy.hidden or enemy.riding>=0:
 			continue
 		if enemy.layer==R.AIR and enemy.kind!=R.DRONE:
 			flyers += 1
@@ -265,10 +265,12 @@ func think(sim) -> void:
 			continue
 		var sea: bool = plant.kind==R.DOCK
 		var unit: int = [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN,R.SUB,R.CARRIER,R.CRUISER][fleet%7] if sea else SEQUENCE[counter%SEQUENCE.size()]
+		if sea and not sim.harbor.restriction(plant,unit).is_empty():
+			unit = R.SUB
 		if plant.kind==R.ROBOT_FACTORY:
 			unit = R.ROBOT_LINE[infantry_index%R.ROBOT_LINE.size()]
 		elif plant.kind in [R.AIRBASE,R.CARRIER]:
-			unit = R.INTERCEPTOR if flyers>aa+1 else [R.HEAVYJET,R.INTERCEPTOR,R.GUNSHIP][counter%3]
+			unit = R.INTERCEPTOR if flyers>aa+1 else R.FLIGHT_DECK[counter%R.FLIGHT_DECK.size()]
 		if workers.size()<3 and plant.kind in [R.AIRBASE,R.DOCK]:
 			unit = R.DRONE
 		if sea and unit!=R.DRONE and fleet>=4 and fleet>counter/3:

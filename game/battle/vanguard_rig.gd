@@ -160,7 +160,7 @@ func show_pose(b,now: float,fraction: float) -> void:
 		trail.visible = false
 	if t>=0. and t<Combat.CLIP:
 		_swing(t,action.lunge)
-	elif action.step_length>0.:
+	elif b.walking() and action.step_length>0.:
 		var distance := action.stride-action.step_length*(1.-fraction)
 		_run(fposmod(distance/STRIDE,1.))
 	else:

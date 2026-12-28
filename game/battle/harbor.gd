@@ -112,7 +112,7 @@ func _water(p: Vector3,dir: Vector3) -> float:
 func _turning_room(p: Vector3,dir: Vector3) -> bool:
 	var pilot := pos(p,dir,PILOT)
 	var forward := S.tangent(pilot,dir)
-	var r: float = R.RADIUS[R.CARRIER]
+	var r := 4.4 # Cửa tiêu chuẩn. Kiểm tra riêng thân tàu lớn khi xếp hàng.
 	for angle in [0.,-.75,.75,-PI*.5,PI*.5]:
 		var q := pos(pilot,forward.rotated(pilot,angle),TURN_RADIUS)
 		if _wet(pilot,q,r+.35) and _wet(pos(q,forward,-r),pos(q,forward,r),r):
@@ -299,11 +299,79 @@ func _turns(sim,yard,anchor: Vector3,heading: Vector3,r: float,traffic: Array,le
 				result.append(turn)
 	return result
 
+# Chỉ lấy mẫu một lần cho mỗi xưởng và loại tàu. Dừng tìm kiếm ngay khi
+# đủ diện tích, không duyệt cả đại dương hay đi xuyên qua doi đất.
+const LARGE := {R.CARRIER:[3165.,23.1*1.5,"Mẫu Hạm"],R.FERRY:[2100.,21.3*1.4,"tàu đổ bộ"]}
+const CELL := 2.
+var clearance := {}
+
+static func launch_distance(kind: int) -> float:
+	return maxf(LAUNCH,GATE+R.RADIUS[kind]+2.)
+
+func restriction(yard,kind: int) -> String:
+	if not LARGE.has(kind):
+		return ""
+	if not clearance.has(yard.id):
+		clearance[yard.id] = {}
+	var cache: Dictionary = clearance[yard.id]
+	if not cache.has(kind):
+		var data: Array = LARGE[kind]
+		cache[kind] = "" if _fits(yard,kind,data[0],data[1]) else (
+			"Không thể đóng %s tại đây — Cần vùng biển lớn gấp ít nhất 3 lần kích thước tàu!" % data[2])
+	return cache[kind]
+
+func _fits(yard,kind: int,area: float,width: float) -> bool:
+	var origin: Vector3 = yard.up
+	var forward: Vector3 = yard.forward
+	var side := origin.cross(forward)
+	var distance := launch_distance(kind)
+	var steps := ceili(width/(CELL*2.))
+	for z in range(ceili(GATE)+2,ceili(distance+R.RADIUS[kind])+1,2):
+		for x in range(-steps,steps+1):
+			var at := S.point_on_sphere(origin,forward*z+side*(width*.5*x/steps))
+			if terrain.sample(at).x>-WATER_DEPTH_MIN:
+				return false
+	var queue: Array[Vector2i] = [Vector2i.ZERO]
+	var seen := {Vector2i.ZERO:true}
+	var head := 0
+	while head<queue.size():
+		var cell := queue[head]
+		head += 1
+		if head*CELL*CELL>=area:
+			return true
+		for delta: Vector2i in [Vector2i.LEFT,Vector2i.RIGHT,Vector2i.UP,Vector2i.DOWN]:
+			var next := cell+delta
+			if seen.has(next):
+				continue
+			seen[next] = true
+			var at := S.point_on_sphere(origin,forward*(distance+next.y*CELL)+side*next.x*CELL)
+			if terrain.sample(at).x<=-WATER_DEPTH_MIN:
+				queue.append(next)
+	return false
+
+func _large_route(sim,yard,start: Vector3,kind: int,traffic: Array,leaving: bool) -> PackedVector3Array:
+	# Dùng nửa bề rộng khi thử mớn nước và nửa chiều dài khi giữ chỗ.
+	# Bán kính bao tròn của mẫu hạm lớn hơn hẳn chiều ngang của thân tàu.
+	var r: float = R.RADIUS[kind]
+	var half_width: float = {R.CARRIER:11.55,R.FERRY:10.65}.get(kind,r*.6)
+	var forward := S.tangent(start,yard.forward)
+	for distance in [65.,48.,32.,20.]:
+		for angle in [0.,-.6,.6,-1.,1.]:
+			var direction := forward.rotated(start,angle)
+			var p := pos(start,direction,distance)
+			if reserved(sim,p,r+HULL_GAP) or not _clear(start,p,r,traffic,leaving):
+				continue
+			if _free_water(sim,yard.id,start,p,r) and _wet(pos(start,direction,-r),pos(p,direction,r),half_width+.35):
+				return PackedVector3Array([p])
+	return PackedVector3Array()
+
 func departure(sim,yard,kind: int,ship=null) -> PackedVector3Array:
 	var r: float = R.RADIUS[kind]
 	var pilot := pos(yard.up,yard.forward,PILOT)
-	var start: Vector3 = ship.up if ship else pos(yard.up,yard.forward,LAUNCH)
+	var start: Vector3 = ship.up if ship else pos(yard.up,yard.forward,launch_distance(kind))
 	var traffic := _traffic(sim,yard.up,ship.id if ship else -1)
+	if r>7.:
+		return _large_route(sim,yard,start,kind,traffic,ship!=null)
 	if not ship and not _clear(start,pilot,r,traffic):
 		return PackedVector3Array()
 	var heading := S.tangent(pilot,yard.forward)
@@ -368,7 +436,7 @@ func clear_gates(sim) -> void:
 		var end := pos(yard.up,yard.forward,EXIT_LENGTH)
 		for uid in sim.sides[yard.team].units:
 			var ship = sim.bodies[uid]
-			if ship.layer!=R.WATER or ship.mode!=R.HOLD or ship.stunned>sim.time or ship.rooted>sim.time:
+			if (ship.kind==R.FERRY and ship.platform.ramp!=0) or ship.layer!=R.WATER or ship.mode!=R.HOLD or ship.stunned>sim.time or ship.rooted>sim.time:
 				continue
 			if ship.up.distance_squared_to(yard.up)*S.R*S.R>900.:
 				continue

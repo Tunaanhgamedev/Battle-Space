@@ -7,6 +7,7 @@ const CELL := 24.
 const ANY := -1
 const LOW_ONLY := -2
 const HIGH_FLIGHT := 2
+const CONCEALED := 3
 const LAND := 0
 const SHIP := 1
 const AIR := 2
@@ -23,9 +24,10 @@ static func scan(rows: PackedFloat32Array, radius: float) -> PackedFloat32Array:
 		var p := Vector3(rows[i],rows[i+1],rows[i+2])
 		positions.append(p)
 		var cell := Vector3i((p/CELL).floor())
-		if not grid.has(cell):
-			grid[cell] = []
-		grid[cell].append(i)
+		if rows[i+8]!=CONCEALED:
+			if not grid.has(cell):
+				grid[cell] = []
+			grid[cell].append(i)
 		rows[i+PUSH] = 0.
 		rows[i+PUSH+1] = 0.
 		rows[i+PUSH+2] = 0.
@@ -58,7 +60,7 @@ static func scan(rows: PackedFloat32Array, radius: float) -> PackedFloat32Array:
 						@warning_ignore("integer_division")
 						var delta := p-positions[j/STRIDE]
 						var d2 := delta.length_squared()
-						if j>i and rows[i+4]==rows[j+4] and (rows[i+7] or rows[j+7]):
+						if j>i and rows[i+8]!=CONCEALED and rows[i+4]==rows[j+4] and (rows[i+7] or rows[j+7]):
 							var limit := (rows[i+3]+rows[j+3])*.91
 							if d2<limit*limit:
 								var d := sqrt(d2)

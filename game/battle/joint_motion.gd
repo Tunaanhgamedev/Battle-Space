@@ -1,4 +1,6 @@
 extends RefCounted
+const Anim = preload("res://scripts/action_anim.gd")
+var controller: Anim
 ## Rigid joints baked by art/blender/sources/motion.py.
 ## Sample against simulation time, including pause and fast forward.
 var root: Node3D
@@ -11,9 +13,9 @@ var phase := 0.
 
 func _init(scene: PackedScene,parent: Node3D,paint: Color) -> void:
 	root = scene.instantiate()
+	player = Anim.prepare(root)
+	controller = Anim.new(player)
 	parent.add_child(root)
-	player = root.find_child("AnimationPlayer",true,false)
-	player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	var team_material: StandardMaterial3D
 	for part: MeshInstance3D in root.find_children("*","MeshInstance3D",true,false):
 		rest[part] = part.transform
@@ -43,15 +45,15 @@ func sample(moving: bool,dt: float,shot_age: float,clip: String,at: float) -> vo
 			clip = clip.trim_suffix("_loop")
 		if clip!=current:
 			phase = 0.
-		phase = fposmod(phase+dt,1. if moving else 2.)
+		phase += dt
 		at = phase
 	if current!=clip:
 		for part: Node3D in rest:
 			part.transform = rest[part]
-		player.play(clip)
 		current = clip
-	player.seek(at,true)
+	controller.sample(clip,at)
 	if shot_age>=0. and shot_age<.5 and clip not in ["deploy","fold"]:
+		controller.state = Anim.FIRING
 		for track in recoil:
 			var part: Node3D = track[0]
 			var a: Animation = track[1]

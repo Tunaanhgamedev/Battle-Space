@@ -1,5 +1,5 @@
 extends MeshInstance3D
-## Vùng cấm bắn tên lửa: đĩa đỏ bán kính STRIKE_MIN quanh Commander.
+## Chỉ kỹ năng tên lửa của Commander Classic có vùng cấm quanh điểm phóng.
 const Sphere = preload("res://scripts/simulation.gd")
 const Rules = preload("res://battle/rules.gd")
 const STEPS := 72    # số đoạn quanh vòng tròn
@@ -28,8 +28,8 @@ func refresh(cmd, terrain, aiming: bool) -> void:
 	# Nền đỏ mờ
 	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _paint(Color(1.0, 0.15, 0.1, 0.25)))
 	for band in BANDS:
-		var near := Rules.STRIKE_MIN * band / BANDS
-		var far := Rules.STRIKE_MIN * (band + 1) / BANDS
+		var near := Rules.CLASSIC_STRIKE_MIN * band / BANDS
+		var far := Rules.CLASSIC_STRIKE_MIN * (band + 1) / BANDS
 		for i in STEPS:
 			var a := _point(cmd.up, terrain, near, i)
 			var b := _point(cmd.up, terrain, far, i)
@@ -42,7 +42,7 @@ func refresh(cmd, terrain, aiming: bool) -> void:
 	# Viền đỏ đậm
 	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP, _paint(Color(1.0, 0.2, 0.15, 1.0)))
 	for i in STEPS + 1:
-		im.surface_add_vertex(_point(cmd.up, terrain, Rules.STRIKE_MIN, i))
+		im.surface_add_vertex(_point(cmd.up, terrain, Rules.CLASSIC_STRIKE_MIN, i))
 	im.surface_end()
 
 func _point(center: Vector3, terrain, distance: float, i: int) -> Vector3:

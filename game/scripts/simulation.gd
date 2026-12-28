@@ -17,6 +17,14 @@ class Unit:
 	var goal: Vector3
 	var manual := false
 	var moving := false
+	var motion_speed := 0.
+	var stride_rate := 1.
+
+	func walking() -> bool:
+		return moving and motion_speed>preload("res://scripts/action_anim.gd").MIN_SPEED
+
+	func pace() -> float:
+		return stride_rate if walking() else 1.
 	var locks := {}
 	var cooldown := {}
 	var focus := -1
@@ -50,6 +58,14 @@ static func tangent(up: Vector3, direction: Vector3) -> Vector3:
 	if side.length_squared() < 0.0000001:
 		side = (Vector3.RIGHT if absf(up.x) < .85 else Vector3.BACK).slide(up)
 	return side.normalized()
+
+# Hai điểm đối cực không xác định duy nhất một cung. Chọn một điểm trung gian
+# trên xích đạo của điểm phóng để không nội suy qua tâm hành tinh.
+static func arc_direction(start: Vector3, dest: Vector3, t: float) -> Vector3:
+	if start.dot(dest)>-.99999:
+		return start.slerp(dest,t)
+	var mid := tangent(start,dest)
+	return start.slerp(mid,2.*t) if t<.5 else mid.slerp(dest,2.*t-1.)
 
 static func frame(up: Vector3, forward: Vector3) -> Basis:
 	var z := tangent(up, forward)
@@ -170,6 +186,7 @@ func _hit(t: Dummy,damage: int) -> void:
 func _step(i: int, delta: float) -> void:
 	var unit := units[i]
 	var spec: Dictionary = Data.UNITS[i]
+	unit.motion_speed = 0.
 	if unit.melee:
 		var blade := unit.melee
 		blade.step_length = 0.
@@ -206,6 +223,8 @@ func _step(i: int, delta: float) -> void:
 	if unit.moving:
 		var sprint := Blade.SPRINT if unit.melee and unit.focus>=0 else 1.
 		var step := minf(distance-stop, spec.speed * delta*sprint)
+		unit.motion_speed = step/maxf(.001,delta)
+		unit.stride_rate = unit.motion_speed/maxf(.1,spec.speed)
 		if unit.melee:
 			unit.melee.previous = unit.up
 			unit.melee.step_length = step

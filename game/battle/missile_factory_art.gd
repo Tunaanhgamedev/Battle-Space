@@ -8,16 +8,13 @@ const MODEL_SCALE := 1.0
 
 var root: Node3D
 var state
-var player: AnimationPlayer
-var clip := ""
-var arc: Node3D
-var sparks: GPUParticles3D
+const Production = preload("res://battle/production_anim.gd")
+var production: Production
 var stacks: Array[GPUParticles3D] = []
 var vents: GPUParticles3D
 var flash: OmniLight3D
 var flash_ring: MeshInstance3D
 var flash_left := 0.0
-var clock := 0.0
 
 static func available() -> bool:
 	return ResourceLoader.exists(PATH % 1) or ResourceLoader.exists(PATH % 0)
@@ -34,19 +31,10 @@ func _init(parent: Node3D,b,match_state) -> void:
 		path = PATH % 0
 	var model: Node3D = load(path).instantiate()
 	model.scale = Vector3.ONE*MODEL_SCALE
+	production = Production.new(model)
 	root.add_child(model) # mặt trước glTF +Z = hướng forward của công trình
 	Geo.ring(root,Geo.paint(Color(R.COLORS[b.team]),true),Vector3.UP*.1,b.radius+.15,.09)
-	for found: AnimationPlayer in model.find_children("*","AnimationPlayer",true,false):
-		if found.has_animation("idle_loop"):
-			player = found
-			break
-	if player:
-		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		for loop in ["idle_loop","produce_loop"]:
-			if player.has_animation(loop):
-				player.get_animation(loop).loop_mode = Animation.LOOP_LINEAR
-	arc = model.find_child("WeldArc",true,false)
-	sparks = _particles(model,"WeldSparkPoint",Color("9ffcff"),40,.45,70.,2.5,.035,Vector3(0,-6,0))
+	production.attach_welder(model)
 	for marker in ["ExhaustStackL","ExhaustStackR"]:
 		var steam := _particles(model,marker,Color(.75,.8,.86,.28),18,2.2,12.,.9,.22,Vector3(0,.5,0))
 		if steam:
@@ -99,43 +87,22 @@ func _particles(model: Node3D,marker: String,color: Color,amount: int,life: floa
 	at.add_child(particles)
 	return particles
 
-func update(dt: float,b,shown: bool) -> void:
-	clock += dt
-	var working: bool = shown and b.complete() and not b.demolishing
-	var rollout: float = b.rollout
-	var folding: float = b.folding
-	var producing: bool = working and b.fabricating and not b.upgrading and rollout<0. and folding<=0.
-	var wanted := "idle_loop"
-	if rollout>=0.:
-		wanted = "deploy"
-	elif folding>0.:
-		wanted = "fold"
-	elif producing:
-		wanted = "produce_loop"
-	var changed := wanted!=clip
-	clip = wanted
-	if changed and wanted=="deploy" and shown:
+func update(dt: float,b,shown: bool,speed: float) -> void:
+	var before := production.phase
+	production.sync(b,state.time,shown,dt,speed)
+	if vents:
+		vents.speed_scale = speed
+	if production.phase!="deploy":
+		flash_left = 0.
+		if vents:
+			vents.emitting = false
+	elif before!="deploy" and b.rollout<.8:
 		if vents:
 			vents.restart()
-		flash_left = .8
-	if player and player.has_animation(wanted) and shown:
-		if changed:
-			player.play(wanted)
-		var length := player.get_animation(wanted).length
-		# deploy/fold bám đúng tiến trình mô phỏng (tạm dừng, tốc độ 2x, 3x).
-		if wanted=="deploy":
-			player.seek(clampf(rollout/R.DEPLOY_SECONDS,0.,1.)*length,true)
-		elif wanted=="fold":
-			player.seek(clampf(1.-folding/R.FOLD_SECONDS,0.,1.)*length,true)
-		elif working:
-			player.advance(dt)
-	if sparks:
-		var welding := producing and fmod(clock,.5)<.3
-		if producing and arc:
-			welding = arc.is_visible_in_tree() and arc.scale.length()>.2
-		sparks.emitting = welding
+		flash_left = .8-b.rollout
 	for steam in stacks:
-		steam.emitting = producing
+		steam.speed_scale = speed
+		steam.emitting = production.phase=="produce_loop"
 	flash_left = maxf(0.,flash_left-dt)
 	if flash:
 		flash.visible = flash_left>0.

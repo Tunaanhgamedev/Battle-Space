@@ -63,7 +63,7 @@ func _prepare_batch() -> void:
 
 func batch_pose(b,tick: float,substep: float,parts: Array,output: Dictionary) -> void:
 	var turret: Aim = b.turret
-	var running := int(b.moving)
+	var running := int(b.walking())
 	var offset := substep if tick==turret.last_update else 0.
 	var basis := Sphere.frame(b.up,b.forward).scaled_local(Vector3.ONE*Aim.MODEL_SCALE)
 	var base := Transform3D(basis,b.up*(Sphere.R+b.altitude))*_chassis[running]
@@ -93,7 +93,7 @@ func place(b,dt: float,tick: float,substep:=0.) -> void:
 	var shot_sample := age
 	if recon:
 		shot_sample = (age+(.125 if turret.last_muzzle==1 else 0.)) if (age>=0. and age<.12) else -1.
-	sample(b.moving,dt,shot_sample,"",0.)
+	sample(b.walking(),dt*b.pace(),shot_sample,"",0.)
 	var offset := substep if tick==turret.last_update else 0.
 	joints[1].rotation.y = turret.yaw_after(offset)
 	# Nòng GLB chĩa theo +Z. Góc nâng dương tương ứng quay âm quanh X.

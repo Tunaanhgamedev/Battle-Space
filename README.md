@@ -55,7 +55,7 @@ Nhấp trạm sửa để xem vòng xanh ngọc bán kính 38 m. Mỗi trạm l�
 | 2 | 1.600 | 30 | 1,1 | ×1,1 |
 | 3 | 3.200 | 36 | 1,21 | ×1,21 |
 
-Vòng vàng thể hiện tầm bắn đất và mặt nước, xanh dương cho phòng không, xanh nhạt cho lá chắn. Bệ tên lửa có vòng cấm đỏ và vòng tầm tối đa theo mặt cầu. Chọn nhóm hiển thị tối đa 20 đơn vị có vòng tầm.
+Vòng vàng thể hiện tầm bắn đất và mặt nước, xanh dương cho phòng không, xanh nhạt cho lá chắn. Khi ngắm tên lửa, vòng đỏ quanh nơi phóng đánh dấu vùng cấm. Commander Classic có thêm vòng tầm tối đa. Vòng ở điểm ngắm cho biết bán kính vụ nổ. Chọn nhóm hiển thị tối đa 20 đơn vị có vòng tầm.
 
 ### Đo khi có hoạt ảnh
 
@@ -80,7 +80,11 @@ Mở [Thu mo rong.cmd](Thu%20mo%20rong.cmd) để điều khiển Thor trên Ter
 - **Kéo chuột trái** ưu tiên drone, sau đó quân chiến đấu, cuối cùng công trình. **Alt + kéo** chỉ chọn công trình. **U** nâng các mục đủ điều kiện theo thứ tự chọn trong phạm vi kim loại hiện có.
 - **Kho quặng** và **kho điện** tăng riêng từng trần từ 500. Mỗi kho hoàn thành cộng 100, 150 hoặc 225 ở cấp 1, 2 hoặc 3. Kho bị phá làm mất phần vượt trần. Để trả 675 mỗi loại cho cấp 5, cần hai kho cấp 1 hoặc một kho cấp 3 của mỗi loại.
 - **Vận tải**. Chọn lính bộ trong 16 m rồi nhấp phải vào xe hoặc tàu vận tải. Chọn phương tiện và bấm **Thả quân**. Lính trên xe vẫn tính vào quân số. Tàu sân bay có dây chuyền của xưởng bay.
-- **Tên lửa**. Chọn xưởng tên lửa để đặt chế tạo mỗi quả với 300 kim loại và 400 điện, thời gian cơ bản 90 giây. Mỗi xưởng thêm ba chỗ vào kho chung. Chọn bệ phóng, máy bay tên lửa hoặc tuần dương tên lửa, bấm **Phóng** và chọn điểm cách 100–2.094 m. Chỉ cặp Commander và Titan gốc có tên lửa riêng từ cấp 3. Cả hai dạng dùng chung thời gian hồi và không tốn đạn trong kho.
+- **Tên lửa chiến lược** bay 10 giây. Sát thương gốc tại tâm nổ là 1.650 lên quân và 1.800 lên công trình, kể cả Commander ở dạng căn cứ. Bệ tên lửa và bệ phóng ICBM cộng 0, 200 hoặc 500 sát thương theo cấp 1, 2 hoặc 3 tại lúc phóng. Sát thương giảm dần khi xa tâm nổ.
+  - **Bệ tên lửa, bệ phóng tên lửa (ICBM) và tuần dương** chỉ phóng tới mục tiêu cách hơn 50 m theo mặt cầu, kể cả ở phía đối diện hành tinh. Xoay hành tinh khi đang ngắm rồi nhấp trái để phóng. Tuần dương có thể phóng cả khi tắt radar. Nếu tàu tiến vào vùng cấm trước khi đạn rời hầm, tàu hủy phóng và giữ lại đạn.
+  - **Xưởng tên lửa** thêm ba chỗ vào kho chung. Mỗi quả tốn 1.000 kim loại và lần lượt 1.000, 900 hoặc 800 điện theo cấp 1, 2 hoặc 3. Khi đủ điện, xưởng mất 100, 90 hoặc 80 giây mỗi quả. Bệ tên lửa dùng đạn trong kho và hồi sau 45 giây. Bệ phóng ICBM ưu tiên lấy một quả có sẵn. Khi tự chế tạo, bệ mất 120, 110 hoặc 100 giây và tốn 1.000 kim loại cùng 1.000 điện mỗi quả.
+  - **Tuần dương tên lửa** tự chế tạo bốn quả trong hầm phóng, mỗi quả 120 giây. Khi đủ bốn quả, tàu làm tiếp bốn quả dự trữ trong 108, 96, 84 và 72 giây. Thời gian mỗi quả được chốt theo số đạn trên tàu lúc bắt đầu chế tạo.
+  - **Commander Classic** mở tên lửa riêng ở cấp 3, tầm 100–2.094 m, không tiêu hao đạn trong kho. Khi biến thành Titan, Classic chuyển sang trường sửa chữa và pháo plasma.
 - **Titan**. Achilles chắn và phản đòn, Anubis hút điện, Hades đánh diện rộng, Poseidon vượt biển, Vigilante tăng tốc và giáp, Thor đánh sét lan, Wukong phân thân. Zeus có Overcharge Grid và Aegis Overload. Xem [bảng kỹ năng và cách thử](game/battle/skills/BALANCE.md). Để thêm Titan, chép [Titan_Template](Titan_Template) vào `game/assets/titans/` và đổi tên bản sao. Xem [cách thay ảnh, animation và kỹ năng của từng cặp](game/assets/titans/README.md).
 - **Đồ họa**. 28 ảnh gốc dùng trên thẻ và màn hình chọn Titan. [Tệp Blender](art/blender/BattleSpace_Expansion.blend) chứa mô hình low-poly dựng theo ảnh bằng [mã nguồn](art/blender/sources/expansion.py). Mỗi mẫu có ba mức chi tiết. Trên 200 thực thể, robot cơ bản dùng chung lưới đơn giản khi hiện gần. Trên 400, giảm tỷ lệ kết xuất 3D xuống 70%, tắt bóng mặt trời và MSAA. Dưới 300, khôi phục thiết lập thường. Giao diện giữ nguyên độ phân giải.
 - **Mô phỏng**. Godot 4.8 Windows x64 dùng [BattleSpatial](tools/battle_spatial.cpp) khi đông quân. Thêm `--script-grid` sau `--` để dùng lưới GDScript. Lệnh `godot --path game --headless --script res://battle/broadcast.gd -- 0 2200 --titans` chạy cặp Titan theo bản đồ 0–3. Dùng `godot --path game --resolution 1280x720 --disable-vsync -- --frontline --planet=0 --seed=731` để đo khi camera xoay và zoom.
@@ -134,7 +138,7 @@ Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bư
 | Cấp | Thời gian nạp | Kim loại / điện | Mở khóa |
 | --- | ---: | ---: | --- |
 | 2 | 80 giây | 200 / 200 | Tự hồi 15 HP mỗi giây |
-| 3 | 120 giây | 300 / 300 | Riêng Titan gốc, chọn Tên lửa rồi nhấp mục tiêu trong tầm 2.094 m (không bắn được trong bán kính 100 m quanh Commander). Cảnh báo 6 giây. Sát thương tối đa 1.500, giảm về 0 ở bán kính 50 m. Hồi 60 giây. |
+| 3 | 120 giây | 300 / 300 | Riêng cặp Classic, chọn Tên lửa rồi nhấp mục tiêu cách 100–2.094 m. Nổ sau 6 giây. Sát thương tối đa 2.000, giảm về 0 ở bán kính 50 m. Hồi 30 giây. |
 | 4 | 200 giây | 450 / 450 | Tầm pháo thường tăng 50% |
 | 5 | 320 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
 

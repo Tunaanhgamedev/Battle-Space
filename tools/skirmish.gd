@@ -9,13 +9,56 @@ var point := Vector3.UP
 var selected := []
 var opponent := false
 
+# Chỉ dựng cảnh khi người vận hành yêu cầu xem rig ở điểm đang trỏ.
+var renderer
+var orbit
+func _view(distance: float) -> void:
+    if not renderer:
+        var camera := Camera3D.new()
+        var units := Node3D.new()
+        var effects := Node3D.new()
+        root.add_child(camera)
+        root.add_child(units)
+        root.add_child(effects)
+        orbit = load("res://scripts/orbit.gd").new(camera)
+        var audio = load("res://scripts/sound.gd").new(root)
+        renderer = load("res://battle/presentation_ext.gd").new(sim,units,effects,audio,orbit)
+    orbit.axes = R.Sphere.frame(point,Vector3.BACK)
+    orbit.distance = clampf(distance,13.,400.)
+    orbit.desired = orbit.distance
+    orbit.update(0.)
+    renderer.update(0.,selected,-1,1.)
+
+# Quan sát trực tiếp trạng thái GLB, các bộ phát và chi tiết đang hiện.
+func _inspect_rig(id: int) -> void:
+    if not renderer or not renderer.models.has(id):
+        print("Dùng view tại vị trí đơn vị trước khi xem rig.")
+        return
+    var model: Node3D = renderer.models[id].node
+    var clips := []
+    var visible_parts := []
+    var emitting := []
+    for node in model.find_children("*","",true,false):
+        if node is AnimationPlayer and node.is_playing():
+            clips.append(node.current_animation)
+        elif node is GPUParticles3D or node is CPUParticles3D:
+            if node.emitting:
+                emitting.append(node.get_parent().name)
+        elif node is Node3D and node.is_visible_in_tree():
+            var tag := String(node.name)
+            if tag in ["WeldArc","AssemblyStage","AssemblyJet","LaunchJet","HangarJet","JetPlume","LaunchPlume","MissileRoot","ExhaustPlume","OutputMissile","RearMissile","RadarPulseRing"] or tag.begins_with("FwdMissile") or tag.begins_with("AftMissile") or tag.begins_with("FwdPlume"):
+                visible_parts.append(tag)
+    print("RIG %.2f id=%d clips=%s visible=%s emit=%s" % [sim.time,id,clips,visible_parts,emitting])
+
 # Không đổi điểm chọn hoặc đội quân khi đối số sai. Một lệnh lỗi trong chuỗi
 # không được ngăn các lệnh sau (kể cả quit) chạy.
 func _valid_command(parts: PackedStringArray) -> bool:
     var op := parts[0]
     var count := parts.size()-1
     match op:
-        "team", "ore", "gate", "preview", "build", "repair", "service", "assist", "ammo", "launch", "load", "unload", "upgrade", "cancel":
+        "launch":
+            return count in [1,2] and parts[1].is_valid_int() and (count==1 or parts[2] in ["1","2","3","4"])
+        "rig", "focus", "team", "ore", "gate", "preview", "build", "repair", "service", "assist", "ammo", "dive", "radar", "load", "unload", "upgrade", "cancel":
             if count!=1 or not parts[1].is_valid_int():
                 return false
             var id := parts[1].to_int()
@@ -30,6 +73,10 @@ func _valid_command(parts: PackedStringArray) -> bool:
             if count==1:
                 return parts[1].is_valid_int() and sim.bodies.has(parts[1].to_int())
             return count==2 and _number(parts[1]) and _number(parts[2])
+        "view":
+            return count==0 or (count==1 and _number(parts[1]))
+        "mine":
+            return count==0
         "time":
             return count==1 and _number(parts[1]) and parts[1].to_float()>=0.
         "secondary":
@@ -45,8 +92,10 @@ func _number(value: String) -> bool:
 
 func _initialize() -> void:
     var args := OS.get_cmdline_user_args()
+    if "--animation-log" in args:
+        await process_frame
     sim = State.new(1,clampi(int(args[0]),0,3) if not args.is_empty() else 0)
-    if args.size()>2:
+    if args.size()>2 and args[2].is_valid_int():
         sim.sides[0].variant = clampi(int(args[2]),0,R.TITANS.size()-1)
     sim.message.connect(func(text):print(text))
     print("Battle Space / ",R.PLANETS[sim.planet],"   help for commands")
@@ -72,6 +121,12 @@ func _initialize() -> void:
         var base := sim.sides[team]
         var c := sim.commander(team)
         match op:
+            "view":
+                if "--animation-log" in args:
+                    _view(arg if arg>0. else 55.)
+            "rig": _inspect_rig(id)
+            "mine": print(sim.mine_ore(team,selected,sim.nearest_ore(point)))
+            "focus": print(sim.order(team,selected,R.FOCUS,point,id)," attacking")
             "team": team = clampi(id,0,1)
             "select":
                 selected.clear()
@@ -105,6 +160,15 @@ func _initialize() -> void:
                     var ship: State.Body = sim.bodies[uid]
                     if ship.layer!=R.WATER:
                         continue
+                    if ship.platform:
+                        var system := ship.platform
+                        match ship.kind:
+                            R.CRUISER:
+                                print(uid," radar=",system.radar," tubes=",system.slots," reserve=",system.reserve," airborne=",sim.icbms.size())
+                            R.FERRY:
+                                print(uid," ramp=",system.ramp," cargo=",ship.cargo," weight=",system.loaded_weight)
+                            R.SUB:
+                                print(uid," dive=",system.dive," hidden=",ship.hidden)
                     if ship.staging>=0:
                         sailing += 1
                     if sim.harbor.reserved(sim,ship.up,ship.radius):
@@ -113,6 +177,12 @@ func _initialize() -> void:
                         gap = minf(gap,R.dist(ship.up,other.up)-ship.radius-other.radius)
                     fleet.append(ship)
                 print("Fleet t=%.1f ships=%d staging=%d in_lane=%d gap=%.2f queued=%d" % [sim.time,fleet.size(),sailing,waiting,gap,base.queued])
+                for flight in sim.icbms:
+                    if flight.team!=team:
+                        continue
+                    var pos := State.MissilePad.flight_point(flight,flight.elapsed/flight.span)
+                    var surface := sim.terrain.surface(pos.normalized())
+                    print("ICBM %d source=%d altitude=%.1f m remaining=%.1f m ETA=%.2f s" % [flight.id,flight.pad_id,pos.length()-surface.length(),R.dist(pos.normalized(),flight.target_up),flight.due-sim.time])
                 for uid in sim.harbor.yards:
                     var yard: State.Body = sim.bodies[uid]
                     var nearest := INF
@@ -133,10 +203,18 @@ func _initialize() -> void:
                         print("site ",uid," built ",site.built," upgrade ",site.upgrade_progress," speed ",site.upgrade_speed)
             "assist": print(sim.assist(team,selected,id)," assigned")
             "ammo": print(sim.fabricate(team,id))
-            "launch": print(sim.fire_ammo(team,id,point))
+            "launch":
+                if sim.bodies.has(id) and sim.bodies[id].kind==R.MISSILE_PAD:
+                    print(sim.launch_icbm(team,id,point))
+                else:
+                    print(sim.fire_ammo(team,id,point,parts[2].to_int()-1 if parts.size()>2 else -1))
+            "dive", "radar":
+                var ship: State.Body = sim.bodies.get(id)
+                if ship and ship.team==team and ship.kind==(R.SUB if op=="dive" else R.CRUISER):
+                    sim.fleet.toggle(sim,ship)
             "upgradegroup": print(sim.upgrade_group(team,selected))
             "load": print(sim.load_troops(team,id,selected)," boarded")
-            "unload": print(sim.unload(team,id)," unloaded")
+            "unload": print(sim.unload(team,id,point)," unloading")
             "upgrade": print(sim.upgrade(team,id))
             "cancel": sim.cancel(team,id)
             "train": print(sim.train(team,id,int(parts[2])))
@@ -157,6 +235,9 @@ func _initialize() -> void:
                     if not opponent:
                         sim.bot.next_think = sim.time+1.
                     sim.tick(.05)
+                    if renderer:
+                        renderer.update(.05,selected,-1,1.)
+                        await process_frame
                     if sim.winner>=0:
                         break
             "list":
@@ -175,5 +256,5 @@ func _initialize() -> void:
                 print("t %.2f team %d metal %.3f income %.1f grid %.2f in %.2f out %.2f rate %.3f" % [sim.time,team,base.metal,base.income,base.power,base.generation,base.drain,base.rate])
                 print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f skill %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,(sim.primary(team).ready_at if sim.primary(team) is State.Forms else c.skill_time)-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
             _:
-                print("team ID, select IDs, point ID, point X Y, ore ID, coast, gate ID, preview KIND, fleet, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, skill, tactical, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
+                print("team ID, select IDs, point ID, point X Y, ore ID, coast, gate ID, preview KIND, fleet, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID [1-4], dive ID, radar ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, mine, focus ID, view [METRES], rig ID (--animation-log), skill, tactical, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
     quit()

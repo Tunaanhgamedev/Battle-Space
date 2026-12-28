@@ -10,12 +10,14 @@ extends RefCounted
 ## unit.fire(&"air")
 
 var model: Node3D
+const Anim = preload("res://scripts/action_anim.gd")
+var controller: Anim
 var motion: AnimationPlayer
 var weapons: Dictionary = {}
 
 func _init(asset: PackedScene) -> void:
     model = asset.instantiate()
-    motion = model.find_children("*", "AnimationPlayer", true, false)[0]
+    motion = Anim.prepare(model)
     var source := motion.get_animation_library(&"")
     motion.remove_animation_library(&"")
     var locomotion := AnimationLibrary.new()
@@ -38,28 +40,25 @@ func _init(asset: PackedScene) -> void:
             motion.get_parent().add_child(gun)
             gun.root_node = motion.root_node
             var library := AnimationLibrary.new()
-            library.add_animation(&"recoil", clip)
+            library.add_animation(StringName(name), clip)
             gun.add_animation_library(&"", library)
-            weapons[StringName(name.trim_prefix("fire_"))] = gun
+            weapons[StringName(name.trim_prefix("fire_"))] = Anim.new(gun,false)
         elif name == "deploy" or name == "fold":
             locomotion.add_animation(StringName(name),clip)
         elif name == "idle" or name == "move":
-            clip.loop_mode = Animation.LOOP_LINEAR
-            locomotion.add_animation(StringName(name), clip)
+            locomotion.add_animation(StringName(name+"_loop"), clip)
     motion.add_animation_library(&"", locomotion)
+    controller = Anim.new(motion,false)
     set_moving(false)
 
-func set_moving(moving: bool) -> void:
-    var next: StringName = &"move" if moving else &"idle"
-    if motion.current_animation != next:
-        motion.play(next, 0.12)
+func set_moving(moving: bool,rate:=1.) -> void:
+    controller.run("move_loop" if moving else "idle_loop",rate,.08)
 
 func fire(channel: StringName) -> bool:
     if not weapons.has(channel):
         return false
-    var player: AnimationPlayer = weapons[channel]
-    player.play(&"recoil")
-    player.seek(0.0, true)
+    var gun: Anim = weapons[channel]
+    gun.trigger("fire_"+String(channel),gun.player.speed_scale)
     return true
 
 func set_team_color(color: Color) -> void:

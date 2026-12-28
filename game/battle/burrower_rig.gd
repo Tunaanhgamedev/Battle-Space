@@ -22,6 +22,7 @@ var mine_clip: String
 var tip: Node3D
 var intake: Node3D
 var drill_slide: Node3D
+var drill_head: Node3D
 var chassis: Node3D
 var intake_fx: GPUParticles3D
 var chute_l_fx: GPUParticles3D
@@ -37,6 +38,7 @@ func _init(level: int, parent: Node3D, paint: Color) -> void:
 	tip = root.find_child("MeleeTip", true, false) as Node3D
 	intake = root.find_child("OreIntake", true, false) as Node3D
 	drill_slide = root.find_child("DrillSlide", true, false) as Node3D
+	drill_head = root.find_child("DrillHead",true,false)
 	chassis = root.find_child("Chassis", true, false) as Node3D
 	for joint: Node3D in root.find_children("*", "Node3D", true, false):
 		rest[joint] = joint.transform
@@ -128,7 +130,7 @@ static func warm_node() -> Node3D:
 		p.amount = 4
 		p.lifetime = 0.25
 		p.one_shot = true
-		p.emitting = true
+		p.emitting = false
 		p.process_material = pair[0]
 		p.draw_pass_1 = pair[1]
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -180,7 +182,7 @@ func _set_mining_fx(active: bool) -> void:
 		if chute_r_fx and chute_r_fx.emitting != active:
 			chute_r_fx.emitting = active
 
-func show_pose(b, now: float, fraction: float) -> void:
+func show_pose(b, now: float, fraction: float,speed:=1.) -> void:
 	var action: Burrower = b.burrow
 	var holder := root.get_parent() as Node3D
 	var normal: Vector3 = action.previous.slerp(b.up, fraction) if action.step_length > 0. else b.up
@@ -188,7 +190,10 @@ func show_pose(b, now: float, fraction: float) -> void:
 	root.visible = true
 	root.position = Vector3.ZERO
 	var atk_t := now - action.attack_started
-	if action.state == Burrower.DEPLOYING:
+	if b.stunned>now or (action.is_mining() and speed<=0.):
+		_set_mining_fx(false)
+		sample(false,0.,-1.,idle_clip,0.)
+	elif action.state == Burrower.DEPLOYING and action.ore_id>=0:
 		_set_mining_fx(false)
 		var progress := clampf((now - action.state_started) / Burrower.DEPLOY_TIME, 0.0, 1.0)
 		sample(false, 0.0, -1.0, "deploy", progress * 1.5)
@@ -196,21 +201,26 @@ func show_pose(b, now: float, fraction: float) -> void:
 		_set_mining_fx(false)
 		var progress := clampf((now - action.state_started) / Burrower.FOLD_TIME, 0.0, 1.0)
 		sample(false, 0.0, -1.0, "fold", progress * 1.5)
-	elif action.state == Burrower.MINING:
+	elif action.is_mining():
 		sample(false, 0.0, -1.0, mine_clip, fposmod(now * 1.25 + b.id * 0.19, 1.5))
 		_set_mining_fx(true)
+		for fx in [intake_fx,chute_l_fx,chute_r_fx]:
+			if fx:
+				fx.speed_scale = speed
 	elif atk_t >= 0.0 and atk_t < Burrower.ATTACK_CLIP:
 		_set_mining_fx(false)
 		sample(false, 0.0, -1.0, "fire_ground", atk_t)
 		var thrust := smoothstep(0.06, 0.20, atk_t) * (1.0 - smoothstep(0.24, 0.48, atk_t))
 		root.position.z = action.lunge * thrust
-	elif action.step_length > 0.0:
+	elif b.walking() and action.step_length > 0.0:
 		_set_mining_fx(false)
 		var distance := action.stride - action.step_length * (1.0 - fraction)
 		sample(false, 0.0, -1.0, walk_clip, fposmod(distance / STRIDE, 1.0))
 	else:
 		_set_mining_fx(false)
 		sample(false, 0.0, -1.0, idle_clip, fposmod(now + b.id * 0.17, 2.0))
+	if drill_head and current in [idle_clip,walk_clip]:
+		drill_head.transform = rest[drill_head]
 
 func hide() -> void:
 	root.visible = false

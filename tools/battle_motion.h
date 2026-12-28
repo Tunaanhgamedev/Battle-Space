@@ -103,6 +103,7 @@ static Type push_types[]={POINTS,ARRAY,CELLS,POINTS,NUMBER};
 // Each eligible marcher contributes its normal, heading, waypoint and
 // (step length, layer, can skip waypoint). Only propose movement here.
 // The simulation applies the proposals in its original combat order.
+template<bool IndividualTurn>
 static void march(void*,void*,const GDExtensionConstVariantPtr *args,GDExtensionInt argc,void* ret,GDExtensionCallError* error){
     if(!valid(walk_types,4,args,argc,error))return;
     Buffer motion(args[0]);
@@ -132,7 +133,10 @@ static void march(void*,void*,const GDExtensionConstVariantPtr *args,GDExtension
         if(params.y==0 && (h.x<0 || double(h.z)>=.76))continue;
         if(params.y==1 && h.x>=0)continue;
         const double a=call<double>(signed_angle,forward,dir,up);
-        const V heading=call<V>(rotate,forward,up,clamp(a,-turn,turn));
+        // v2 packs signed turn rate in z. Positive means an intermediate waypoint.
+        const double cap=IndividualTurn?abs(double(params.z))*turn:turn;
+        if(!isfinite(cap))continue;
+        const V heading=call<V>(rotate,forward,up,clamp(a,-cap,cap));
         data[i]=p;
         data[i+1]=tangent(p,heading);
         data[i+2]=h;
@@ -261,7 +265,8 @@ static void init(void *cls) {
         drop(&key);
         for(int j=0;j<i;j++)drop(&names[j]);
     };
-    bind_static("march_v1",march,POINTS,walk_types,{"paths","cells","fields","turn"});
+    bind_static("march_v1",march<false>,POINTS,walk_types,{"paths","cells","fields","turn"});
+    bind_static("march_v2",march<true>,POINTS,walk_types,{"paths","cells","fields","dt"});
     bind_static("settle_v1",settle,POINTS,push_types,{"points","rows","cells","fields","reach"});
 }
 } // namespace motion

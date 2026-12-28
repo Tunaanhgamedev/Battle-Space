@@ -64,18 +64,88 @@ const HEXAPOD := 44
 const HOVERTANK := 45
 const SIEGE := 46
 const MISSILE_PAD := 47
-# Nhà máy tên lửa (MISSILEWORKS): giá một quả và thời gian đưa ra lò.
-const MISSILE_METAL := 300
-const MISSILE_POWER := 400
-const MISSILE_SECONDS := 90.     # mỗi cấp nhà máy nhanh thêm 2 giây
+const VTOL := 48
+const FIGHTER := 49
+const GUNSHIP_DRONE := 50
+# Giữ ID của bốn máy bay cũ và bốn tàu để lệnh, bản đồ và AI dùng chung.
+const HEAVY_FIGHTER := HEAVYJET
+const SUPERSONIC := INTERCEPTOR
+const MISSILE_JET := ROCKETJET
+const HEAVY_GUNSHIP := GUNSHIP
+const FLIGHT_DECK := [MISSILE_JET,SUPERSONIC,FIGHTER,VTOL,GUNSHIP_DRONE,HEAVY_GUNSHIP,HEAVY_FIGHTER]
+# id, tên, vai trò, KL, giây, điện/s, HP, bán kính, độ cao, tốc độ, tầm nhìn,
+# tầm đất/không, tốc độ quay, hệ số sát thương nhận vào. Thứ tự ID mới phải tăng dần.
+const FLEET := {
+	HEAVY_FIGHTER:["heavy_fighter","Chiến cơ nặng","Pháo công thành · 9 súng",460,36,35,2150,4.1,9.,6.,45.,25.,25.,1.3,.70],
+	SUPERSONIC:["supersonic_jet","Siêu thanh","Đánh chặn · pháo rail",145,12,13,215,1.7,7.,38.,58.,22.,22.,8.,1.],
+	MISSILE_JET:["missile_jet","Tiêm kích TL","4 tên lửa · plasma kép",95,8,10,190,1.55,6.,32.,43.,21.,21.,7.,1.],
+	HEAVY_GUNSHIP:["heavy_gunship","Pháo hạm bay","6 vũ khí · rơi nổ cả hai phe",325,26,26,1460,3.15,6.,7.5,43.,24.,24.,1.65,.78],
+	CRUISER:["missile_cruiser","Tuần dương TL","Radar · 4 hầm phóng + 4 dự trữ",390,29,24,2350,8.5,2.5,7.5,60.,36.,36.,1.6,.82],
+	FERRY:["naval_transport","Tàu đổ bộ","Chở 16 tải trọng · không vũ khí",340,27,20,3800,16.4,4.5,6.,46.,0.,0.,1.,.72],
+	CARRIER:["aircraft_carrier","Mẫu hạm","Xưởng bay · chỉ phòng không",495,40,32,6200,22.8,7.,4.,68.,0.,48.,.62,.65],
+	SUB:["attack_sub","Tàu ngầm","Ngư lôi · tên lửa · lặn",225,21,16,900,4.5,1.,11.,52.,38.,38.,2.8,.94],
+	VTOL:["vtol_strike","VTOL","Không kích · plasma và tên lửa",175,15,16,430,2.,5.5,19.,40.,22.,22.,4.6,1.],
+	FIGHTER:["fighter","Tiêm kích","Ưu tiên không chiến · thả bom",160,13,14,285,1.9,7.,29.,56.,25.,29.,6.5,1.],
+	GUNSHIP_DRONE:["gunship_drone","Drone vũ trang","Gatling · rốc-két đôi",195,16,15,620,2.,4.5,14.,42.,20.,20.,4.,.9]
+}
+static var fleet_specs := {}
+# Đạn chiến lược của xưởng, bệ phóng và tuần dương. Trả trước đúng một lần.
+const MISSILE_METAL := 1000
+const MISSILE_POWER := 1000
+const MISSILE_SECONDS := 120.
+const MISSILE_FLIGHT := 10.
+const MISSILE_DAMAGE := 1650.
+const MISSILE_STRUCTURE_DAMAGE := 1800.
 const DEPLOY_SECONDS := 4.       # clip deploy
 const DELIVER_AT := .85          # tên lửa vào kho khi clip deploy đạt 85%
 const FOLD_SECONDS := 1.5        # clip fold
+
+static func factory_missile_seconds(level: int) -> float:
+	return 100.-10.*clampi(level-1,0,2)
+
+static func factory_missile_power(level: int) -> int:
+	return MISSILE_POWER-100*clampi(level-1,0,2)
+
+static func launcher_bonus(level: int) -> float:
+	return [0.,200.,500.][clampi(level-1,0,2)]
+
+static func missile_seconds(level: int) -> float:
+	return MISSILE_SECONDS-10.*clampi(level-1,0,2)
+
+# Mọi nguồn phóng chiến lược dùng chung luật này trước khi trừ đạn.
+# Kỹ năng Classic có giới hạn riêng. Khoảng cách đo theo cung mặt cầu.
+const MISSILE_MIN := 50.
+const MISSILE_TOO_CLOSE := "Quá gần nơi phóng. Chọn mục tiêu cách hơn %d m." % MISSILE_MIN
+
+static func missile_target_error(origin: Vector3,point: Vector3) -> String:
+	if not point.is_finite() or point.is_zero_approx() or not origin.is_finite() or origin.is_zero_approx():
+		return "Hãy chọn mục tiêu trên hành tinh."
+	# Bù sai số Vector3 đơn chính xác khi chọn đúng đường biên.
+	return MISSILE_TOO_CLOSE if dist(origin,point)<=MISSILE_MIN+.0001 else ""
+
+static func missile_damage(target) -> float:
+	return MISSILE_STRUCTURE_DAMAGE if target.structure or (target.kind==COMMANDER and not target.titan) else MISSILE_DAMAGE
+
+static func can_fund_missile(base,power:=MISSILE_POWER) -> bool:
+	return base.metal>=MISSILE_METAL and base.power>=power
+
+static func pay_missile(base,power:=MISSILE_POWER) -> bool:
+	if not can_fund_missile(base,power):
+		return false
+	base.metal -= MISSILE_METAL
+	base.power -= power
+	return true
+
+static func missile_shortage(base,power:=MISSILE_POWER) -> String:
+	if base.metal_cap<MISSILE_METAL or base.power_cap<power:
+		return "Cần sức chứa %d KL và %d điện. Nâng Commander hoặc xây thêm kho." % [MISSILE_METAL,power]
+	return "Cần %d KL và %d điện để chế tạo tên lửa." % [MISSILE_METAL,power]
+
 # Nhà máy máy bay (AIRBASE): chuỗi cất cánh sau khi chế tạo xong một đơn vị.
 const AIR_DEPLOY_SECONDS := 3.    # clip deploy
 const AIR_SPAWN_AT := .9          # đơn vị thật xuất hiện khi clip deploy đạt 90%
 const AIR_FOLD_SECONDS := 1.      # clip fold
-const AIR_EXIT := Vector2(9.,6.)  # [mét phía trước, mét độ cao] nếu model không có TakeoffExit
+const AIR_EXIT := Vector2(4.6,2.85)  # TakeoffExit của air_factory khi chạy không có renderer
 const AIR_RALLY := 24.            # điểm tập kết trên không, mét phía trước nhà máy
 const INFANTRY := [SCOUT,ASSAULT,VANGUARD,GUNNER,TACTICAL]
 const WALKERS := [RECON_WALKER,SIEGE_WALKER,HEXAPOD]
@@ -150,6 +220,27 @@ static func _static_init() -> void:
 	HEALTH.append(1650)
 	RADIUS.append(3.8)
 	HEIGHT.append(5.2)
+	RADIUS[MISSILEWORKS] = 3.7
+	RADIUS[AIRBASE] = 3.95
+	for kind in FLEET:
+		var row: Array = FLEET[kind]
+		for field in [NAMES,PRICE,SECONDS,DRAIN,HEALTH,RADIUS,HEIGHT]:
+			if field.size()==kind:
+				field.append(null)
+		NAMES[kind] = row[1]
+		PRICE[kind] = row[3]
+		SECONDS[kind] = row[4]
+		DRAIN[kind] = row[5]
+		HEALTH[kind] = row[6]
+		RADIUS[kind] = row[7]
+		HEIGHT[kind] = row[8]
+		var guns := {}
+		if row[11]>0:
+			guns.ground = [row[11],1.,0.,60.]
+		if row[12]>0:
+			guns.air = [row[12],1.,0.,60.]
+		fleet_specs[kind] = {"id":row[0],"role":row[2],"speed":row[9],"vision":row[10],
+			"turn":row[13],"armor":row[14],"weapons":guns,"alt":row[8],"width":row[7]*2.}
 	for name: String in TITANS:
 		var folder := "classic" if name == "Titan gốc" else name.to_lower()
 		titan_folders[name] = TITAN_ROOT + folder + "/"
@@ -182,25 +273,26 @@ static func _static_init() -> void:
 const Skill = preload("res://battle/skills/skill.gd")
 const CLASSIC = 8
 const HQ = ["hq_achilles","hq_anubis","hq_hades","hq_poseidon","hq_vigilante","hq_thor","hq_wukong","commander","classic"]
-const SERVICE_RANGE = 38.
-const SHIELD_RANGE = 40.
-const ROLES = ["Phóng từ kho chung","Chế tạo đạn chiến lược","Sản xuất máy bay","Đạn nổ lan 9 m","Chống thiết giáp","Chặn máy bay","+100 sức chứa điện","+100 sức chứa kim loại","Giảm sát thương không kích","Sửa chữa và hỗ trợ xây","Chở 6 lính","Giáp nặng","Đa nhiệm","Đánh chặn","Phóng tên lửa","Pháo bay","Phóng tên lửa","Chở 10 lính","Xưởng bay nổi","Ngư lôi"]
+const SERVICE_RANGE = 22.
+const SHIELD_RANGE = 16.
+const ROLES = ["Phóng từ kho chung","Chế tạo đạn chiến lược","Sản xuất máy bay","Đạn nổ lan 9 m","Chống thiết giáp","Chặn máy bay","+100 sức chứa điện","+100 sức chứa kim loại","Vòm 16 m · 20 giây · 300 điện","Sửa chữa và hỗ trợ xây","Chở 6 lính","Giáp nặng","Đa nhiệm","Đánh chặn","Phóng tên lửa","Pháo bay","Phóng tên lửa","Chở 10 lính","Xưởng bay nổi","Ngư lôi"]
 const BUILD = [MINE,POWER,FACTORY,DOCK,BARRACKS,AIRBASE,BATTERY,DEPOT,REPAIR,ARTILLERY,FLAK,MORTAR,SHIELD,MISSILEWORKS,SILO,MISSILE_PAD]
-const LAUNCHERS = [SILO,ROCKETJET,CRUISER]
+const LAUNCHERS = [SILO]
 const LAND_LINE = [RECON,TRUCK,TANK,HOVERTANK,SIEGE,BURROWER]
-const AIR_LINE = [4,HEAVYJET,INTERCEPTOR,ROCKETJET,GUNSHIP]
+const AIR_LINE = FLIGHT_DECK + [4]
 # Độ cao chiến đấu theo lớp máy bay, độc lập độ nhấp nhô của model.
-const HIGH_FLIGHT := [HEAVYJET,INTERCEPTOR,ROCKETJET]
+const HIGH_FLIGHT := [HEAVYJET,INTERCEPTOR,ROCKETJET,FIGHTER]
 const PLANTS = [FACTORY,DOCK,AIRBASE,BARRACKS,CARRIER]
 const NAVAL_LINE = [BARRACUDA,MANTA,LEVIATHAN,KRAKEN,CRUISER,FERRY,CARRIER,SUB]
 # [giây, kim loại, điện] để lên cấp 2, 3, 4, 5. Đây là giá của người chơi; AI được giảm theo hai hằng số bên dưới.
 const LEVEL_COSTS = [[80.,500.,500.],[110.,750.,750.],[140.,1125.,1125.],[170.,1688.,1688.]]
 const AI_LEVEL_HEADSTART := 20.
 const AI_LEVEL_DISCOUNT := 100.
-const STRIKE_RANGE = Sphere.R*TAU/3.
-const STRIKE_METERS := roundi(STRIKE_RANGE)
-const STRIKE_TEXT := "%d.%03d m" % [floori(STRIKE_METERS/1000.0), STRIKE_METERS%1000]
-const STRIKE_MIN = 100.
+# Giới hạn riêng của kỹ năng Commander Classic.
+const CLASSIC_STRIKE_RANGE = Sphere.R*TAU/3.
+const CLASSIC_STRIKE_METERS := roundi(CLASSIC_STRIKE_RANGE)
+const CLASSIC_STRIKE_MIN = 100.
+const CLASSIC_STRIKE_TEXT := "%d–%d.%03d m" % [CLASSIC_STRIKE_MIN, floori(CLASSIC_STRIKE_METERS/1000.0), CLASSIC_STRIKE_METERS%1000]
 const BLAST = 50.
 const VEHICLES = [
 	{"id":"barracuda","role":"Tuần tra","speed":14.,"width":1.85,"alt":0.,"weapons":{"ground":[29.,.5,33,40.]}},
@@ -274,7 +366,7 @@ static func line(kind: int) -> Array:
 	if kind==AIRBASE:
 		return AIR_LINE+[DRONE]
 	if kind==CARRIER:
-		return AIR_LINE
+		return FLIGHT_DECK
 	return LAND_LINE if kind==FACTORY else []
 
 const EXTRA_GUNS = {
@@ -282,15 +374,13 @@ const EXTRA_GUNS = {
 	FLAK:{"air":[48.,.55,59,72.]}, TANK:{"ground":[37.,1.6,123,42.]},
 	RECON:{"ground":[35.,.20,19.,115.]},
 	BURROWER:{"ground":[BURROWER_REACH,.85,110.,0.]},
-	HEAVYJET:{"ground":[29.,.85,55,55.],"air":[31.,.8,47,55.]},
-	INTERCEPTOR:{"air":[33.,.5,38,80.]}, GUNSHIP:{"ground":[39.,1.1,89,46.]},
-	CRUISER:{"ground":[34.,1.,46,42.]}, CARRIER:{"air":[29.,.8,46,42.]},
-	SUB:{"ground":[38.,1.6,118,36.]}
 }
 static func robot(kind: int) -> bool:
 	return kind<COMMANDER or (kind>BURROWER and kind<=HEXAPOD)
 
 static func spec(kind: int) -> Dictionary:
+	if fleet_specs.has(kind):
+		return fleet_specs[kind]
 	if kind==MISSILE_PAD:
 		return {"id":"missile_pad","role":"Chế tạo & phóng ICBM","speed":0.,"weapons":{}}
 	if kind>BURROWER:
@@ -306,6 +396,8 @@ static func spec(kind: int) -> Dictionary:
 	return VEHICLES[kind-BARRACUDA] if kind in NAVAL_LINE else Roster.UNITS[kind]
 
 static func vision_range(kind: int) -> float:
+	if fleet_specs.has(kind):
+		return fleet_specs[kind].vision
 	if kind==MISSILE_PAD:
 		return DEFAULT_VISION
 	if kind>BURROWER:
@@ -339,6 +431,8 @@ static func commander_hp(level: int,titan: bool,ai_difficulty := -1) -> float:
 	return (TITAN_BASE_HP if titan else COMMANDER_BASE_HP)+(level-1)*growth
 
 static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
+	if fleet_specs.has(kind):
+		return fleet_specs[kind].weapons.duplicate(true)
 	if kind==MISSILE_PAD:
 		return {}
 	if kind>BURROWER:
@@ -360,7 +454,7 @@ static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
 static func new_skill(variant: int) -> Skill:
 	var skill: Skill = TITAN_SKILLS[TITANS[variant]].new()
 	if variant == CLASSIC:
-		skill.reach = STRIKE_RANGE
-		skill.minimum = STRIKE_MIN
+		skill.reach = CLASSIC_STRIKE_RANGE
+		skill.minimum = CLASSIC_STRIKE_MIN
 		skill.radius = BLAST
 	return skill

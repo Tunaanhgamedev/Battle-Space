@@ -49,14 +49,11 @@ func make_robot(root: Node3D,spec: Dictionary,lod:=0,model_scale:=1.14) -> Dicti
 		}
 	return {"visual":actor,"node":base,"marker":marker,"guns":guns}
 
-func pose(robot: Dictionary,u,tracked,i: int,active: bool,dt: float,ground:=0.,transition:="") -> void:
+func pose(robot: Dictionary,u,tracked,i: int,active: bool,dt: float,ground:=0.,transition:="",speed:=1.) -> void:
 	var base: Node3D = robot.node
 	base.transform = Transform3D(Sim.frame(u.up,u.forward),u.up*(Sim.R+ground))
 	if transition.is_empty():
-		robot.visual.set_moving(u.moving)
-	elif not robot.get("switching",false):
-		robot.switching = true
-		robot.visual.motion.play(transition,0.)
+		robot.visual.set_moving(u.walking(),speed*u.pace())
 
 	robot.marker.visible = active
 	for channel in robot.guns:
@@ -82,8 +79,8 @@ func pose(robot: Dictionary,u,tracked,i: int,active: bool,dt: float,ground:=0.,t
 		yaw.rotation.y = lerp_angle(yaw.rotation.y,az,1.-exp(-dt*21.))
 		pitch.rotation.x = lerpf(pitch.rotation.x,el,1.-exp(-dt*18.))
 
-func fire_visual(robot: Dictionary,i: int,channel: String,finish: Vector3,duration: float,enemy:=false,follow=null) -> void:
-	if not robot.visual.fire(channel):
+func fire_visual(robot: Dictionary,i: int,channel: String,finish: Vector3,duration: float,enemy:=false,follow=null,animate:=true) -> void:
+	if animate and not robot.visual.fire(channel):
 		robot.visual.fire("ground")
 	var air := channel=="air"
 	var mat := hot if enemy else (amber if air else ring)
@@ -131,7 +128,8 @@ func _animate(dt: float) -> void:
 		var t := clampf(f.time/f.span,0,1)
 		var a: Vector3 = f.start
 		var b: Vector3 = (f.follow.center()+f.get("jitter",Vector3.ZERO)) if f.follow else f.end
-		var next: Vector3 = a.normalized().slerp(b.normalized(),t) * (lerpf(a.length(),b.length(),t)+4.*t*(1.-t)*f.arc)
+		var direction := Sim.arc_direction(a.normalized(),b.normalized(),t)
+		var next: Vector3 = direction * (lerpf(a.length(),b.length(),t)+4.*t*(1.-t)*f.arc)
 		var velocity := next-node.position
 		if velocity.length_squared() > .000001:
 			var stretch: Vector3 = f.get("stretch",Vector3(1.,1.,6.7))

@@ -43,7 +43,7 @@ func _init(name: String) -> void:
 	tip = row[7]
 
 func valid(b) -> bool:
-	return is_instance_valid(b) and b.hp>0 and b.riding<0
+	return is_instance_valid(b) and b.hp>0 and b.riding<0 and not b.hidden
 
 func endpoint(c,p: Vector3) -> Vector3:
 	if not p.is_finite() or p.is_zero_approx():

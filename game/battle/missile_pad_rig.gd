@@ -35,8 +35,8 @@ var produce_clip: String
 var idle_clip: String
 var launch_clip: String
 var missile_root: Node3D
-var launch_origin: Node3D
-var launch_clearance: Node3D
+var plume: Node3D
+var standby_joints: Array[Node3D] = []
 var vent_l_smoke: GPUParticles3D
 var vent_r_smoke: GPUParticles3D
 var vent_l_spark: GPUParticles3D
@@ -49,10 +49,15 @@ func _init(level: int, parent: Node3D, paint: Color) -> void:
 	idle_clip = "idle_loop" if player.has_animation("idle_loop") else "idle"
 	launch_clip = "launch_seq" if player.has_animation("launch_seq") else "fire_ground"
 	missile_root = root.find_child("MissileRoot", true, false) as Node3D
-	launch_origin = root.find_child("LaunchOrigin", true, false) as Node3D
-	launch_clearance = root.find_child("LaunchClearance", true, false) as Node3D
+	plume = root.find_child("ExhaustPlume",true,false)
+	if plume:
+		plume.visible = false
+	if missile_root:
+		missile_root.visible = false
 	for joint: Node3D in root.find_children("*", "Node3D", true, false):
 		rest[joint] = joint.transform
+		if joint.name in [&"AuxCrane",&"GantryArm"]:
+			standby_joints.append(joint)
 
 static func _make_unshaded(color: Color, additive := false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
@@ -204,7 +209,7 @@ static func warm_node() -> Node3D:
 		p.amount = 4
 		p.lifetime = 0.2
 		p.one_shot = true
-		p.emitting = true
+		p.emitting = false
 		p.process_material = pair[0]
 		p.draw_pass_1 = pair[1]
 		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -258,63 +263,33 @@ func _set_vent_fx(active: bool) -> void:
 			vent_l_spark.emitting = active
 			vent_r_spark.emitting = active
 
-func show_pose(b, now: float) -> void:
+func show_pose(b, now: float,speed:=1.) -> void:
 	var pad: MissilePad = b.pad
 	root.visible = true
-	if not b.complete():
-		root.scale = Vector3(MissilePad.PAD_SCALE, MissilePad.PAD_SCALE * maxf(0.09, b.built), MissilePad.PAD_SCALE)
-		if missile_root:
-			missile_root.visible = false
-		_set_vent_fx(false)
-		sample(false, 0.0, -1.0, "fold", 1.5)
-		return
-
-	root.scale = Vector3.ONE * MissilePad.PAD_SCALE
-	match pad.state:
-		MissilePad.PRODUCING:
-			_set_vent_fx(false)
-			if missile_root:
-				missile_root.visible = true
-			sample(false, 0.0, -1.0, produce_clip, fposmod(maxf(0.0, now - pad.state_started), 2.0))
-		MissilePad.READY:
-			_set_vent_fx(false)
-			if missile_root:
-				missile_root.visible = true
-			var openness := pad.aim_open_at(now)
-			if pad.aiming:
-				sample(false, 0.0, -1.0, "deploy", openness * 1.5)
-			elif openness > 0.002:
-				sample(false, 0.0, -1.0, "fold", (1.0 - openness) * 1.5)
-			else:
-				sample(false, 0.0, -1.0, idle_clip, fposmod(now + b.id * 0.21, 2.0))
-		MissilePad.LAUNCHING:
-			var age := clampf(now - pad.state_started, 0.0, MissilePad.LAUNCH_SECONDS)
-			var ratio := age / MissilePad.LAUNCH_SECONDS
-			if launch_clip == "launch_seq":
-				var seek_t := age
-				if pad.pre_open > 0.001 and age < 0.66:
-					seek_t = lerpf(0.66 * pad.pre_open, 0.66, age / 0.66)
-				sample(false, 0.0, -1.0, launch_clip, seek_t)
-			else:
-				sample(false, 0.0, -1.0, launch_clip, ratio * 0.5)
-			var cleared := pad.handoff_done
-			if not cleared and missile_root and launch_clearance:
-				if missile_root.position.y + 5.38 >= launch_clearance.position.y:
-					cleared = true
-			if missile_root:
-				missile_root.visible = not cleared
-			_set_vent_fx(age >= 0.68 and age <= 2.45)
-		MissilePad.RELOADING:
-			_set_vent_fx(false)
-			if missile_root:
-				missile_root.visible = false
-			var fold_t := clampf((now - pad.state_started) / MissilePad.FOLD_SECONDS, 0.0, 1.0) * 1.5
-			sample(false, 0.0, -1.0, "fold", fold_t)
-		_:
-			_set_vent_fx(false)
-			if missile_root:
-				missile_root.visible = false
-			sample(false, 0.0, -1.0, "fold", 1.5)
+	root.scale = Vector3(1.,maxf(.09,b.built),1.)*MissilePad.PAD_SCALE
+	var active: bool = b.complete() and not b.demolishing
+	var age := maxf(0.,now-pad.state_started)
+	var launch := active and pad.state==MissilePad.LAUNCHING
+	var work: bool = speed>0. and active and pad.state==MissilePad.PRODUCING and pad.working and not b.upgrading
+	if launch:
+		sample(false,0.,-1.,launch_clip,age)
+	elif active and pad.state==MissilePad.RELOADING:
+		sample(false,0.,-1.,"fold",age)
+	else:
+		sample(false,0.,-1.,produce_clip if work else idle_clip,age)
+		if not work:
+			for joint in standby_joints:
+				joint.transform = rest[joint]
+	# Không mở kẹp khi mới ngắm. Tín hiệu bàn giao là nguồn duy nhất ẩn đạn.
+	if missile_root:
+		missile_root.visible = active and (work or pad.state==MissilePad.READY or (launch and not pad.handoff_done))
+	var ignition := launch and not pad.handoff_done and age>=.68
+	if plume:
+		plume.visible = ignition
+	_set_vent_fx(ignition and speed>0.)
+	if vent_l_smoke:
+		for fx in [vent_l_smoke,vent_r_smoke,vent_l_spark,vent_r_spark]:
+			fx.speed_scale = speed
 
 func hide() -> void:
 	root.visible = false
@@ -356,6 +331,7 @@ static func spawn_icbm_entity(effects: Node3D, flight: Dictionary, lod_level := 
 
 	var scene: PackedScene = ICBM_SCENES[clampi(lod_level, 0, ICBM_SCENES.size() - 1)]
 	var model_root := scene.instantiate() as Node3D
+	var ap := Anim.prepare(model_root)
 	wrapper.add_child(model_root)
 
 	# Tô màu phe cho lớp sơn BS_Team của tên lửa.
@@ -379,24 +355,21 @@ static func spawn_icbm_entity(effects: Node3D, flight: Dictionary, lod_level := 
 	if warhead and warhead.position.z > 0.0:
 		model_root.rotation.y = PI
 
-	var ap := model_root.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var move_clip := "move"
-	if ap:
-		ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		move_clip = "move_loop" if ap.has_animation("move_loop") else "move"
-		ap.play(move_clip)
-		ap.seek(0.0, true)
+	var motion := Anim.new(ap)
+	var move_clip := "move_loop" if ap and ap.has_animation("move_loop") else "move"
+	motion.sample(move_clip,0.)
 
 	var trail_host: Node3D = thrust if thrust else wrapper
 	var smoke := GPUParticles3D.new()
+	smoke.emitting = false
 	smoke.amount = 48
 	smoke.lifetime = 1.45
 	smoke.local_coords = false
 	smoke.process_material = _trail_smoke_mat
 	smoke.draw_pass_1 = _trail_quad
 	smoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	smoke.emitting = true
 	trail_host.add_child(smoke)
+	smoke.emitting = true
 
 	var glow_ball := Geo.ball(trail_host, _fire_orange_mat, Vector3.ZERO, 0.36)
 	glow_ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -416,7 +389,7 @@ static func spawn_icbm_entity(effects: Node3D, flight: Dictionary, lod_level := 
 		"id": int(flight.id),
 		"node": wrapper,
 		"model": model_root,
-		"player": ap,
+		"controller": motion,
 		"clip": move_clip,
 		"warhead": warhead,
 		"thrust": thrust,
@@ -438,12 +411,7 @@ static func update_icbm_entity(vis: Dictionary, flight: Dictionary) -> void:
 		next_pos = curr + MissilePad.flight_tangent(flight, raw_t) * 2.5
 	var pad_fwd: Vector3 = flight.pad_forward
 	orient_icbm_safe(wrapper, curr, next_pos, pad_fwd)
-	var ap: AnimationPlayer = vis.get("player")
-	if ap:
-		var clip_name: String = vis.get("clip", "move")
-		if ap.current_animation != clip_name:
-			ap.play(clip_name)
-		ap.seek(fposmod(elapsed * 1.4, 1.0), true)
+	vis.controller.sample(vis.clip,elapsed*1.4)
 	var glow: Node3D = vis.get("glow")
 	if is_instance_valid(glow):
 		glow.scale = Vector3.ONE * (0.92 + 0.16 * sin(elapsed * 34.0))
@@ -509,6 +477,7 @@ static func spawn_strategic_explosion(effects: Node3D, flight: Dictionary) -> Di
 	root_fx.add_child(blast_light)
 
 	var debris := GPUParticles3D.new()
+	debris.emitting = false
 	debris.position = Vector3.UP * 1.4
 	debris.amount = 36
 	debris.lifetime = 1.25
@@ -517,8 +486,8 @@ static func spawn_strategic_explosion(effects: Node3D, flight: Dictionary) -> Di
 	debris.process_material = _blast_debris_mat
 	debris.draw_pass_1 = _spark_quad
 	debris.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	debris.emitting = true
 	root_fx.add_child(debris)
+	debris.emitting = true
 
 	return {
 		"root": root_fx,

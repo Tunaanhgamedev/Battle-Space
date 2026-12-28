@@ -20,12 +20,12 @@ var pitch: Node3D
 var muzzles := {}
 var motion: AnimationPlayer
 var gunner: AnimationPlayer
+const Anim = preload("res://scripts/action_anim.gd")
+var movement: Anim
+var weapon: Anim
 var rest_pitch := 0.0
 var aim_az := 0.0
 var aim_el := 0.0
-var speed := 0.0
-var last_up := Vector3.ZERO
-var last_time := 0.0
 var next_missile := 0
 var shots: Array = []
 var tracer := Geo.paint(Color("ffe08a"),true)
@@ -37,8 +37,6 @@ func _init(world_node: Node3D,fx: Node3D,match_state,unit_id: int,b,ring_materia
 	effects = fx
 	state = match_state
 	id = unit_id
-	last_up = b.up
-	last_time = state.time
 	node = Node3D.new()
 	world.add_child(node)
 	node.name = "ReconWalker_%d" % id
@@ -69,6 +67,7 @@ func _build(detail: int,team: int) -> void:
 			body_model = actor.model
 		else:
 			body_model = scene.instantiate()
+		Anim.prepare(body_model)
 		node.add_child(body_model)
 		if actor and team==1:
 			actor.set_team_color(Color(R.COLORS[1]))
@@ -76,9 +75,8 @@ func _build(detail: int,team: int) -> void:
 			player.active = false # tự điều khiển bằng hai lớp bên dưới
 		motion = _layer(scene,"move_loop")
 		gunner = _layer(scene,"fire_ground")
-		if motion and motion.has_animation("move_loop"):
-			motion.get_animation("move_loop").loop_mode = Animation.LOOP_LINEAR
-			motion.play("move_loop")
+		movement = Anim.new(motion)
+		weapon = Anim.new(gunner)
 	body_model.scale = Vector3.ONE*MODEL_SCALE
 	yaw = body_model.find_child("GroundYaw",true,false)
 	pitch = body_model.find_child("GroundPitch",true,false)
@@ -90,6 +88,7 @@ func _build(detail: int,team: int) -> void:
 # Tạo một AnimationPlayer riêng từ clip gốc, để chân và súng chạy cùng lúc.
 func _layer(scene: PackedScene,needed: String) -> AnimationPlayer:
 	var source: Node = scene.instantiate()
+	Anim.prepare(source)
 	var result: AnimationPlayer = null
 	for original: AnimationPlayer in source.find_children("*","AnimationPlayer",true,false):
 		if not original.has_animation(needed):
@@ -148,33 +147,21 @@ func _play_fire(channel: String) -> void:
 	if not gunner.has_animation(clip):
 		clip = "fire_ground"
 	if gunner.has_animation(clip):
-		gunner.stop(true)
-		gunner.play(clip)
+		weapon.trigger(clip)
 
 func _puff(at: Vector3,material: Material,size: float,life: float) -> void:
 	var ball := Geo.ball(effects,material,at,size)
 	shots.append({"node":ball,"left":life,"life":life})
 
 func update(dt: float,b,shown: bool,active: bool) -> void:
-	# Vận tốc thực theo thời gian mô phỏng, để chân không trượt.
-	if state.time>last_time:
-		speed = last_up.angle_to(b.up)*Sim.R/(state.time-last_time)
-		last_up = b.up
-		last_time = state.time
 	node.visible = shown
 	node.transform = Transform3D(Sim.frame(b.up,b.forward),b.up*(Sim.R+b.altitude))
 	marker.visible = active
 	_fly(dt)
 	if not shown:
 		return
-	if motion and motion.has_animation("move_loop"):
-		if b.moving and speed>.3:
-			if motion.current_animation!="move_loop":
-				motion.play("move_loop")
-			motion.advance(dt*speed/CLIP_SPEED)
-		else:
-			motion.play("move_loop")
-			motion.seek(0.0,true)
+	if motion:
+		movement.cycle("move_loop" if b.walking() else "idle_loop",dt,b.motion_speed/CLIP_SPEED if b.walking() else 1.)
 	if gunner and gunner.is_playing():
 		gunner.advance(dt)
 	_aim(dt,b)

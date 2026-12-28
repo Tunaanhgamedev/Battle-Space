@@ -43,6 +43,6 @@ func cast(_sim, _cmd, _point: Vector3) -> String:
 func nearby(sim, cmd) -> Array:
 	var enemies := []
 	for body in sim.bodies.values():
-		if body.team != cmd.team and body.riding < 0 and sim.Rules.dist(body.up,cmd.up) < reach:
+		if body.team != cmd.team and not body.hidden and body.riding < 0 and sim.Rules.dist(body.up,cmd.up) < reach:
 			enemies.append(body)
 	return enemies

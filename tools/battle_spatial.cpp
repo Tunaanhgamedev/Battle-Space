@@ -51,6 +51,8 @@ static bool solve(float *p,int count) {
     vector<int> heads((hi[0]-lo[0]+1)*ny*nz,-1), next(count);
     for(int i=count-1;i>=0;i--){
         const float *a=p+i*N;
+        // Type 3 can query visible targets but never enters their candidate lists.
+        if(a[8]==3)continue;
         int &head=heads[key(cell(a[0]),cell(a[1]),cell(a[2]))];
         next[i]=head;
         head=i;
@@ -82,7 +84,7 @@ static bool solve(float *p,int count) {
                 if(a==b)continue;
                 float dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];
                 float d2=dx*dx+dy*dy+dz*dz;
-                if(b>a && a[4]==b[4] && (a[7]||b[7])){
+                if(b>a && a[8]!=3 && a[4]==b[4] && (a[7]||b[7])){
                     double threshold=(double(a[3])+b[3])*.91;
                     if(d2<threshold*threshold){
                         double d=sqrt(double(d2));
@@ -167,6 +169,9 @@ static void init(void*,GDExtensionInitializationLevel level){
     auto meta=GDEXTENSION_METHOD_ARGUMENT_METADATA_NONE;
     m.argument_count=1;m.arguments_info=&prop;m.arguments_metadata=&meta;
     m.has_return_value=true;m.return_value_info=&prop;
+    API(ClassdbRegisterExtensionClassMethod,"classdb_register_extension_class_method")(library,&cls,&m);
+    drop(&method);
+    name(&method,"scan_v3",false);
     API(ClassdbRegisterExtensionClassMethod,"classdb_register_extension_class_method")(library,&cls,&m);
     motion::init(&cls);
     drop(&cls);drop(&parent);drop(&method);drop(&arg);drop(&size);

@@ -43,9 +43,6 @@ func refresh(state, selected: Array, inspected: int = -1, group: Array = [],dock
 		match b.kind:
 			Rules.REPAIR: rings.append([b.up,Rules.SERVICE_RANGE,"repair"])
 			Rules.SHIELD: rings.append([b.up,Rules.SHIELD_RANGE,"shield"])
-			Rules.SILO,Rules.MISSILE_PAD:
-				rings.append([b.up,Rules.STRIKE_MIN,"min"])
-				rings.append([b.up,Rules.STRIKE_RANGE,"ground"])
 			_:
 				if b.guns.is_empty():
 					continue

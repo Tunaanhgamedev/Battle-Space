@@ -53,7 +53,7 @@ Game chưa có điểm giáp cơ bản. Giảm giáp 25% nhân sát thương nh�
 - [hud.gd](../hud.gd) và [duel.gd](../duel.gd) chuyển ô trên cạnh `Hạ trụ` sang kỹ năng thứ 2 `[V]` khi ở dạng Titan, giữ nguyên thẻ `[G]` bên dưới và 1 kỹ năng duy nhất khi ở dạng Commander; tự hủy ngắm khi chết hoặc biến hình. [ground_target.gd](ground_target.gd) vẽ chỉ thị 4 kiểu ngắm trên mặt cầu. [opponent.gd](../opponent.gd) và lớp mô phỏng khóa cứng 2 lớp không cho AI dùng kỹ năng độc quyền.
 - [powers.gd](powers.gd) và [secondary.gd](secondary.gd) xử lý sự kiện, mốc thời gian và mục tiêu theo ID. [presentation.gd](../presentation.gd), [titan_art.gd](../titan_art.gd), [visuals.gd](visuals.gd) và [secondary_fx.gd](secondary_fx.gd) điều khiển khớp vũ khí và hiệu ứng VFX 3 nhịp (preload/pre-warm sẵn [field.gdshader](field.gdshader), [barrier.gdshader](barrier.gdshader) và [cage.gdshader](cage.gdshader)).
 - Nội tại dạng Titan của Poseidon (`Vượt biển`) và Vigilante (`Giáp cơ động`) vẫn giữ nguyên khi biến hình; các chiêu tự động cũ ở ô trên (như `Sét lan` của Thor) đã được thay thế hoàn toàn bằng 9 kỹ năng chủ động `[V]`.
-- Classic giữ tên lửa độc lập với trường sửa chữa. Tên lửa cấp 3 dùng cơ chế cũ từ 100 đến 2.094 m, nổ sau 6 giây, sát thương tối đa 1.500 trong 50 m, hồi 60 giây.
+- Classic giữ tên lửa độc lập với trường sửa chữa. Tên lửa cấp 3 có tầm 100–2.094 m, nổ sau 6 giây, gây tối đa 2.000 sát thương tại tâm và giảm về 0 ở bán kính 50 m. Thời gian hồi là 30 giây.
 
 ## Thử nhanh
 

@@ -45,7 +45,7 @@ func warm_up(camera: Camera3D) -> void:
 	warm.get_node("Disk").material_override.shader = Field
 	shell(warm,Color.CYAN)
 	secondary.water(warm)
-	warm.get_node("Sparks").emitting = true
+	warm.get_node("Sparks").emitting = false
 	RenderingServer.frame_post_draw.connect(_finish_warm,CONNECT_ONE_SHOT)
 
 func _finish_warm() -> void:
