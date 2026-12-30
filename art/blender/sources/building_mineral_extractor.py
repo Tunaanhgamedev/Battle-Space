@@ -213,10 +213,13 @@ def build_hollow_extractor_base(m, base):
     build_antenna(m, base, (cx_r - .06, cy_r, 1.60), height=1.18, label='Chute', beacon=True, sway_deg=3.0)
 
     # Animated Extracted Ore Chunk gliding down right chute ONLY during 'mine_loop'!
-    ore = m.part('ConveyorOre', base, (cx_r + .36, cy_r, .86))
+    # The exporter writes one translation channel per node. Split the two axes
+    # across a carriage and its child so the ore follows the same sloped path.
+    slide = m.part('ConveyorSlide', base, (cx_r + .36, cy_r, .86))
+    ore = m.part('ConveyorOre', slide, (cx_r + .36, cy_r, .86))
     ore.box(DARK, (cx_r + .36, cy_r, .86), (.22, .26, .18), .03)
     ore.box(LAMP, (cx_r + .36, cy_r, .95), (.12, .14, .03), level=0)
-    ore.motion('mine_loop', 'x', [(0.00, 0.0), (.15, .04), (.72, .68), (.88, .68), (1.00, 0.0)])
+    slide.motion('mine_loop', 'x', [(0.00, 0.0), (.15, .04), (.72, .68), (.88, .68), (1.00, 0.0)])
     ore.motion('mine_loop', 'z', [(0.00, 0.0), (.15, -.03), (.72, -.46), (.88, -.46), (1.00, 0.0)])
 
 
@@ -313,7 +316,7 @@ def build_derrick_tower(m, base):
 # 3. Reciprocating Drill Carriage, True 3D Helical Plasma Auger & Bore Plasma
 # ---------------------------------------------------------------------------
 
-def build_rotary_drill_and_bore_vfx(m, base):
+def build_rotary_drill_and_bore_vfx(m, base, lod):
     """Build sliding DrillCarriage -> spinning 3D Helical Auger DrillSpin + Borehole Plasma!"""
     # --- A. Sliding Heavy Drill Carriage ('DrillCarriage', plunges -0.68m into pit!) ---
     carriage = m.part('DrillCarriage', base, (0.0, 0.0, 3.20))
@@ -444,7 +447,7 @@ def build_mineral_extractor(lod):
 
     build_hollow_extractor_base(m, base)
     build_derrick_tower(m, base)
-    build_rotary_drill_and_bore_vfx(m, base)
+    build_rotary_drill_and_bore_vfx(m, base, lod)
 
     return m
 
