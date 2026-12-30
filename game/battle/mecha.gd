@@ -10,6 +10,7 @@ const ROCKETS := ["AirMuzzleL","AirMuzzleR"]
 const PLASMA := ["PlasmaMuzzleL","PlasmaMuzzleR"]
 const MISSILES := ["MissileMuzzleL","MissileMuzzleR"]
 var kind: int
+var multi := false
 var primary := 0.
 var rockets := 0.
 var coax := 0.
@@ -27,6 +28,7 @@ var deploying := false
 
 func _init(unit: int) -> void:
 	kind = unit
+	multi = kind==R.GUNNER or kind==R.RECON_WALKER or kind==R.HEXAPOD
 
 func interrupt() -> void:
 	burst_target = -1
@@ -50,14 +52,16 @@ func walk(sim: State,b: State.Body,from: Vector3,dt: float) -> void:
 		deploying = b.mode==R.FOCUS and not b.walking() and b.can_target(focus) and R.dist(b.up,focus.up)<=b.guns[focus.channel()][0]
 		kneel = move_toward(kneel,1. if deploying else 0.,dt/1.5)
 
-func _target(sim: State,b: State.Body,channel: String) -> State.Body:
-	var enemy: State.Body = sim.bodies.get(b.locks[channel])
-	if not b.can_target(enemy) or enemy.channel()!=channel or b.up.angle_to(enemy.up)*R.Sphere.R>b.guns[channel][0]:
-		return null
-	return enemy
+# Chỉ dùng trong lượt bắn hiện tại. Hai nòng và tên lửa cùng đích dùng chung
+# khoảng cách, kể cả khi bệ phòng không đang bắn xuống mặt đất.
+func _distance(b: State.Body,enemy: State.Body,key: String) -> float:
+	if not b.can_target(enemy,key):
+		return -1.
+	var metres := b.up.angle_to(enemy.up)*R.Sphere.R
+	return metres if metres<=b.guns[key][0] else -1.
 
-func _shoot(sim: State,b: State.Body,target: State.Body,gun: Array,muzzle: String,animation: String,damage: float,missile:=false) -> void:
-	var span := maxf(.05,b.up.angle_to(target.up)*R.Sphere.R/float(gun[3]))
+func _shoot(sim: State,b: State.Body,target: State.Body,gun: Array,metres: float,muzzle: String,animation: String,damage: float,missile:=false) -> void:
+	var span := maxf(.05,metres/float(gun[3]))
 	var power := damage*(1.1 if b.tactical_buff else 1.)*(1.2 if b.rally>sim.time else 1.)
 	sim.projectile(b,target,power,span,not missile and damage<=30.)
 	if sim.combat_log:
@@ -66,37 +70,41 @@ func _shoot(sim: State,b: State.Body,target: State.Body,gun: Array,muzzle: Strin
 			sim.logged_weapons[key] = 0
 		if sim.logged_weapons[key]<3:
 			print("SHOT t=%.2f id=%d %s target=%d kind=%d distance=%.2f dmg=%.1f aura=%s" % [
-				sim.time,b.id,key,target.id,target.kind,R.dist(b.up,target.up),power,b.tactical_buff])
+				sim.time,b.id,key,target.id,target.kind,metres,power,b.tactical_buff])
 			sim.logged_weapons[key] += 1
 	port = muzzle
 	actions["coax" if muzzle=="CoaxMuzzle" else animation] = sim.time
 	if b.shot_visible or b.lock_until>sim.time:
 		sim.fired.emit(b.id,target.channel(),target.id,span)
 
-func _pair(sim: State,b: State.Body,target: State.Body,gun: Array,ports: Array,animation: String,missile:=false) -> void:
+func _pair(sim: State,b: State.Body,target: State.Body,gun: Array,metres: float,ports: Array,animation: String,missile:=false) -> void:
 	for muzzle in ports:
-		_shoot(sim,b,target,gun,muzzle,animation,gun[2],missile)
+		_shoot(sim,b,target,gun,metres,muzzle,animation,gun[2],missile)
 
-func fire(sim: State,b: State.Body,dt: float) -> void:
+func fire(sim: State,b: State.Body,dt: float,locks: Dictionary,focus: int,spotted: int) -> void:
 	# Giữ phần lẻ của tick khi bắn liên tục để +15% tác dụng cả với súng 0,2 s.
 	# Không tích lũy lượt bắn trong thời gian mất mục tiêu.
 	primary = primary-dt if primary>.00001 else 0.
-	rockets = rockets-dt if rockets>.00001 else 0.
-	coax = coax-dt if coax>.00001 else 0.
-	if b.locks.is_empty() and remaining==0:
-		aim = b.spotted
+	if rockets!=0.:
+		rockets = rockets-dt if rockets>.00001 else 0.
+	if coax!=0.:
+		coax = coax-dt if coax>.00001 else 0.
+	if locks.is_empty() and remaining==0:
+		aim = spotted
 		return
-	interval -= dt
 	if remaining>0:
+		interval -= dt
 		var locked: State.Body = sim.bodies.get(burst_target)
-		if (b.focus>=0 and b.focus!=burst_target) or not b.can_target(locked) or R.dist(b.up,locked.up)>b.guns[locked.channel()][0]:
+		var key := locked.channel() if locked else ""
+		var metres := _distance(b,locked,key) if locked and (focus<0 or focus==burst_target) else -1.
+		if metres<0.:
 			remaining = 0
 			burst_target = -1
 		else:
 			aim = burst_target
 			if interval<=.00001:
-				var gun: Array = b.guns[locked.channel()]
-				_shoot(sim,b,locked,gun,"GroundMuzzle","fire_"+locked.channel(),gun[2])
+				var gun: Array = b.guns[key]
+				_shoot(sim,b,locked,gun,metres,"GroundMuzzle","fire_"+key,gun[2])
 				remaining -= 1
 				interval += .1
 				if remaining==0:
@@ -104,60 +112,67 @@ func fire(sim: State,b: State.Body,dt: float) -> void:
 			return
 	# Khi đang nạp, tháp chỉ cần ID để ngắm. Vẫn kiểm tra lại tầm và
 	# loại mục tiêu ngay trong bước khai hỏa, kể cả giữa loạt đạn.
-	var multi := kind==R.GUNNER or kind==R.RECON_WALKER or kind==R.HEXAPOD
 	if primary>.00001 and (not multi or (rockets>.00001 and (kind!=R.HEXAPOD or coax>.00001))):
-		aim = b.locks.get("ground",b.spotted)
-		if b.locks.has("air") and (aim<0 or b.focus==b.locks.air):
-			aim = b.locks.air
+		aim = locks.get("ground",spotted)
+		if locks.has("air") and (aim<0 or focus==locks.air):
+			aim = locks.air
 		return
-	var ground := _target(sim,b,"ground") if b.locks.has("ground") else null
-	var air := _target(sim,b,"air") if b.locks.has("air") else null
-	var enemy := air if air and (not ground or b.focus==air.id) else ground
-	aim = enemy.id if enemy else b.spotted
+	var ground: State.Body = sim.bodies.get(locks.ground) if locks.has("ground") else null
+	var ground_m := _distance(b,ground,"ground") if ground else -1.
+	if ground_m<0.:
+		ground = null
+	var air: State.Body
+	var air_m := -1.
+	# Súng đơn ưu tiên đích dưới đất trừ khi có lệnh tập trung trên không.
+	if locks.has("air") and (multi or not ground or focus==locks.air):
+		air = sim.bodies.get(locks.air)
+		air_m = _distance(b,air,"air") if air else -1.
+		if air_m<0.:
+			air = null
+	var enemy := air if air and (not ground or focus==air.id) else ground
+	aim = enemy.id if enemy else spotted
 	if not enemy:
 		return
-	var channel: String = enemy.channel()
-	var weapon: Array = b.guns[channel]
-	match kind:
-		R.SIEGE_WALKER:
-			if primary<=.00001:
-				var salvo := rockets<=.00001
-				var action := "fire_"+channel if salvo else "fire_plasma"
-				_pair(sim,b,enemy,weapon,PLASMA,action)
-				if salvo:
-					_pair(sim,b,enemy,SIEGE_ROCKET,MISSILES,action,true)
+	if not multi:
+		var channel := "air" if enemy==air else "ground"
+		var distance := air_m if enemy==air else ground_m
+		var weapon: Array = b.guns[channel]
+		primary += weapon[1]
+		match kind:
+			R.SIEGE_WALKER:
+				var with_missiles := rockets<=.00001
+				var action := "fire_"+channel if with_missiles else "fire_plasma"
+				_pair(sim,b,enemy,weapon,distance,PLASMA,action)
+				if with_missiles:
+					_pair(sim,b,enemy,SIEGE_ROCKET,distance,MISSILES,action,true)
 					rockets += 3.6
-				primary += weapon[1]
-		R.GUNNER,R.RECON_WALKER,R.HEXAPOD:
-			var missiles = air
-			if ground and (not air or b.focus==ground.id):
-				if kind!=R.GUNNER or ground.structure or ground.titan or ground.kind in [R.TANK,R.SIEGE,R.SIEGE_WALKER,R.HEXAPOD,R.BURROWER,R.COMMANDER]:
-					missiles = ground
-			var salvo: bool = missiles!=null and rockets<=.00001 and (missiles!=ground or kind!=R.RECON_WALKER or primary<=.00001)
-			if ground and primary<=.00001:
-				var gun: Array = b.guns.ground
-				if kind==R.RECON_WALKER:
-					_pair(sim,b,ground,gun,RIFLES,"fire_ground" if salvo and missiles==ground else "fire_rifles")
-				elif kind==R.GUNNER:
-					_pair(sim,b,ground,gun,GUNNER_PORTS,"fire_ground")
-				else:
-					_shoot(sim,b,ground,gun,"GroundMuzzle","fire_ground",gun[2])
-				primary += gun[1]
-			if ground and kind==R.HEXAPOD and coax<=.00001:
-				_shoot(sim,b,ground,COAX_GUN,"CoaxMuzzle","fire_ground",12.)
-				coax += .25
-			if salvo:
-				_pair(sim,b,missiles,b.guns.air,ROCKETS,"fire_ground" if kind==R.RECON_WALKER and missiles==ground else "fire_air",true)
-				rockets += b.guns.air[1]
-		_:
-			if primary>.00001:
-				return
-			primary += weapon[1]
-			if kind==R.HOVERTANK:
-				_pair(sim,b,enemy,weapon,RIFLES,"fire_ground")
-				return
-			_shoot(sim,b,enemy,weapon,"GroundMuzzle","fire_"+channel,weapon[2])
-			if kind in [R.ASSAULT,R.TACTICAL]:
-				burst_target = enemy.id
-				remaining = 2
-				interval = .1
+			R.HOVERTANK:
+				_pair(sim,b,enemy,weapon,distance,RIFLES,"fire_ground")
+			_:
+				_shoot(sim,b,enemy,weapon,distance,"GroundMuzzle","fire_"+channel,weapon[2])
+				if kind==R.ASSAULT or kind==R.TACTICAL:
+					burst_target = enemy.id
+					remaining = 2
+					interval = .1
+		return
+	# Các cụm súng độc lập chỉ phải tra thông số của vũ khí đến lượt bắn.
+	var missiles := air
+	if rockets<=.00001 and ground and (not air or focus==ground.id):
+		if kind!=R.GUNNER or ground.structure or ground.titan or ground.kind in [R.TANK,R.SIEGE,R.SIEGE_WALKER,R.HEXAPOD,R.BURROWER,R.COMMANDER]:
+			missiles = ground
+	var salvo: bool = missiles!=null and rockets<=.00001 and (missiles!=ground or kind!=R.RECON_WALKER or primary<=.00001)
+	if ground and primary<=.00001:
+		var gun: Array = b.guns.ground
+		if kind==R.RECON_WALKER:
+			_pair(sim,b,ground,gun,ground_m,RIFLES,"fire_ground" if salvo and missiles==ground else "fire_rifles")
+		elif kind==R.GUNNER:
+			_pair(sim,b,ground,gun,ground_m,GUNNER_PORTS,"fire_ground")
+		else:
+			_shoot(sim,b,ground,gun,ground_m,"GroundMuzzle","fire_ground",gun[2])
+		primary += gun[1]
+	if ground and kind==R.HEXAPOD and coax<=.00001:
+		_shoot(sim,b,ground,COAX_GUN,ground_m,"CoaxMuzzle","fire_ground",12.)
+		coax += .25
+	if salvo:
+		_pair(sim,b,missiles,b.guns.air,air_m if missiles==air else ground_m,ROCKETS,"fire_ground" if kind==R.RECON_WALKER and missiles==ground else "fire_air",true)
+		rockets += b.guns.air[1]

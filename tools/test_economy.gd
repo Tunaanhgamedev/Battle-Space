@@ -4,6 +4,7 @@ extends SceneTree
 ## Phần 1: công trình chưa xong không cộng sản lượng, thi công không kéo hiệu suất
 ## sản xuất xuống; xong thì cộng, bị phá thì trừ.
 ## Phần 2: drone bấm liên tiếp mỏ -> máy phát -> sửa chữa thì làm tuần tự từng việc.
+## Phần 3: hai drone cùng thi công. Phần 4: tự hồi máu của Commander và Titan.
 const State = preload("res://battle/state.gd")
 const Rules = preload("res://battle/rules.gd")
 
@@ -120,5 +121,55 @@ func _initialize() -> void:
 			break
 	check("Mỏ xong nhanh hơn với 2 drone",done3 and game.time<8.,"xong sau %fs" % game.time)
 	check("Cả hai drone rảnh sau khi xong",lead.site<0 and helper.site<0 and lead.queue.is_empty() and helper.queue.is_empty())
+	# ---------- Phần 4: tự hồi máu, không tính sửa chữa từ drone ----------
+	game = State.new(0,0)
+	for team in 2:
+		var leader := game.commander(team)
+		var rates := [0.,.002,.003,.005,.008] if team==0 else [0.,.005,.006,.008,.011]
+		var titan_rate := .005 if team==0 else .008
+		for level in range(1,6):
+			leader.level = level
+			leader.hp = leader.maximum*.5
+			for tick in 20:
+				game._charge(team,.05)
+			var gain := leader.hp-leader.maximum*.5
+			check("Phe %d, Commander cấp %d" % [team,level],
+				is_equal_approx(gain,leader.maximum*rates[level-1]),"hồi %.2f HP/s" % gain)
+		# Mốc trận dài để bắt lỗi tích lũy khi cộng các bước 0,05 giây.
+		game.time = 501.
+		check("Bắt đầu biến hình",game.transform_commander(team)=="")
+		for tick in 30:
+			game.time += .05
+			game._charge(team,.05)
+		check("Biến Titan sau đúng 1,5 giây",leader.titan and leader.transition==0.)
+		leader.hp = leader.maximum*.5
+		game._charge(team,1.)
+		check("Titan phe %d hồi đúng theo HP tối đa" % team,
+			leader.titan and is_equal_approx(leader.hp,leader.maximum*(.5+titan_rate)))
+		leader.wounded_until = game.time+1.
+		game._charge(team,1.)
+		check("Vết thương giảm một nửa lượng hồi",is_equal_approx(leader.hp,leader.maximum*(.5+1.5*titan_rate)))
+		leader.hp = leader.maximum-1.
+		game._charge(team,1.)
+		check("Không vượt HP tối đa",leader.hp==leader.maximum)
+		for tick in 569:
+			game.time += .05
+		check("Chưa được hạ trụ trước 30 giây",game.transform_commander(team)!="")
+		game.time += .05
+		check("Bắt đầu hạ trụ",game.transform_commander(team)=="")
+		leader.hp = leader.maximum*(.5-1.5*titan_rate)
+		for tick in 30:
+			game.time += .05
+			game._charge(team,.05)
+		check("Hạ trụ sau đúng 1,5 giây",leader.transition==0. and not leader.titan)
+		check("Hạ trụ giữ tỉ lệ HP",not leader.titan and is_equal_approx(leader.hp,leader.maximum*.5))
+		game._charge(team,1.)
+		check("Hạ trụ khôi phục hồi máu cấp 5",is_equal_approx(leader.hp,leader.maximum*(.5+rates[4])))
+	for ai in [true,false]:
+		game.set_ai(0,ai)
+		var leader := game.commander(0)
+		leader.hp = leader.maximum*.5
+		game._charge(0,1.)
+		check("Hồi máu theo bên điều khiển quân xanh",is_equal_approx(leader.hp,leader.maximum*(.511 if ai else .508)))
 	print("Kết quả: %d lỗi" % fails)
 	quit(1 if fails>0 else 0)

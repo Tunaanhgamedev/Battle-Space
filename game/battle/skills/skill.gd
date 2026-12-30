@@ -2,6 +2,18 @@ extends RefCounted
 ## Mỗi phe giữ một bản riêng trong suốt trận.
 # PASSIVE là nội tại, AUTO tự dùng khi đủ điều kiện. POINT chọn điểm, INSTANT bấm để dùng ngay.
 enum Mode { PASSIVE, AUTO, POINT, INSTANT }
+enum AttackMode { RANGED_ONLY, HYBRID, MELEE_ONLY }
+var attack_mode := AttackMode.HYBRID
+var melee_range := 13.0 # Khoảng cách tâm đến tâm, tính bằng mét.
+
+func configure_attacks(guns: Dictionary) -> void:
+	if attack_mode == AttackMode.MELEE_ONLY:
+		guns.erase("air")
+		guns.ground[0] = melee_range
+
+func uses_melee(distance: float) -> bool:
+	return attack_mode != AttackMode.RANGED_ONLY and distance <= melee_range
+
 # Tên ngắn hiển thị trên màn chọn Titan và trong trận.
 var title := "Kỹ năng"
 # Chọn một chế độ ở trên. Nội tại không có nút bấm.

@@ -1,6 +1,7 @@
 extends "res://scripts/unit_art.gd"
 const Anim = preload("res://scripts/action_anim.gd")
 const StationArt = preload("res://battle/installation_art.gd")
+const Bay = preload("res://battle/factory_bay.gd")
 const Production = preload("res://battle/production_anim.gd")
 const State = preload("res://battle/state.gd")
 const R = preload("res://battle/rules.gd")
@@ -16,6 +17,8 @@ var view: Orbit
 var models := {}
 var art := Structures.new()
 var deposits := {}
+# Mỗi vỉa có 12 mesh. Tái dùng khi lia qua bờ hoặc đổi ngưỡng zoom.
+var spare_ores: Array[Node3D] = []
 var ghost: Node3D
 var footprint: MeshInstance3D
 var dock_ghost: Node3D
@@ -606,6 +609,7 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 	state.crashed.connect(_crash_blast)
 	state.changed.connect(_swap)
 	state.fired.connect(_shot)
+	state.titan_strike.connect(_titan_strike)
 	state.embarked.connect(_embarked)
 	state.launched.connect(_recoil)
 	state.hit.connect(_hit)
@@ -645,12 +649,11 @@ func create(id: int,lod:=1) -> void:
 		var custom := TitanArt.new()
 		var holder := art.root(base)
 		if custom.attach(holder,custom_scenes[key],variant,use_titan,b.team):
-			model = {"node":base,"custom":custom,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
+			model = {"node":base,"custom":custom,"holder":holder,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
 			if b.illusion:
 				holder.scale = Vector3.ONE*(1.85/3.95)
 			elif variant == R.CLASSIC and not b.titan:
 				holder.position.y = .64
-				model.holder = holder
 				model.pad = art.root(base)
 				art.foundation(model.pad,b.team,3.62)
 				Geo.ring(model.pad,art.lights[b.team],Vector3.UP*.69,2.78,.046)
@@ -665,7 +668,19 @@ func create(id: int,lod:=1) -> void:
 		if state.bodies.size()>200:
 			lod = 2
 		var station := StationArt.new(pivot,b.kind,b.team,lod)
+		if b.kind==R.MINE and b.layer==R.WATER:
+			art.offshore(pivot,b.team)
 		model = {"node":base,"pivot":pivot,"station":station,"lod":lod,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
+	elif R.BAY_MODELS.has(b.kind):
+		var base := art.root(world)
+		var pivot := art.root(base)
+		var bay := Bay.new(pivot,b.kind,b.team,lod)
+		var marker := Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)
+		if b.kind==R.DOCK:
+			marker.position += State.Harbor.SLIP_CENTER
+			marker.scale = Bay.SLIP/(b.radius+.35)
+			marker.scale.y = 1.
+		model = {"node":base,"pivot":pivot,"bay":bay,"lod":lod,"marker":marker}
 	elif b.platform:
 		var base := art.root(world)
 		var fleet := FleetArt.new()
@@ -748,10 +763,14 @@ func _register_model(model: Dictionary,b: State.Body,id: int) -> void:
 	else:
 		distant_models[id] = true
 	node.name = "%s_%d" % [R.NAMES[b.kind],id]
-	node.transform = Transform3D(Sim.frame(b.up,b.forward),b.up*(Sim.R+b.altitude))
+	node.transform = Bay.dock_pose(b.up,b.forward) if b.kind==R.DOCK else Transform3D(Sim.frame(b.up,b.forward),b.up*(Sim.R+b.altitude))
 	models[id] = model
 
 func _quiet(model: Dictionary) -> void:
+	if model.has("bay"):
+		model.bay.quiet()
+	if model.has("station"):
+		model.station.quiet()
 	if model.has("factory_rig"):
 		model.factory_rig.production.quiet()
 	if model.has("custom") and model.custom.controller:
@@ -855,6 +874,16 @@ func _flash(pos: Vector3,mat: Material,size: float,life: float,velocity:=Vector3
 		combat_fx.flash(pos,mat.albedo_color,size,life,velocity)
 	else:
 		super._flash(pos,mat,size,life,velocity)
+
+func _titan_strike(id: int,direction: Vector3) -> void:
+	var model: Dictionary = models.get(id,{})
+	if not model.has("custom"):
+		return
+	if model.custom.clips.has("melee"):
+		model.custom.trigger("melee")
+	else:
+		model.strike_time = state.time
+		model.strike_dir = direction
 
 func _shot(id: int,channel: String,target: int,seconds: float) -> void:
 	if models.size()>600 and view.distance>72. and not state.bodies[id].titan and not state.bodies[id].illusion and state.bodies[id].lock_until<=state.time:
@@ -1001,16 +1030,19 @@ func _hit(point: Vector3,dead: bool,light_hit:=false) -> void:
 # hành lang phải để trống, mũi tên ở giữa chỉ chiều tàu rời xưởng.
 func _dock_preview() -> void:
 	dock_ghost = art.root(ghost)
-	art.building(dock_ghost,0,R.DOCK)
+	Bay.new(dock_ghost,R.DOCK,0,2)
 	for part: MeshInstance3D in dock_ghost.find_children("*","MeshInstance3D",true,false):
 		part.material_override = dock_tint
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var length := State.Harbor.EXIT_LENGTH-State.Harbor.GATE
+	# Tọa độ tương đối với tâm xưởng, các hằng số đường đi tính từ móc ven bờ.
+	var gate := State.Harbor.SPAWN_Z
+	var length := State.Harbor.EXIT_LENGTH-State.Harbor.SHORE_OFFSET-gate
+	var arrow := State.Harbor.PILOT-State.Harbor.SHORE_OFFSET
 	for side in [-1,1]:
 		var x: float = side*State.Harbor.EXIT_CLEARANCE_RADIUS
-		Geo.box(dock_ghost,lane_tint,Vector3(x,.27,State.Harbor.GATE+length*.5),Vector3(.14,.08,length)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Geo.box(dock_ghost,lane_tint,Vector3(side*.93,.3,State.Harbor.PILOT-1.),Vector3(.4,.1,3.)).rotation.y = -side*.77
-	Geo.box(dock_ghost,lane_tint,Vector3(0,.30,State.Harbor.PILOT-4.),Vector3(.34,.1,7.8))
+		Geo.box(dock_ghost,lane_tint,Vector3(x,.27,gate+length*.5),Vector3(.22,.08,length)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Geo.box(dock_ghost,lane_tint,Vector3(side*1.8,.3,arrow-2.),Vector3(.64,.1,5.6)).rotation.y = -side*.77
+	Geo.box(dock_ghost,lane_tint,Vector3(0,.30,arrow-8.),Vector3(.6,.1,15.6))
 
 func _robot_factory_preview() -> void:
 	robot_factory_ghost = art.root(ghost)
@@ -1036,7 +1068,18 @@ func preview(kind: int,info: Dictionary) -> void:
 	var p: Vector3 = info.point
 	var radius: float = R.RADIUS[kind]
 	ghost.transform = Transform3D(Sim.frame(p,info.get("forward",Vector3.BACK)),state.terrain.surface(p))
+	footprint.position = Vector3.UP*.23
 	footprint.scale = Vector3(radius,1.,radius)
+	if kind==R.DOCK:
+		ghost.transform = Bay.dock_pose(p,info.get("forward",Vector3.BACK))
+		footprint.position += State.Harbor.SLIP_CENTER
+		footprint.scale = Bay.SLIP
+	elif R.BAY_MODELS.has(kind) and not facility_ghosts.has(kind):
+		var bay := Bay.new(ghost,kind,0,2)
+		for part: MeshInstance3D in bay.root.find_children("*","MeshInstance3D",true,false):
+			part.material_override = dock_tint
+			part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		facility_ghosts[kind] = bay.root
 	var allowed: bool = info.error==""
 	footprint.material_override = ring if allowed else hot
 	if StationArt.available(kind) and not facility_ghosts.has(kind):
@@ -1067,6 +1110,8 @@ func preview(kind: int,info: Dictionary) -> void:
 		elif kind==R.BARRACKS and not robot_factory_ghost:
 			_robot_factory_preview()
 		dock_tint.albedo_color = Color("23ef8fa8") if allowed else Color("ff3649be")
+		if kind==R.DOCK:
+			dock_tint.albedo_color.a = .24
 		lane_tint.albedo_color = Color("60ffb3") if allowed else Color("ff4343")
 		footprint.material_override = lane_tint
 	if dock_ghost:
@@ -1113,7 +1158,7 @@ func _scan_beams() -> void:
 			var model: Dictionary = models[id]
 			var dish: Node3D
 			if model.has("station"):
-				if not model.node.visible or tower.installation.phase!=State.Installation.UP:
+				if not model.node.visible or tower.installation.phase not in [State.Installation.OPENING,State.Installation.UP]:
 					continue
 			else:
 				if not model.has("dish"):
@@ -1132,9 +1177,7 @@ func _scan_beams() -> void:
 			else:
 				src = model.station.parts.AssistBeamOrigin.global_position
 			var target := focus
-			if not tower.service_active or not target or target.riding>=0 or target.demolishing or R.dist(target.up,tower.up)>R.SERVICE_RANGE:
-				continue
-			if target.complete() and not target.upgrading and target.hp>=target.maximum:
+			if not tower.service_active or not state._can_service(tower,target):
 				continue
 			var uid := target.id
 			if not started:
@@ -1148,6 +1191,8 @@ func _scan_beams() -> void:
 			if side.is_zero_approx():
 				side = view.axes.x*target.radius*.75
 			var tint := Color("ffbd42") if target.upgrading else (Color("32ffd1") if target.complete() else Color("48cfff"))
+			if target.demolishing:
+				tint = Color("ff784a")
 			var a := dest-side
 			var b := dest+side
 			var thickness := target.up*.09+view.axes.z*.06
@@ -1170,11 +1215,17 @@ func _ores() -> void:
 		if show_it:
 			show_it = camera.is_position_in_frustum(state.ore_positions[i]-.9*up)
 		if show_it and not deposits.has(i):
-			var node := art.ore(world)
+			var node: Node3D = art.ore(world) if spare_ores.is_empty() else spare_ores.pop_back()
+			node.visible = true
 			node.transform = Transform3D(Sim.frame(up,Vector3.BACK),state.terrain.surface(up))
 			deposits[i] = node
 		elif not show_it and deposits.has(i):
-			deposits[i].queue_free()
+			var node: Node3D = deposits[i]
+			if spare_ores.size()<32:
+				node.visible = false
+				spare_ores.append(node)
+			else:
+				node.queue_free()
 			deposits.erase(i)
 
 # Đội hình đông chỉ dùng rig riêng khi nhìn gần, chọn máy bay, cất/hạ cánh
@@ -1262,21 +1313,28 @@ func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> 
 				var closest := point+ray*clampf(-point.dot(ray)/maxf(ray.length_squared(),.000001),0.,1.)
 				visible = closest.length_squared()>=(Sim.R-.12)*(Sim.R-.12)
 		elif visible:
-			visible = view.visible(b.center()+b.up*2.)
+			visible = view.visible(model.node.position if b.kind==R.DOCK else b.center()+b.up*2.)
 		if visible and swaps<5 and R.robot(b.kind) and not b.mech and not b.melee and not b.illusion and not b.decoy and model.has("crowd")!=crowded:
 			remove(id)
 			create(id)
 			model = models[id]
 			swaps += 1
 		if visible and not crowded and b.kind!=R.COMMANDER and model.has("lod") and swaps<3:
-			var wanted: int = 2 if view.distance>145. else (1 if view.distance<105. else model.lod)
-			if model.has("station") and view.distance<105.:
-				wanted = 0 if view.distance<48. else (1 if view.distance>55. else mini(model.lod,1))
+			# Xưởng tàu chiếm hàng trăm pixel ngay cả ở góc toàn bến.
+			var distance := view.distance*.45 if b.kind==R.DOCK else view.distance
+			var wanted: int = 2 if distance>145. else (1 if distance<105. else model.lod)
+			if (model.has("station") or model.has("bay")) and distance<105.:
+				wanted = 0 if distance<48. else (1 if distance>55. else mini(model.lod,1))
 			if wanted!=model.lod:
 				remove(id)
 				create(id,wanted)
 				model = models[id]
 				swaps += 1
+		# Chỉ ẩn bản thật trong lúc bản trên bàn lắp đang đi qua cửa.
+		if visible and b.launch_yard>=0:
+			var yard: State.Body = state.bodies.get(b.launch_yard)
+			if yard and not yard.demolishing and state.time-yard.rollout_start<Bay.handoff(yard.kind):
+				visible = not models.has(yard.id) or not models[yard.id].node.visible
 		b.shot_visible = visible
 		var node: Node3D = model.node
 		if node.visible!=visible:
@@ -1308,7 +1366,7 @@ func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> 
 					rig.model.visible = true
 			node.transform = pose
 			model.marker.position.y = .16-(R.HEIGHT[b.kind] if b.layer==R.AIR else 0.)
-			var detail := 2 if view.distance>150. or (crowded and not model.marker.visible) else (1 if view.distance>60. else 0)
+			var detail := Bay.fleet_detail(b.kind,view.distance,crowded and not model.marker.visible)
 			model.fleet.update(state,b,detail,dt,state.time+tank_phase,speed)
 		elif model.has("custom"):
 			node.transform = Transform3D(Sim.frame(b.up,b.forward),b.up*(Sim.R+b.altitude))
@@ -1318,6 +1376,15 @@ func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> 
 				model.pad.scale = Vector3.ONE*maxf(.01,amount)
 				model.holder.position.y = amount*.64
 			model.custom.sync(b,state.time,speed,_titan_pace(b))
+			if model.has("strike_time"):
+				var age: float = state.time-model.strike_time
+				var amount := smoothstep(0.,.08,age)*(1.-smoothstep(.08,.36,age))
+				var local_dir: Vector3 = node.basis.inverse()*model.strike_dir
+				model.holder.position = local_dir*(1.4*amount)
+				model.holder.basis = Basis(Vector3.UP.cross(local_dir).normalized(),.22*amount)
+				if age>=.36:
+					model.erase("strike_time")
+					model.erase("strike_dir")
 		elif model.has("asset"):
 			_draw_batch(b,model,id==inspected or (marked.has(id) if crowded else (selected.has(id) or group.has(id))))
 		elif model.has("visual"):
@@ -1381,16 +1448,15 @@ func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> 
 			model.marker.visible = id==inspected or group.has(id)
 			model.pivot.scale.y = maxf(.09,b.built)
 			if model.has("station"):
-				model.station.sync(state,b,dt)
+				model.station.sync(state,b,dt,speed)
+			elif model.has("bay"):
+				model.bay.sync(state,b,speed,art,view.distance,crowded)
 			elif model.has("factory_rig"):
 				model.factory_rig.sync(b,state.time,speed)
 			elif b.kind==R.MINE:
 				if b.complete() and not b.demolishing:
 					model.rotor.rotation.y = time*.72
-			elif b.kind==R.FACTORY:
-				model.rotor.position.y = 2.28+(.37*absf(sin(time*3)) if b.work_active else 0.)
-			elif b.kind==R.DOCK:
-				model.rotor.position.x = sin(time*2.)*2. if b.work_active else 0.
+
 	_flush_batches()
 	_scan_beams()
 	var active_icbm_ids := {}

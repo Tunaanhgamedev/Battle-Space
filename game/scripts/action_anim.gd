@@ -3,7 +3,7 @@ extends RefCounted
 ## độc lập dùng run()/trigger() và trả quyền cho tư thế nền khi kết thúc.
 enum { IDLE, MOVING, PRODUCING, DEPLOYING, FOLDING, FIRING, LAUNCHING, RELOADING, MINING, LOADING, SUBMERGED, RADAR_ACTIVE, DYING }
 const LOOPS := {"idle_loop":IDLE,"move_loop":MOVING,"produce_loop":PRODUCING,"mine_loop":MINING,
-	"load_loop":LOADING,"submerged_loop":SUBMERGED,"radar_loop":RADAR_ACTIVE,
+	"power_loop":PRODUCING,"load_loop":LOADING,"submerged_loop":SUBMERGED,"radar_loop":RADAR_ACTIVE,
 	"combat_idle_loop":IDLE,"charge_loop":LOADING,"full_charge_loop":LOADING,
 	"fill_loop":LOADING,"overflow_loop":IDLE,"shield_active_loop":RADAR_ACTIVE,
 	"recharge_loop":RELOADING,"assist_loop":PRODUCING}

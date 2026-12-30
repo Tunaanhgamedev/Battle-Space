@@ -30,6 +30,10 @@ var desired_yaw := 0.
 var desired_elevation := 0.
 var last_update := -INF
 var last_contact := -INF
+var target_distance := INF
+var _last_up := Vector3.ZERO
+var _last_forward := Vector3.ZERO
+var _to_local := Basis.IDENTITY
 var last_shot := -INF
 
 func _init(is_recon:=false) -> void:
@@ -51,26 +55,38 @@ func elevation_after(seconds: float) -> float:
 	return move_toward(elevation,desired_elevation,pitch_speed*seconds)
 
 func update(tank: State.Body,enemy: State.Body,now: float,dt: float) -> bool:
+	# Giữ thời điểm cập nhật khi pháo đã về giữa, tránh dựng lại góc cho xe đang chờ.
+	if not enemy and yaw==0. and desired_yaw==0. and elevation==0. and desired_elevation==0.:
+		last_update = now
+		return false
 	if now-last_update<=dt+.00001:
-		yaw = yaw_after(dt)
-		elevation = elevation_after(dt)
+		if yaw!=desired_yaw:
+			yaw = yaw_after(dt)
+		if elevation!=desired_elevation:
+			elevation = elevation_after(dt)
 	last_update = now
 	var fire_reach: float = float(tank.guns.ground[0])
 	var track_reach: float = maxf(fire_reach,tank.vision_range) if recon else fire_reach
-	var dist_e := tank.up.angle_to(enemy.up)*Sphere.R if enemy else INF
+	var up := tank.up
+	target_distance = up.angle_to(enemy.up)*Sphere.R if enemy else INF
 	var tracking: bool = (
 		enemy!=null and enemy.hp>0. and enemy.team!=tank.team
 		and enemy.riding<0 and enemy.layer!=Rules.AIR
-		and dist_e<=track_reach
+		and target_distance<=track_reach
 	)
 	if tracking:
 		last_contact = now
-		var frame := Sphere.frame(tank.up,tank.forward)
-		var delta: Vector3 = enemy.center()-tank.up*(Sphere.R+tank.altitude)
-		var local := frame.transposed()*delta-pivot
+		# Tách quân có thể đổi pháp tuyến ngay cả khi xe đứng yên.
+		var forward := tank.forward
+		if up!=_last_up or forward!=_last_forward:
+			_last_up = up
+			_last_forward = forward
+			_to_local = Sphere.frame(up,forward).transposed()
+		var delta: Vector3 = enemy.center()-up*(Sphere.R+tank.altitude)
+		var local := _to_local*delta-pivot
 		desired_yaw = atan2(local.x,local.z)
 		desired_elevation = clampf(atan2(local.y,Vector2(local.x,local.z).length()),min_elevation,max_elevation)
-		return dist_e<=fire_reach and absf(angle_difference(yaw,desired_yaw))<=aim_limit
+		return target_distance<=fire_reach and absf(angle_difference(yaw,desired_yaw))<=aim_limit
 	# Dừng tại hướng cuối ngay khi mất mục tiêu, chỉ về giữa sau thời gian chờ.
 	var hold := now-last_contact<IDLE_DELAY
 	desired_yaw = yaw if hold else 0.

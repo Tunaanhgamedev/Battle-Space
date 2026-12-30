@@ -32,9 +32,10 @@ func refresh(state, selected: Array, inspected: int = -1, group: Array = [],dock
 		var limit: float = state.Harbor.MIN_SPACING
 		for id in state.harbor.yards:
 			var yard = state.bodies[id]
-			var distance := Rules.dist(dock_point,yard.up)
+			var middle: Vector3 = state.Harbor.center(yard.up,yard.forward)
+			var distance := Rules.dist(dock_point,middle)
 			if distance<=limit*2.5:
-				rings.append([yard.up,limit,"min" if distance<limit else "ground"])
+				rings.append([middle,limit,"min" if distance<limit else "ground"])
 	var ids := ([inspected] if inspected>=0 else []) + group + selected
 	for id in ids:
 		var b = state.bodies.get(id)

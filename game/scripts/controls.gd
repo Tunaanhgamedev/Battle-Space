@@ -16,6 +16,9 @@ var pressed := ""
 var dragged := false
 var fingers := {}
 var multi := false
+var pair_start := {}
+enum Gesture { PENDING, ZOOM, TURN }
+var gesture := Gesture.PENDING
 
 func _exit_tree() -> void:
 	if audio:
@@ -94,10 +97,33 @@ func _touch(event: InputEvent) -> void:
 					_release(event.position,false,false,true)
 				multi = false
 				button = 0
+		# Khi thêm hoặc nhấc ngón, bắt đầu lại để camera không nhảy.
+		pair_start = fingers.duplicate() if fingers.size()==2 else {}
+		gesture = Gesture.PENDING
 	elif fingers.has(event.index):
+		var previous: Vector2 = fingers[event.index]
+		fingers[event.index] = event.position
 		if fingers.size()==2 and (not hud.help or _preview_orbit()):
-			var other: Vector2 = fingers.values()[1 if fingers.keys()[0]==event.index else 0]
-			view.zoom(maxf(1.,other.distance_to(fingers[event.index]))/maxf(1.,other.distance_to(event.position)))
+			var ids := fingers.keys()
+			var other_id = ids[1 if ids[0]==event.index else 0]
+			var other: Vector2 = fingers[other_id]
+			var span := maxf(1.,other.distance_to(event.position))
+			if gesture==Gesture.PENDING:
+				var a: Vector2 = pair_start[event.index]
+				var b: Vector2 = pair_start[other_id]
+				var move_a: Vector2 = event.position-a
+				var move_b: Vector2 = other-b
+				if not _preview_orbit() and move_a.dot(move_b)>36.:
+					gesture = Gesture.TURN
+					view.turn((move_a+move_b)*.5)
+				# Chờ ngón thứ hai hoặc lần kéo tiếp theo trước khi khóa thu phóng.
+				elif (previous!=a or other!=b) and absf(a.distance_to(b)-span)>12.:
+					gesture = Gesture.ZOOM
+					view.zoom(maxf(1.,a.distance_to(b))/span)
+			elif gesture==Gesture.TURN:
+				# Android gửi riêng từng ngón. Mỗi ngón đóng góp nửa độ dời tâm.
+				view.turn((event.position-previous)*.5)
+			else:
+				view.zoom(maxf(1.,other.distance_to(previous))/span)
 		elif not multi:
 			_drag(event.position,event.relative,true)
-		fingers[event.index] = event.position

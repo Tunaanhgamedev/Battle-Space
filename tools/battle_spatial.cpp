@@ -26,18 +26,22 @@ static bool solve(float *p,int count) {
     // Index only the occupied bounds. Reverse insertion keeps the same ID
     // traversal and floating-point accumulation order as the script grid.
     const auto cell=[](float t){return int(floorf(t/24.f));};
-    // Conservative bound from a point to a grid interval. Keep the same
-    // visit order so overlapping units receive identical separation vectors.
-    const auto gap=[](float x,int bin){
-        return max(0.f,max(bin*24.f-x,x-(bin+1)*24.f));
+    // Keep bounds only for occupied cells. Empty space between opposing
+    // bases does not need a roster, and most cells have only one layer.
+    struct Bucket {
+        int first=-1,last=-1;
+        unsigned ground=0,air=0,layers=0;
+        float largest=0;
+        float low[3]={2001,2001,2001},high[3]={-2001,-2001,-2001};
     };
-    float max_body=0;
+    const auto team_bit=[](float team){return team==0.f?1u:(team==1.f?2u:4u);};
+    const auto layer_bit=[](float layer){return layer==0.f?1u:(layer==1.f?2u:4u);};
     int lo[3]={84,84,84},hi[3]={-84,-84,-84};
     for(int i=0;i<count;i++){
         auto a=p+i*N;
         for(int k=0;k<PUSH;k++) if(!isfinite(a[k]) || fabsf(a[k])>1000000) return false;
         if(fabsf(a[0])>2000||fabsf(a[1])>2000||fabsf(a[2])>2000||a[9]>200||a[10]>200||a[12]>200) return false;
-        max_body=max(max_body,a[3]);
+        if(a[3]<0 || a[3]>2000)return false;
         for(int k=0;k<3;k++){
             int c=cell(a[k]);
             lo[k]=min(lo[k],c);
@@ -49,13 +53,28 @@ static bool solve(float *p,int count) {
     const int nz=hi[2]-lo[2]+1, ny=hi[1]-lo[1]+1;
     const auto key=[&](int x,int y,int z){return ((x-lo[0])*ny+y-lo[1])*nz+z-lo[2];};
     vector<int> heads((hi[0]-lo[0]+1)*ny*nz,-1), next(count);
+    vector<Bucket> occupied;
+    occupied.reserve(count);
     for(int i=count-1;i>=0;i--){
         const float *a=p+i*N;
         // Type 3 can query visible targets but never enters their candidate lists.
         if(a[8]==3)continue;
         int &head=heads[key(cell(a[0]),cell(a[1]),cell(a[2]))];
-        next[i]=head;
-        head=i;
+        if(head<0){
+            head=int(occupied.size());
+            occupied.emplace_back();
+            occupied.back().last=i;
+        }
+        auto &bin=occupied[head];
+        next[i]=bin.first;
+        bin.first=i;
+        (a[4]==2?bin.air:bin.ground)|=team_bit(a[5]);
+        bin.layers|=layer_bit(a[4]);
+        bin.largest=max(bin.largest,a[3]);
+        for(int axis=0;axis<3;axis++){
+            bin.low[axis]=min(bin.low[axis],a[axis]);
+            bin.high[axis]=max(bin.high[axis],a[axis]);
+        }
     }
     for(int i=0;i<count;i++){
         float *a=p+i*N;
@@ -63,23 +82,34 @@ static bool solve(float *p,int count) {
         const float radius=max(max(10.f,a[12]),max(a[9],a[10]));
         const int x1=min(hi[0],cell(a[0]+radius)), y1=min(hi[1],cell(a[1]+radius)), z1=min(hi[2],cell(a[2]+radius));
         const int y0=max(lo[1],cell(a[1]-radius)), z0=max(lo[2],cell(a[2]-radius));
-        const double contact=.91*(a[3]+max_body);
+        const unsigned opponents=a[5]==0.f?6u:(a[5]==1.f?5u:7u);
+        const unsigned layer=layer_bit(a[4]);
         const double ground_range=max(a[9],a[12]);
         for(int x=max(lo[0],cell(a[0]-radius));x<=x1;x++)
         for(int y=y0;y<=y1;y++){
-          float gx=gap(a[0],x),gy=gap(a[1],y);
           for(int z=z0;z<=z1;z++){
-            const int first=heads[key(x,y,z)];
-            if(first<0)continue;
-            // An explicit focus may be farther than the nearest enemy.
-            // An unarmed scout can still see beyond the firing radius.
-            if(a[11]<0){
-                const double ground=a[GROUND]>=0?best[0]:max(double(a[9]),best[2]);
-                const double cutoff=max(contact,max(min(ground_range,ground),min(double(a[10]),best[1])))+.001;
-                float gz=gap(a[2],z);
-                if(gx*gx+gy*gy+gz*gz>cutoff*cutoff)continue;
+            const int index=heads[key(x,y,z)];
+            if(index<0)continue;
+            const auto &bin=occupied[index];
+            // A later same-layer body may still need separation, even if
+            // this cell contains no target. Never prune an explicit focus.
+            const bool push=bin.last>i && a[8]!=3 && (bin.layers&layer);
+            const bool land=(bin.ground&opponents) && ground_range>0;
+            const bool air=(bin.air&opponents) && a[10]>0;
+            if(!push && !land && !air)continue;
+            if(a[11]<0 || !(land || air)){
+                double cutoff=push?.91*(double(a[3])+bin.largest):0.;
+                if(land){
+                    double ground=a[GROUND]>=0?best[0]:max(double(a[9]),best[2]);
+                    cutoff=max(cutoff,min(ground_range,ground));
+                }
+                if(air)cutoff=max(cutoff,min(double(a[10]),best[1]));
+                const auto gap=[&](int k){return max(0.f,max(bin.low[k]-a[k],a[k]-bin.high[k]));};
+                float dx=gap(0),dy=gap(1),dz=gap(2);
+                cutoff+=.001;
+                if(dx*dx+dy*dy+dz*dz>cutoff*cutoff)continue;
             }
-            for(int j=first;j!=-1;j=next[j]){
+            for(int j=bin.first;j!=-1;j=next[j]){
                 float *b=p+j*N;
                 if(a==b)continue;
                 float dx=a[0]-b[0],dy=a[1]-b[1],dz=a[2]-b[2];

@@ -32,6 +32,17 @@ func attach_welder(model: Node3D,color:=Color("9ffcff")) -> void:
 		at.name = "WeldSparkPoint"
 		at.position = Vector3(.94,.02,-.49)
 		arm.add_child(at)
+	sparks = emitter(at,color)
+	if not parts.has("WeldArc"):
+		arc_tip = MeshInstance3D.new()
+		arc_tip.name = "WeldArc"
+		arc_tip.mesh = sparks.draw_pass_1
+		arc_tip.visible = false
+		arc_tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		at.add_child(arc_tip)
+
+# Hiệu ứng cục bộ quay theo pháp tuyến của hành tinh và đầu hàn.
+static func emitter(at: Node3D,color: Color,size:=.018,vapor:=false) -> GPUParticles3D:
 	var particles := GPUParticles3D.new()
 	particles.amount = 36
 	particles.lifetime = .45
@@ -45,24 +56,29 @@ func attach_welder(model: Node3D,color:=Color("9ffcff")) -> void:
 	process.gravity = Vector3(0,-6,0)
 	particles.process_material = process
 	var mesh := SphereMesh.new()
-	mesh.radius = .018
-	mesh.height = .036
+	mesh.radius = size
+	mesh.height = size*2.
+	if vapor:
+		particles.amount = 8
+		particles.lifetime = .85
+		process.gravity = Vector3.UP*.6
+		process.spread = 15.
+		process.initial_velocity_min = .35
+		process.initial_velocity_max = .8
+		process.scale_min = .35
+		process.scale_max = 1.2
 	mesh.radial_segments = 6
 	mesh.rings = 3
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = color
+	if color.a<1.:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		material.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	mesh.material = material
 	particles.draw_pass_1 = mesh
 	at.add_child(particles)
-	sparks = particles
-	if not parts.has("WeldArc"):
-		arc_tip = MeshInstance3D.new()
-		arc_tip.name = "WeldArc"
-		arc_tip.mesh = mesh
-		arc_tip.visible = false
-		arc_tip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		at.add_child(arc_tip)
+	return particles
 
 func quiet() -> void:
 	if sparks:

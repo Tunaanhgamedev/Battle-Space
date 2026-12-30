@@ -84,7 +84,7 @@ func pose(code: String,p: Vector3) -> void:
 				motions.append(tw)
 				continue
 			tw.tween_property(bone,"rotation",goal,.28)
-			tw.tween_interval(3.4 if code=="lock" else (2.0 if code=="salvo" else (.04 if code=="storm" else .6)))
+			tw.tween_interval(4.4 if code=="lock" else (2.0 if code=="salvo" else (.04 if code=="storm" else .6)))
 			tw.tween_property(bone,"rotation",base,.26)
 			motions.append(tw)
 	anchors.clear()

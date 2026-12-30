@@ -2,7 +2,8 @@ extends RefCounted
 ## The bot can control either side, including offline spectator battles.
 const R = preload("res://battle/rules.gd")
 var infantry_index := 0
-const SEQUENCE = [R.RECON,R.TANK,R.HOVERTANK,R.BURROWER,R.SIEGE,R.TANK]
+const SEQUENCE = [R.RECON,R.TANK,R.HOVERTANK,R.SIEGE,R.TANK]
+var drill_due := false
 const SITES = [Vector2(-14,-8),Vector2(15,-8),Vector2(0,13),Vector2(11,11),
 	Vector2(-14,11),Vector2(-7,16),Vector2(18,9),Vector2(-17,-15),Vector2(15,-17)]
 var team := 1
@@ -39,6 +40,8 @@ func _plan(sim) -> int:
 		return R.POWER
 	if plants==0:
 		return R.FACTORY
+	if sim.building_ids(team,R.SUPPORT_FACTORY,false).is_empty() and (sim.drones(team).size()<3 or sim.time>=60.):
+		return R.SUPPORT_FACTORY
 	if mines<2:
 		return R.MINE
 	if power<2:
@@ -184,12 +187,12 @@ func _command(sim,army: Array) -> void:
 	# AI bị khóa hoàn toàn kỹ năng độc quyền của Titan (kể cả Trường Sửa Chữa).
 	if can_use_titan_skill(sim):
 		sim.use_tactical(team,cmd.up)
-	if cmd.level<5:
+	if cmd.level<5 or (sim.sides[team].workers.is_empty() and sim.building_ids(team,R.SUPPORT_FACTORY).is_empty()):
 		return
 	if not cmd.titan:
-		if cmd.hp>cmd.maximum*.42 and sim.time>=cmd.cooldown:
+		if cmd.hp>cmd.maximum*.42 and cmd.morph_wait(sim.time)==0:
 			sim.transform_commander(team)
-	elif cmd.hp<cmd.maximum*.34 and sim.time>=cmd.cooldown:
+	elif cmd.hp<cmd.maximum*.34 and cmd.morph_wait(sim.time)==0:
 		if sim.transform_commander(team)!="" and cmd.mode==R.HOLD:
 			sim.order(team,[cmd.id],R.TRAVEL,sim.homes[team])
 	elif sim.time>advance_until:
@@ -205,8 +208,18 @@ func think(sim) -> void:
 	next_think = sim.time+.85
 	var side = sim.sides[team]
 	var workers: Array = sim.drones(team)
-	if sim.can_rescue(team):
-		sim.train(team,side.commander,R.DRONE)
+	if workers.is_empty():
+		if sim.can_rescue(team):
+			if side.metal>=R.PRICE[R.SUPPORT_FACTORY]:
+				_build(sim,R.SUPPORT_FACTORY)
+		elif sim.building_ids(team,R.SUPPORT_FACTORY).is_empty() and sim.commander(team).titan:
+			var cmd = sim.commander(team)
+			if cmd.transition<=0. and cmd.morph_wait(sim.time)==0 and sim.transform_commander(team)!="":
+				sim.order(team,[cmd.id],R.TRAVEL,sim.homes[team])
+		for id in sim.building_ids(team,R.SUPPORT_FACTORY):
+			var workshop = sim.bodies[id]
+			if workshop.jobs.is_empty() and sim.train(team,id,R.DRONE)=="":
+				break
 	if side.ammo>0:
 		for launch in sim.building_ids(team,R.SILO):
 			if sim.fire_ammo(team,launch,sim.commander(1-team).up)=="":
@@ -261,7 +274,7 @@ func think(sim) -> void:
 			army.append(id)
 	for id in sim.factories(team):
 		var plant = sim.bodies[id]
-		if saving or not plant.jobs.is_empty():
+		if workers.is_empty() or saving or not plant.jobs.is_empty():
 			continue
 		var sea: bool = plant.kind==R.DOCK
 		var unit: int = [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN,R.SUB,R.CARRIER,R.CRUISER][fleet%7] if sea else SEQUENCE[counter%SEQUENCE.size()]
@@ -271,19 +284,26 @@ func think(sim) -> void:
 			unit = R.ROBOT_LINE[infantry_index%R.ROBOT_LINE.size()]
 		elif plant.kind in [R.AIRBASE,R.CARRIER]:
 			unit = R.INTERCEPTOR if flyers>aa+1 else R.FLIGHT_DECK[counter%R.FLIGHT_DECK.size()]
-		if workers.size()<3 and plant.kind in [R.AIRBASE,R.DOCK]:
-			unit = R.DRONE
-		if sea and unit!=R.DRONE and fleet>=4 and fleet>counter/3:
+		if plant.kind==R.SUPPORT_FACTORY:
+			if workers.size()>=3 and not drill_due:
+				continue
+			unit = R.DRONE if workers.size()<3 else R.BURROWER
+		if sea and fleet>=4 and fleet>counter/3:
 			continue
 		var buffer := 175 if sim.time>58. and not workers.is_empty() else 0
 		if side.metal>=mini(side.metal_cap,R.PRICE[unit]+reserve+buffer) and sim.train(team,id,unit)=="":
 			if plant.kind==R.ROBOT_FACTORY:
 				infantry_index += 1
+			elif plant.kind==R.SUPPORT_FACTORY:
+				if unit==R.BURROWER:
+					drill_due = false
 			elif sea:
-				if unit!=R.DRONE:
-					fleet += 1
+				fleet += 1
 			else:
 				counter += 1
+				# Giữ vị trí máy khoan sau ba đơn vị đầu của chu kỳ cũ.
+				if counter%SEQUENCE.size()==3:
+					drill_due = true
 	if not saving and sim.time>=next_upgrade:
 		for kind in [R.POWER,R.MINE] if side.generation-side.drain<12. else [R.MINE,R.POWER]:
 			for id in sim.building_ids(team,kind):

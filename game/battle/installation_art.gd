@@ -3,6 +3,9 @@ const I = preload("res://battle/installation.gd")
 const R = preload("res://battle/rules.gd")
 const Anim = preload("res://scripts/action_anim.gd")
 const CYAN := Color("48faff")
+const Production = preload("res://battle/production_anim.gd")
+var emitters: Array[GPUParticles3D] = []
+var detailed := false
 var root: Node3D
 var parts := {}
 var rest := {}
@@ -29,7 +32,7 @@ static func available(kind: int) -> bool:
 func _init(parent: Node3D,kind: int,team: int,lod: int) -> void:
 	root = load(I.path(kind,lod)).instantiate()
 	var ap := Anim.prepare(root)
-	# Ba mẫu tĩnh không có idle_loop. Clip rỗng giữ tư thế gốc.
+	# Với mẫu không có idle_loop, clip rỗng giữ tư thế gốc.
 	if not ap.has_animation("idle_loop"):
 		var lib := ap.get_animation_library(&"").duplicate(false) as AnimationLibrary
 		ap.remove_animation_library(&"")
@@ -62,6 +65,20 @@ func _init(parent: Node3D,kind: int,team: int,lod: int) -> void:
 					part.set_surface_override_material(i,paint)
 		if "Flash" in tag or "Wave" in tag or "ArmBeam" in tag or "Fill" in tag or "Arc" in tag or "Bar" in tag or "CrateTier" in tag or tag in ["OverflowAlert","IntakeOreBlock","SmokeZ","SmokeY"]:
 			part.visible = tag.begins_with("PlasmaFlashPoint")
+	# Tỉ lệ chung cho cả ba LOD và hình xem trước. Giữ nguyên bán kính xây dựng.
+	if kind==R.MINE or kind==R.POWER:
+		root.scale = Vector3.ONE*R.RADIUS[kind]/(3.6 if kind==R.MINE else 2.82)
+		show_part("BoreSwirl",false)
+		show_part("ConveyorOre",false)
+		detailed = lod<2
+		if detailed and kind==R.MINE:
+			emitters.append(Production.emitter(parts.BoreImpactPoint,Color("52faff"),.044))
+			emitters.append(Production.emitter(parts.BoreImpactPoint,Color("bd8e58"),.068))
+		elif detailed:
+			for vent in [parts.ExhaustVent1,parts.ExhaustVent2]:
+				emitters.append(Production.emitter(vent,Color("bcffff28"),.11,true))
+		for fx in emitters:
+			fx.visible = false
 	var rays := MeshInstance3D.new()
 	rays.mesh = lines
 	rays.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -222,8 +239,64 @@ func energy(r: float,t: float,dt: float) -> void:
 	if r>=.95 and tick%5==0:
 		spark("OverchargeCorona")
 
-func sync(sim,b,dt: float) -> void:
+func quiet() -> void:
+	lamp.visible = false
+	for fx in emitters:
+		fx.emitting = false
+		fx.visible = false
+	if last>=0:
+		lines.clear_surfaces()
+		last = -1
+
+func _producer(kind: int,s: I,age: float,speed: float) -> void:
+	var key := "idle_loop"
+	if s.phase!=I.DOWN and speed>0.:
+		var transition := "deploy" if s.powered else "fold"
+		var duration := anim.player.get_animation(transition).length
+		if age<duration:
+			key = transition
+		elif s.powered:
+			key = "mine_loop" if kind==R.MINE else "power_loop"
+			age -= duration
+	if key!=anim.clip:
+		for part: Node3D in rest:
+			part.transform = rest[part]
+		if kind==R.MINE:
+			show_part("ConveyorOre",key=="mine_loop")
+			show_part("BoreSwirl",key=="mine_loop" or key=="deploy")
+		else:
+			for i in range(1,5):
+				show_part("CoreArc%d"%i,key=="power_loop" or key=="deploy")
+	anim.sample(key,age)
+	if not detailed:
+		return
+	var impact := kind==R.MINE and key=="deploy" and age>=anim.player.get_animation("deploy").length*.8
+	if not impact and key!="mine_loop" and key!="power_loop":
+		quiet()
+		return
+	for fx in emitters:
+		fx.visible = true
+		fx.speed_scale = speed
+		fx.emitting = true
+	light("BoreImpactPoint" if kind==R.MINE else "CoreArcCenter",CYAN,.82+.2*sin(67.*age))
+	var tick := int(age*16.)
+	if kind==R.MINE or tick==last:
+		return
+	last = tick
+	lines.clear_surfaces()
+	lines.surface_begin(Mesh.PRIMITIVE_LINES,ink)
+	var middle := local("CoreArcCenter")
+	bolt(local("CoreArcBottom"),middle,.14)
+	bolt(middle,local("CoreArcTop"),.14)
+	if tick%21<2:
+		bolt(local("TeslaCoil1Top"),local("TeslaCoil2Top"),.19)
+	lines.surface_end()
+
+func sync(sim,b,dt: float,speed:=1.) -> void:
 	var s: I = b.installation
+	if b.kind==R.MINE or b.kind==R.POWER:
+		_producer(b.kind,s,sim.time-s.since,speed)
+		return
 	var base = sim.sides[b.team]
 	var now: float = sim.time
 	var age := now-s.since
@@ -281,13 +354,14 @@ func sync(sim,b,dt: float) -> void:
 				light("OverflowBeaconOrigin",Color.ORANGE,.4+pulse)
 		R.REPAIR:
 			lines.clear_surfaces()
-			if key=="assist_loop" and target:
+			var assisting: bool = online and b.service_active and s.phase in [I.OPENING,I.UP] and sim._can_service(b,target)
+			if assisting:
 				lines.surface_begin(Mesh.PRIMITIVE_LINES,ink)
 				bolt(local("AssistBeamOrigin"),root.to_local(target.center()),0.)
 				lines.surface_end()
 			for tag: String in parts:
 				if "RadarWave" in tag or "ArmBeam" in tag:
-					show_part(tag,key=="assist_loop")
+					show_part(tag,assisting)
 		R.SHIELD:
 			shield(s,age,now,online)
 		_:

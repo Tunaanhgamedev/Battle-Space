@@ -4,10 +4,10 @@ const S = preload("res://scripts/simulation.gd")
 signal fx(code: String,origin: Vector3,point: Vector3,radius: float,life: float,tint: Color,target: int)
 const AEGIS_SHIELD_HP := 1800.0
 const AEGIS_REFLECT_RATIO := 1.0
-const AEGIS_BASE_DAMAGE := 0.0
+const AEGIS_BASE_DAMAGE := 200.0
 const AEGIS_EMP_DURATION := 3.0
 const OLYMPUS_WINDUP := 0.5
-const OLYMPUS_AOE_DAMAGE := 240.0
+const OLYMPUS_AOE_DAMAGE := 1240.0
 const OLYMPUS_CHAIN_DAMAGE := 120.0
 const OLYMPUS_CHAIN_MAX := 6
 const OLYMPUS_EMP_DURATION := 4.0
@@ -37,7 +37,7 @@ func leave_titan() -> void:
 			zones.erase(z)
 
 
-const REPAIR_RATE := 300.0
+const REPAIR_RATE := 900.0
 const REPAIR_STEP := 0.25
 const REPAIR_TICKS := 20
 const REPAIR_HEAL := REPAIR_RATE * REPAIR_STEP
@@ -83,8 +83,19 @@ func start(sim,c,k,p: Vector3) -> String:
 		"vault":
 			if R.dist(c.up,p)<2 or not sim.nav.clear(c.layer,c.up,p) or sim.occupied(p,c.radius,c.id):
 				return "Chọn điểm đáp trống trên đất liền."
-			if not spawn_ghost(sim,c.up,3,c.id):
-				return "Không thể tạo phân thân."
+			var side = sim.sides[0]
+			if side.units.size()+side.queued+2>R.LIMIT:
+				return "Cần 2 chỗ trống để tạo phân thân."
+			var second := Vector3.ZERO
+			var axis := S.tangent(c.up,p)
+			for i in 12:
+				var point := S.point_on_sphere(c.up,axis.rotated(c.up,PI/2+i*TAU/12)*4.)
+				if R.dist(point,p)>2. and sim.nav.valid(R.LAND,point) and not sim.occupied(point,1.72,c.id):
+					second = point
+					break
+			if second.is_zero_approx() or not spawn_ghost(sim,c.up,k.duration,c.id):
+				return "Không đủ đất trống cho 2 phân thân."
+			spawn_ghost(sim,second,k.duration,c.id)
 			dash_from = c.up
 			dash_to = p
 			dash_end = now+.32
@@ -112,9 +123,6 @@ func start(sim,c,k,p: Vector3) -> String:
 					zones.erase(old)
 			z.p = c.up
 			z.next = now + REPAIR_STEP
-		"ankh":
-			for b in around(sim,1,p,k.radius):
-				sim._impact(b,260.)
 		"tempest":
 			z.next = now+.4
 		"tide":
@@ -144,7 +152,10 @@ func start(sim,c,k,p: Vector3) -> String:
 				missiles.append({"side":i%2,"id":targets[i%mini(targets.size(),12)].id,"launch":now+i*.09,"sent":false})
 		"surge":
 			for b in around(sim,1,p,k.radius):
-				b.disarmed_until = z.end
+				sim._impact(b,1000.)
+				if b.hp<=0.:
+					continue
+				b.surge_until = z.end
 				if b.mobile():
 					var dest := S.point_on_sphere(b.up,-S.tangent(b.up,p)*9)
 					if sim.nav.clear(b.layer,b.up,dest) and not sim.occupied(dest,b.radius,b.id):
@@ -153,6 +164,10 @@ func start(sim,c,k,p: Vector3) -> String:
 			c.lock_until = z.end
 			for gun in c.guns.values():
 				gun[0] *= 1.2
+	# Chỉ gây sát thương sau khi triệu hồi thành công, không lặp theo nhịp quét vùng.
+	if k.code in ["ankh","drop","rally"]:
+		for b in around(sim,1,p,k.radius):
+			sim._impact(b,1260. if k.code=="ankh" else 1000.)
 	fx.emit(k.code,c.up,p,k.radius,k.duration,k.tint,z.target)
 	zones.append(z)
 	next_scan = now
@@ -263,7 +278,7 @@ func tick(sim) -> void:
 			fx.emit("rocket",c.up,enemy.up,2+m.side,.42,Color.GOLD,m.id)
 		else:
 			missiles.erase(m)
-			sim._impact(enemy,65.)
+			sim._impact(enemy,165.)
 	var scan := now>=next_scan
 	if scan:
 		next_scan = now+.1
@@ -282,9 +297,9 @@ func tick(sim) -> void:
 		if z.code=="storm" and z.count==0 and now+.00001>=z.next:
 			z.count = 1
 			for b in around(sim,1,z.p,z.r):
-				b.stunned = maxf(b.stunned,now+1.8)
+				b.stunned = maxf(b.stunned,z.end)
 				sim.debuff_until = maxf(sim.debuff_until,b.stunned)
-				sim._impact(b,420.)
+				sim._impact(b,1620.)
 
 		if z.code=="olympus" and z.count==0 and now+.00001>=z.next:
 			z.count = 1
@@ -330,22 +345,23 @@ func tick(sim) -> void:
 			z.count += 1
 			z.next += .8
 			fx.emit("bolt",strike,strike,20,.46,z.color,-1)
-			for b in around(sim,1,strike,20):
+			# Tia sét xoay quanh tâm, cả vùng ngắm nhận đủ năm nhịp.
+			for b in around(sim,1,z.p,z.r):
 				b.stunned = maxf(b.stunned,now+.8)
 				sim.debuff_until = maxf(sim.debuff_until,b.stunned)
-				sim._impact(b,145.)
+				sim._impact(b,345.)
 		if z.code=="tide" and now>=z.next and z.count==0:
 			z.count = 1
 			for b in around(sim,1,z.p,z.r):
-				sim._impact(b,280.)
+				sim._impact(b,1280.)
 		if z.code in ["mist","siphon"] and now+.00001>=z.next and z.next<=z.end+.00001:
 			z.next += 1.
 			z.count = 0
 			for b in around(sim,1,z.p,z.r):
 				var hp: float = b.hp
-				sim._impact(b,75. if z.code=="mist" else 110.)
+				sim._impact(b,1450./6. if z.code=="mist" else 410.)
 				if z.code=="siphon":
-					c.hp = minf(c.maximum,c.hp+(hp-b.hp)*.5*(.5 if c.wounded_until>now else 1.))
+					c.hp = minf(c.maximum,c.hp+(hp-b.hp)*.85*(.5 if c.wounded_until>now else 1.))
 					if hp>b.hp and z.count<6:
 						fx.emit("soul",b.up,c.up,2,.65,z.color,c.id)
 						z.count += 1

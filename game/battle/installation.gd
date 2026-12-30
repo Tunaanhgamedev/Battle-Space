@@ -1,7 +1,8 @@
 extends RefCounted
 ## Đồng hồ mô phỏng độc lập với LOD và camera.
 const R = preload("res://battle/rules.gd")
-const TYPES = {R.MORTAR:"heavy_mortar",R.ARTILLERY:"ground_artillery",R.FLAK:"anti_air",
+const TYPES = {R.MINE:"mineral_extractor",R.POWER:"power_plant",
+	R.MORTAR:"heavy_mortar",R.ARTILLERY:"ground_artillery",R.FLAK:"anti_air",
 	R.BATTERY:"energy_storage",R.DEPOT:"mineral_storage",R.SHIELD:"shield_station",R.REPAIR:"repair_station"}
 const DEAD_ZONE := 8.
 const DIAGONALS := [["TL","BR"],["TR","BL"]]

@@ -35,6 +35,13 @@ func _inspect_rig(id: int) -> void:
         print("Dùng view tại vị trí đơn vị trước khi xem rig.")
         return
     var model: Node3D = renderer.models[id].node
+    var body: State.Body = sim.bodies[id]
+    if body.kind==R.DOCK:
+        var marker := model.find_child("DeployExit",true,false) as Node3D
+        if marker:
+            var actual := marker.global_position.normalized()
+            var launch := State.Harbor.pos(body.up,body.forward,State.Harbor.LAUNCH)
+            print("Dock %d exit=%.3fm offset=%.4fm" % [id,R.dist(body.up,actual),R.dist(launch,actual)])
     var clips := []
     var visible_parts := []
     var emitting := []
@@ -58,7 +65,7 @@ func _valid_command(parts: PackedStringArray) -> bool:
     match op:
         "launch":
             return count in [1,2] and parts[1].is_valid_int() and (count==1 or parts[2] in ["1","2","3","4"])
-        "rig", "focus", "team", "ore", "gate", "preview", "build", "repair", "service", "assist", "ammo", "dive", "radar", "load", "unload", "upgrade", "cancel":
+        "rig", "focus", "team", "ore", "gate", "preview", "build", "repair", "service", "assist", "ammo", "dive", "radar", "load", "unload", "upgrade", "cancel", "hold", "release":
             if count!=1 or not parts[1].is_valid_int():
                 return false
             var id := parts[1].to_int()
@@ -169,6 +176,9 @@ func _initialize() -> void:
                                 print(uid," ramp=",system.ramp," cargo=",ship.cargo," weight=",system.loaded_weight)
                             R.SUB:
                                 print(uid," dive=",system.dive," hidden=",ship.hidden)
+                    if ship.launch_yard>=0:
+                        var origin: State.Body = sim.bodies[ship.launch_yard]
+                        print("Launch %d yard=%d dist=%.3fm" % [uid,origin.id,R.dist(origin.up,ship.up)])
                     if ship.staging>=0:
                         sailing += 1
                     if sim.harbor.reserved(sim,ship.up,ship.radius):
@@ -186,9 +196,11 @@ func _initialize() -> void:
                 for uid in sim.harbor.yards:
                     var yard: State.Body = sim.bodies[uid]
                     var nearest := INF
+                    var center := State.Harbor.center(yard.up,yard.forward)
                     for other in sim.harbor.yards:
                         if uid!=other:
-                            nearest = minf(nearest,R.dist(yard.up,sim.bodies[other].up))
+                            var dock: State.Body = sim.bodies[other]
+                            nearest = minf(nearest,R.dist(center,State.Harbor.center(dock.up,dock.forward)))
                     print("Yard %d spacing=%.2f built=%.1f progress=%.2f queue=%s" % [uid,nearest,yard.built,yard.progress,yard.jobs])
             "build": print(sim.construct(team,id,point,selected))
             "repair": print(sim.repair(team,selected,id)," assigned")
@@ -218,6 +230,8 @@ func _initialize() -> void:
             "upgrade": print(sim.upgrade(team,id))
             "cancel": sim.cancel(team,id)
             "train": print(sim.train(team,id,int(parts[2])))
+            "hold": print(sim.toggle_storage(team,id))
+            "release": print(sim.release_support(team,id))
             "move": print(sim.order(team,selected,R.TRAVEL,point)," moving")
             "stop": sim.order(team,selected,R.HOLD)
             "skill": print(sim.use_skill(team,point))
@@ -244,6 +258,8 @@ func _initialize() -> void:
                 for b: State.Body in sim.bodies.values():
                     if b.team==team:
                         print("%d %s hp %.2f built %.3f workers %s site %d queue %s dist %.1f sea %s" % [b.id,R.NAMES[b.kind],b.hp,b.built,b.builders,b.site,b.jobs,R.dist(b.up,R.HOMES[team]),sim.terrain.sample(b.up).x<0])
+                        if b.kind==R.SUPPORT_FACTORY:
+                            print("  hold=%s stored=%s/%d progress=%.3f" % [b.hold_output,b.stored,R.SUPPORT_CAPACITY,b.progress])
             "status":
                 print(R.TITANS[base.variant]," / ",sim.primary(team).title)
                 var sub := sim.tactical(team)
@@ -256,5 +272,5 @@ func _initialize() -> void:
                 print("t %.2f team %d metal %.3f income %.1f grid %.2f in %.2f out %.2f rate %.3f" % [sim.time,team,base.metal,base.income,base.power,base.generation,base.drain,base.rate])
                 print("L%d charge %.4f titan %s HP %.2f/%.0f range %.1f damage %.1f skill %.2f change %.2f winner %d" % [c.level,c.charge,c.titan,c.hp,c.maximum,c.guns.ground[0],c.guns.ground[2],maxf(0.,(sim.primary(team).ready_at if sim.primary(team) is State.Forms else c.skill_time)-sim.time),maxf(0.,c.cooldown-sim.time),sim.winner])
             _:
-                print("team ID, select IDs, point ID, point X Y, ore ID, coast, gate ID, preview KIND, fleet, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID [1-4], dive ID, radar ID, load ID, unload ID, cancel ID, train ID KIND, move, stop, mine, focus ID, view [METRES], rig ID (--animation-log), skill, tactical, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
+                print("team ID, select IDs, point ID, point X Y, ore ID, coast, gate ID, preview KIND, fleet, build KIND, assist ID, repair ID, service ID, jobs, upgrade ID, upgradegroup, ammo ID, launch ID [1-4], dive ID, radar ID, load ID, unload ID, cancel ID, train ID KIND, hold ID, release ID, move, stop, mine, focus ID, view [METRES], rig ID (--animation-log), skill, tactical, fire, form, pause, bot, hit ID DMG, time SECONDS, list, status, quit")
     quit()

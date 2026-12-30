@@ -7,6 +7,18 @@
 3. Thay hai ảnh PNG và hai GLB chứa hoạt ảnh. Mẫu dùng sẵn cặp Zeus để có thể chạy ngay. Sửa `skill.gd` trong bản sao khi đã có ý tưởng.
 4. Mở Godot, đợi nhập tài nguyên xong và chạy lại game. Game tự tìm thư mục có `skill.gd` kế thừa trực tiếp `res://battle/skills/skill.gd`. Các Titan mới nằm sau chín lựa chọn cũ, theo thứ tự tên thư mục. Không cần sửa danh sách đăng ký.
 
+## Đòn thường của Titan
+
+Trong `_init()` của `skill.gd`, đặt `attack_mode` theo bảng dưới. Cấu hình áp dụng cho cả người chơi và AI sau khi biến hình. Commander giữ vũ khí gốc.
+
+| Giá trị | Hành vi |
+| --- | --- |
+| `AttackMode.HYBRID` (mặc định) | Đánh trực tiếp mục tiêu mặt đất hoặc mặt nước trong `melee_range`, bắn khi xa hơn. Vẫn bắn máy bay. |
+| `AttackMode.RANGED_ONLY` | Luôn bắn, kể cả khi áp sát. Classic dùng chế độ này. |
+| `AttackMode.MELEE_ONLY` | Chỉ đánh gần. Lệnh tập trung đưa Titan vào tầm đánh. Không bắn máy bay. |
+
+`melee_range` mặc định là 13 m tính từ tâm đến tâm. Chọn tầm đủ vượt khoảng cách va chạm và nằm trong tầm súng khi dùng HYBRID. Đòn gần dùng chung sát thương và hồi chiêu với súng mặt đất, gây sát thương ngay khi đánh. Thêm clip `melee` để thay chuyển động lao ngắn mặc định.
+
 ## Thay tài nguyên
 
 Mỗi cặp có một thư mục riêng trong `game/assets/titans/`. Chọn `classic`, `achilles`, `anubis`, `hades`, `poseidon`, `vigilante`, `thor`, `wukong` hoặc `zeus`. Ví dụ, để thay Commander của Zeus, đặt ảnh ở `zeus/commander.png` và mô hình ở `zeus/commander.glb`. Giữ nguyên các file Titan nếu chỉ thay Commander.

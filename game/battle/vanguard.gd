@@ -79,7 +79,7 @@ func _move(sim: State,b: State.Body,dt: float,charge: bool) -> void:
 func step(sim: State,b: State.Body,dt: float) -> void:
 	step_length = 0.
 	b.moving = false
-	var rate := .60 if b.disarmed_until>sim.time else (.65 if b.emp_until>sim.time else 1.)
+	var rate := b.fire_rate_factor(sim.time)
 	cooldown = cooldown-dt*rate*(1.15 if b.tactical_buff else 1.) if cooldown>.00001 else 0.
 	var age: float = sim.time-started
 	if victim>=0 and age+.00001>=CONTACT:

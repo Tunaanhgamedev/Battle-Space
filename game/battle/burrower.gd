@@ -325,7 +325,7 @@ func _move(sim, b, dt: float, charge: bool) -> void:
 func step(sim, b, dt: float) -> void:
 	step_length = 0.0
 	b.moving = false
-	var rate := .60 if b.disarmed_until > sim.time else (.65 if b.emp_until > sim.time else 1.0)
+	var rate: float = b.fire_rate_factor(sim.time)
 	cooldown = maxf(0., cooldown - dt * rate * (1.15 if b.tactical_buff else 1.))
 	var atk_age: float = sim.time - attack_started
 	if victim >= 0 and atk_age + .00001 >= CONTACT_TIME:

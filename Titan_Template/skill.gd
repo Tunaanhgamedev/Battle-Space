@@ -3,6 +3,9 @@ extends "res://battle/skills/skill.gd"
 
 # Cấu hình riêng của cặp Commander và Titan này.
 func _init() -> void:
+	# Đòn thường sau biến hình. Có thể chọn RANGED_ONLY hoặc MELEE_ONLY.
+	attack_mode = AttackMode.HYBRID
+	melee_range = 13.0
 	# Tên ngắn hiển thị trong menu và trên nút kỹ năng.
 	title = "Chưa có kỹ năng"
 	# Nội tại. Đổi thành Mode.AUTO để tự dùng, Mode.POINT để chọn điểm hoặc Mode.INSTANT để bấm dùng ngay.

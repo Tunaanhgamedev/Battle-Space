@@ -37,6 +37,8 @@ var prof_art := 0
 var frame_samples := PackedStringArray()
 var frontline := false
 var defense_front := false
+const NavalFront = preload("res://battle/naval_front.gd")
+var naval_front: NavalFront
 var mixed := false
 var center := Vector3.ZERO
 var frame_times := PackedFloat64Array()
@@ -170,6 +172,9 @@ func _ready() -> void:
 	frontline = "--frontline" in options
 	defense_front = frontline and "--defense" in options and "--skill-showcase" not in options
 	parade = frontline and "--skill-showcase" in options
+	if frontline and "--naval" in options and not parade and not defense_front:
+		front_size = Vector2i(R.LIMIT,R.LIMIT)
+		naval_front = NavalFront.new()
 	var watch := "--spectate" in options or tour or (frontline and not parade)
 	for option in options:
 		if option.begins_with("--seed="):
@@ -180,7 +185,7 @@ func _ready() -> void:
 	elif "--infantry" in options and not watch and not frontline:
 		_infantry()
 	elif "--shipyard" in options and not watch and not frontline:
-		_shipyard()
+		_shipyard(skip)
 	elif "--arsenal" in options:
 		_arsenal()
 	elif "--skill-showcase" in options and not frontline and not watch and state.sides[0].titan_skill:
@@ -200,6 +205,17 @@ func _ready() -> void:
 		_action("control")
 	if watch and "--harbor" in options:
 		_harbor(true)
+	elif watch and "--factory=support" in options:
+		var workshops := state.building_ids(0,R.SUPPORT_FACTORY)
+		if not workshops.is_empty():
+			board.factory = workshops.front()
+			_production()
+			var shop: State.Body = state.bodies[board.factory]
+			view.axes = Sim.frame(shop.up,shop.forward.rotated(shop.up,.42))
+			view.manual_elevation = 47.
+			view.distance = 27.
+			view.desired = view.distance
+			view.update(0.)
 	elif watch and "--factory" in options:
 		_production()
 
@@ -366,7 +382,7 @@ func _infantry() -> void:
 	view.manual_elevation = 35.
 	view.update(0.)
 
-func _shipyard() -> void:
+func _shipyard(skip: int) -> void:
 	var coast := state.harbor.suggest(state,state.homes[0])
 	if coast.is_empty():
 		_message("Chưa tìm thấy bờ phù hợp.")
@@ -375,16 +391,37 @@ func _shipyard() -> void:
 	state.train(0,id,R.BARRACUDA)
 	state.train(0,id,R.MANTA)
 	var second := state.harbor.suggest(state,coast.point)
+	# Chế độ xem hai dây chuyền cùng ra tàu, dùng trực tiếp lịch sản xuất của trận.
+	if "--paired" in OS.get_cmdline_user_args() and not second.is_empty():
+		var next := state._spawn(0,R.DOCK,second.point,false,false,second.forward)
+		state.train(0,next,R.BARRACUDA)
+		state.train(0,next,R.MANTA)
+		for i in skip*20:
+			_step_match()
+			if state.winner>=0:
+				break
+		var left := State.Harbor.center(coast.point,coast.forward)
+		var right := State.Harbor.center(second.point,second.forward)
+		var mid := left.slerp(right,.5)
+		var front := (right-left).cross(mid).normalized()
+		if front.dot(coast.forward)<0.:
+			front = -front
+		view.axes = Sim.frame(mid,front)
+		view.distance = maxf(176.,R.dist(left,right)+80.)
+		view.desired = view.distance
+		view.manual_elevation = 57.
+		view.update(0.)
+		return
 	var center: Vector3 = coast.point if second.is_empty() else second.point
 	if "--close-up" in OS.get_cmdline_user_args():
 		center = coast.point.slerp(center,.48)
-	view.axes = Sim.frame(center,-coast.forward)
-	view.distance = 58.
+	view.axes = Sim.frame(Art.Bay.dock_up(center,coast.forward),coast.forward)
+	view.distance = 148.
 	view.desired = view.distance
 	view.manual_elevation = 63.
 	view.update(0.)
 	_place(R.DOCK)
-	board.pointer = get_viewport().get_visible_rect().size*.5
+	board.pointer = view.screen(state.terrain.surface(center))
 
 func _harbor(instant:=false) -> void:
 	var docks := state.building_ids(0,R.DOCK)
@@ -393,7 +430,8 @@ func _harbor(instant:=false) -> void:
 			_place(R.DOCK)
 		var coast := state.harbor.suggest(state,state.commander(0).up)
 		if not coast.is_empty():
-			view.focus(coast.point,true)
+			view.focus(coast.point,true,coast.forward)
+			view.desired = 146.
 		_message("Rê chuột dọc bờ để tìm cửa ra màu xanh." if not observer else "Phe xanh chưa có xưởng tàu.")
 		return
 	var pos := (docks.find(board.factory)+1)%docks.size()
@@ -409,14 +447,14 @@ func _harbor(instant:=false) -> void:
 		view.update(0.)
 		board.notify("Chọn tàu ngầm [D]  •  Tuần dương [R] và [1–4]  •  Đổ bộ [U]",4.)
 		return
-	var point := Sim.point_on_sphere(dock.up,dock.forward*9.)
+	# Bao trọn cầu trục và luồng ra của mẫu tàu 1:1 khi nhấn N.
+	var point := Art.Bay.dock_up(dock.up,dock.forward)
+	view.focus(point,true,dock.forward)
+	view.desired = 146.
 	if instant:
 		view.axes = Sim.frame(point,dock.forward)
-		view.distance = 38.
-		view.desired = view.distance
+		view.distance = view.desired
 		view.update(0.)
-	else:
-		view.focus(point,true)
 
 # Trình diễn kỹ năng trong chế độ giao tranh đông quân. Chỉ phe người chơi thi triển.
 func _front_skills() -> void:
@@ -448,6 +486,8 @@ func _front_skills() -> void:
 func _refill_front() -> void:
 	for team in 2:
 		var cap := front_size[team]
+		if naval_front:
+			cap -= state.sides[team].queued
 		if parade and team==0 and board.variant==6:
 			if cast_stage==0:
 				cap -= 5
@@ -458,7 +498,7 @@ func _refill_front() -> void:
 			serial[team] += 1
 			var unit: State.Body = state.bodies[state._spawn(team,slot[0],slot[1])]
 			unit.cloaked = defense_front and unit.kind==R.HEAVYJET
-			unit.goal = center
+			unit.goal = slot[3] if naval_front else center
 			unit.path = slot[2]
 			unit.mode = R.MARCH
 
@@ -468,7 +508,7 @@ func _step_match() -> void:
 		observer.think(state)
 	# The mixed benchmark puts both leaders in the firing line. Keep combat
 	# running for the whole sample instead of measuring the end screen.
-	if frontline and mixed:
+	if frontline and (mixed or naval_front):
 		for team in 2:
 			var cmd := state.commander(team)
 			cmd.hp = cmd.maximum
@@ -488,6 +528,11 @@ func _step_match() -> void:
 	state.tick(STEP)
 	if parade and state.winner<0:
 		_front_skills()
+	elif naval_front and state.winner<0:
+		naval_front.tick(STEP)
+		_refill_front()
+		for team in 2:
+			naval_front.min_live[team] = mini(naval_front.min_live[team],state.sides[team].units.size())
 	elif defense_front and state.winner<0:
 		_refill_front()
 	if frontline:
@@ -525,6 +570,12 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 		reinforcements = [[],[]]
 		var route := state.nav.path(R.LAND,state.homes[0],state.homes[1])
 		center = route[route.size() >> 1]
+		if naval_front:
+			naval_front.setup(state)
+			if naval_front.yards.size()!=4:
+				get_tree().quit(1)
+				return
+			center = state.homes[0]
 		var right := Sim.tangent(center,state.homes[1])
 		var across := center.cross(right)
 		mixed = parade or defense_front or "--mixed" in OS.get_cmdline_user_args()
@@ -557,11 +608,20 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 					elif tower.kind==R.DEPOT:
 						tower.hp *= .65
 				state._income(team)
+			if naval_front:
+				roster = [0,1,2,3,R.RECON,R.TANK,R.ASSAULT,R.SCOUT,R.GUNNER,R.TACTICAL]
+				for n in 32:
+					var slot := naval_front.wing(team,n)
+					reinforcements[team].append(slot)
+					var unit: State.Body = state.bodies[state._spawn(team,slot[0],slot[1])]
+					unit.mode = R.MARCH
+					unit.path = slot[2]
+					unit.goal = unit.path[-1]
 			for i in 6000:
 				if state.sides[team].units.size()>=front_size[team]:
 					break
 				var pos := Sim.point_on_sphere(center,dir*(6.+4.5*floori(i/40.))+across*(i%40-19.5)*4.5)
-				var kind: int = roster[i%roster.size()] if mixed else i%5
+				var kind: int = roster[i%roster.size()] if mixed or naval_front else i%5
 				if state.nav.valid(R.layer(kind),pos):
 					var id := state._spawn(team,kind,pos)
 					var unit: State.Body = state.bodies[id]
@@ -569,8 +629,10 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 					unit.goal = center
 					unit.path = state.nav.path(unit.layer,pos,center)
 					unit.cloaked = defense_front and kind==R.HEAVYJET
-					if parade or defense_front:
-						reinforcements[team].append([kind,pos,unit.path])
+					if parade or defense_front or naval_front:
+						reinforcements[team].append([kind,pos,unit.path,center])
+		if naval_front:
+			center = naval_front.gates[0]
 		print("FRONT ",R.PLANETS[state.planet]," native=",state.use_spatial," units=",state.sides[0].units.size(),"/",state.sides[1].units.size())
 	if tour:
 		state.strike.connect(func(_origin: Vector3, _target: Vector3, team: int, _seconds: float):
@@ -693,6 +755,8 @@ func _update_frame(dt: float) -> void:
 				prof_art = cpu_art
 		else:
 			start_tick = now
+			prof_sim = cpu_sim
+			prof_art = cpu_art
 		last_frame = now
 		var seconds := (now-start_tick)*.000001
 		var phase := (state.time*.25 if parade else seconds/6.)*TAU
@@ -701,7 +765,12 @@ func _update_frame(dt: float) -> void:
 		view.desired = view.distance
 		zoom_bounds.x = minf(zoom_bounds.x,view.distance)
 		zoom_bounds.y = maxf(zoom_bounds.y,view.distance)
-		if (state.time>=8.5 if parade else seconds>=18.) or state.winner>=0:
+		var finished := state.time>=8.5 if parade else seconds>=18.
+		if naval_front:
+			finished = naval_front.finished()
+		if finished or state.winner>=0:
+			if naval_front:
+				naval_front.report()
 			if state.measure:
 				print("\n".join(frame_samples))
 				frame_samples.clear()
@@ -808,6 +877,8 @@ func _update_frame(dt: float) -> void:
 	board.aim = board.cursor_target(view.pick(board.pointer)) if board.aiming else Vector3.ZERO
 	zone.refresh(state.commander(0),state.terrain,board.aiming_classic_missile())
 	var dock_point: Vector3 = board.preview.get("point",Vector3.ZERO) if board.placing==R.DOCK else Vector3.ZERO
+	if not dock_point.is_zero_approx():
+		dock_point = State.Harbor.center(dock_point,board.preview.forward)
 	rings.refresh(state,selected,board.inspected,board.group,dock_point)
 	timers.refresh(state)
 	art.preview(board.placing,board.preview)
@@ -905,7 +976,10 @@ func _build(p: Vector2) -> void:
 	board.placing = -1
 	var site: State.Body = state.bodies[board.inspected]
 	board.designate(site.center(),false)
-	board.notify("Đã xếp hàng xây dựng." if site.waiting else "%d drone nhận lệnh xây %s." % [site.builders.size(),R.NAMES[kind]],1.7)
+	if kind==R.SUPPORT_FACTORY and state.sides[0].workers.is_empty():
+		board.notify("Commander đang xây Xưởng hỗ trợ khẩn cấp.")
+	else:
+		board.notify("Đã xếp hàng xây dựng." if site.waiting else "%d drone nhận lệnh xây %s." % [site.builders.size(),R.NAMES[kind]],1.7)
 	audio.cue("order")
 
 func _production(cycle:=false) -> void:
@@ -919,7 +993,7 @@ func _production(cycle:=false) -> void:
 	if plants.is_empty():
 		board.factory = -1
 		if not state.can_rescue(0):
-			board.notify("Xây Nhà máy Robot [I], Nhà máy Xe [E] hoặc Xưởng tàu [R].")
+			board.notify("Xây xưởng trên đất, trên bờ biển hoặc chọn Xưởng hỗ trợ ở trang 2.")
 		return
 	var idx := plants.find(board.factory)
 	if idx<0:
@@ -930,10 +1004,10 @@ func _production(cycle:=false) -> void:
 	if cycle:
 		view.focus(state.bodies[board.factory].up,true)
 
-func _train(kind: int,from_commander:=false) -> void:
+func _train(kind: int) -> void:
 	_production()
 	var target := board.factory
-	# Drone làm được ở cả hai loại xưởng, nên giữ nguyên xưởng đang chọn.
+	# Chỉ chuyển sang xưởng có đúng dây chuyền.
 	if target>=0 and kind not in R.line(state.bodies[target].kind):
 		for id in state.factories(0):
 			if kind in R.line(state.bodies[id].kind):
@@ -941,9 +1015,6 @@ func _train(kind: int,from_commander:=false) -> void:
 				board.factory = id
 				board.inspected = id
 				break
-	if kind==R.DRONE and state.can_rescue(0) and (from_commander or target<0):
-		target = state.sides[0].commander
-		board.inspected = target
 	var error := state.train(0,target,kind)
 	if error!="":
 		audio.cue("deny")
@@ -1205,7 +1276,19 @@ func _action(id: String) -> void:
 			board.show_units = false
 			if not group.is_empty():
 				_locate()
-		"rescue": _train(R.DRONE,true)
+		"rescue":
+			if state.can_rescue(0):
+				_place(R.SUPPORT_FACTORY)
+		"store_support","release_support":
+			var shop: State.Body = state.bodies.get(board.factory if board.show_units else board.inspected)
+			if not shop or shop.team!=0 or shop.kind!=R.SUPPORT_FACTORY or board.watching:
+				return
+			if id=="store_support":
+				board.notify(state.toggle_storage(0,shop.id))
+			else:
+				var issue := state.release_support(0,shop.id)
+				if not issue.is_empty():
+					_message(issue)
 		"charge":
 			var cmd := state.commander(0)
 			cmd.paused = not cmd.paused
@@ -1392,7 +1475,7 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 			var structures := []
 			for id in state.sides[0].units+state.sides[0].buildings:
 				var obj: State.Body = state.bodies[id]
-				var pt := obj.center()
+				var pt := Art.Bay.dock_up(obj.up,obj.forward)*Sim.R if obj.kind==R.DOCK else obj.center()
 				if obj.riding>=0 or not view.visible(pt) or not board.marquee.has_point(view.screen(pt)):
 					continue
 				if R.building(obj.kind):
@@ -1524,7 +1607,7 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 			if item.kind in R.PLANTS and item.complete():
 				board.factory = item.id
 				_production()
-				var drone_key := " • Phím 5 để tạo drone" if item.kind==R.DOCK else ""
+				var drone_key := " • [1] Drone · [2] Khoan" if item.kind==R.SUPPORT_FACTORY else ""
 				board.notify("Đã chọn %s, sản xuất tại đây%s" % [R.NAMES[item.kind],drone_key],2.0)
 			else:
 				board.show_units = false
@@ -1568,7 +1651,7 @@ func _pick_body(pixel: Vector2) -> State.Body:
 	for b: State.Body in state.bodies.values():
 		if (b.hidden and b.team!=0) or b.riding>=0:
 			continue
-		var p := b.center()
+		var p := Art.Bay.dock_up(b.up,b.forward)*Sim.R if b.kind==R.DOCK else b.center()
 		if not view.visible(p) or not view.camera.is_position_in_frustum(p):
 			continue
 		var d := view.screen(p).distance_to(pixel)
@@ -1576,4 +1659,15 @@ func _pick_body(pixel: Vector2) -> State.Body:
 		if d<maxf(radius,17) and d<distance:
 			best = b
 			distance = d
+	# Ưu tiên tàu trong lòng ụ. Nhấp thân cầu cảng cũng chọn được xưởng.
+	if not best and view.distance<420. and not state.harbor.yards.is_empty():
+		var hit := view.pick(pixel)*Sim.R
+		for id in state.harbor.yards:
+			var yard: State.Body = state.bodies[id]
+			if yard.hidden and yard.team!=0:
+				continue
+			var pos := Art.Bay.dock_pose(yard.up,yard.forward).affine_inverse()*hit
+			var local := pos-State.Harbor.SLIP_CENTER
+			if absf(local.x)<=Art.Bay.SLIP.x and absf(local.z)<=Art.Bay.SLIP.z and absf(pos.y)<10. and (absf(pos.x)>=State.Harbor.EXIT_CLEARANCE_RADIUS or pos.z< -18.):
+				return yard
 	return best

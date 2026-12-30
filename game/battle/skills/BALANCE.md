@@ -6,46 +6,49 @@ Chọn cặp trước trận. Commander mở chiêu ở cấp 3. Khi biến thà
 
 | Chiêu | Hồi | Tầm | Bán kính | Thời gian | Tác dụng |
 |---|---:|---|---:|---|---|
-| Anubis · Judgment Obliteration | 36 | Toàn cầu | 34 | 6 | Nổ 260, giảm giáp 25%, tăng sát thương nhận 20% |
-| Thor · Mjolnir Tempest | 40 | Toàn cầu | 36 | 4 | 5 lần cách nhau 0,8, mỗi lần 145 trong 20 m và choáng 0,8 |
-| Vigilante · Orbital Rail-Strike | 45 | Toàn cầu | 10 | Khóa 1,2 | Xuyên giáp 1.800 ở tâm, 900 ở rìa |
-| Poseidon · Tidal Barrage | 34 | Toàn cầu | 36 | Bay 0,8 rồi xoáy 6 | Nổ 280, tốc độ di chuyển giảm 45% |
-| Hades · Underworld Protocol | 38 | Toàn cầu | 35 | 6 | 75 mỗi giây, giảm giáp 25%, mỗi địch chết hồi 160 |
-| Wukong · Phantom Drop | 30 | Toàn cầu | 12 | 8 | Tối đa 5 mồi nhử, 180 HP mỗi con, 12% sát thương Gemini, ưu tiên hút hỏa lực |
-| Achilles · Phalanx Rally | 32 | Toàn cầu | 42 | 7 | Quân cơ động tăng 25% tốc độ chạy, 20% sát thương và 20% giáp |
-| Zeus · Olympus Arc Strike (Thiên Lôi Liên Hoàn) | 34 | Toàn cầu | 36 | Tụ 0,5 rồi EMP 4 | Nổ 240, nhảy sét tối đa 6 mục tiêu (+120/nhảy), EMP 4s: giảm 35% tốc bắn, 25% tốc chạy và 35% sản lượng khoáng & điện |
+| Classic · Tên lửa tầm xa | 25 | 100–2.094 | 100 | Bay 6 | 3.000 ở tâm, giảm tuyến tính về 0 ở rìa |
+| Anubis · Judgment Obliteration | 30 | Toàn cầu | 50 | 6 | Nổ 1.260, giảm giáp 25%, tăng sát thương nhận 20% |
+| Thor · Mjolnir Tempest | 33 | Toàn cầu | 55 | 4 | 5 lần cách nhau 0,8, mỗi lần gây 345 trên toàn vùng và choáng 0,8. Tổng 1.725 |
+| Vigilante · Orbital Rail-Strike | 35 | Toàn cầu | 40 | Khóa 1,2 | Xuyên giáp 1.800 ở tâm, 900 ở rìa |
+| Poseidon · Tidal Barrage | 28 | Toàn cầu | 55 | Bay 0,8 rồi xoáy 6 | Nổ 1.280, tốc độ di chuyển giảm 45% |
+| Hades · Underworld Protocol | 32 | Toàn cầu | 50 | 6 | 1.450 sát thương gốc qua 6 nhịp, giảm giáp 25%, mỗi địch chết hồi 160 |
+| Wukong · Phantom Drop | 25 | Toàn cầu | 40 | 8 | Gây 1.000 khi triệu hồi thành công, tối đa 5 mồi nhử, 180 HP mỗi con, 12% sát thương Gemini |
+| Achilles · Phalanx Rally | 27 | Toàn cầu | 60 | 7 | Gây 1.000 lên địch khi kích hoạt. Quân cơ động tăng 25% tốc độ chạy, 20% sát thương và 20% giáp |
+| Zeus · Olympus Arc Strike (Thiên Lôi Liên Hoàn) | 30 | Toàn cầu | 50 | Tụ 0,5 rồi EMP 4 | Nổ 1.240, nhảy sét tối đa 6 mục tiêu (+120/nhảy), EMP 4 giây giảm 35% tốc bắn, 25% tốc chạy và 35% sản lượng khoáng và điện |
 
 ## Titan · kỹ năng phụ [G]
+
+Đòn thường Titan gây 165 sát thương khi đánh gần hoặc bắn mặt đất và 180 khi bắn máy bay.
 
 Một đơn vị bằng một mét. Khoảng cách đo dọc cung hành tinh. Khi ngắm Thor hoặc Wukong, điểm ngoài tầm được kéo về biên. Hủy ngắm không tiêu hồi chiêu.
 
 | Chiêu | Hồi | Tầm | Bán kính | Thời gian | Tác dụng |
 |---|---:|---|---:|---|---|
-| Thor · Mjolnir Stormfall | 16 | 150 | 30 | 1,8 | Tụ lực 0,35 giây, gây 420 và choáng |
-| Zeus · Aegis Overload (Quá Tải Khiên Điện) | 16 | Bản thân | 36 | 3 | Khiên 1.800 HP trong 3s; khi vỡ hoặc hết giờ phóng xung EMP 36 m làm chậm/nhiễu 3s và trả 100% sát thương đã hấp thụ |
-| Achilles · Phalanx Salvo | 16 | Bản thân | 48 | 2,5 | Giảm 35% sát thương, 12 đạn tự dẫn × 65 |
-| Poseidon · Riptide Surge | 14 | Bản thân | 32 | 4 | Đẩy tối đa 9 m nếu địa hình cho phép, giảm 40% tốc độ bắn |
-| Hades · Soul Siphon | 16 | Bản thân | 30 | 4 | Mỗi giây gây 110, hồi 50% HP thực mất của địch |
-| Anubis · Sands of Judgment | 15 | 100 | Bắt mục tiêu 6 | 6 | Chọn một địch hoặc tự khóa địch lớn nhất, lộ diện và nhận thêm 25% sát thương |
-| Wukong · Nimbus Vault | 12 | 36 | Điểm đáp | Lướt 0,32 | Né đạn đang bay, để mồi nhử ở điểm đi trong 3 giây |
-| Vigilante · Target Lock-On | 18 | Bản thân | — | 4 | Đứng yên, tăng 60% tốc độ bắn và 20% tầm bắn |
-| Classic · Tactical Repair Field | 15 | Bản thân | 32 | 5 | Hồi 300 HP/giây cho bản thân và đồng minh |
+| Thor · Mjolnir Stormfall | 16 | 200 | 30 | 3,5 | Tụ lực 0,35 giây, gây 1.620 và choáng |
+| Zeus · Aegis Overload (Quá Tải Khiên Điện) | 16 | Bản thân | 36 | 3 | Khiên 1.800 HP trong 3s; khi vỡ hoặc hết giờ phóng xung EMP 36 m làm chậm/nhiễu 3s và phản sát thương đã hấp thụ cộng 200 (tối đa 2.000) |
+| Achilles · Phalanx Salvo | 16 | Bản thân | 48 | 2,5 | Giảm 60% sát thương nhận, 12 đạn tự dẫn × 165 = 1.980 |
+| Poseidon · Riptide Surge | 14 | Bản thân | 32 | 5 | Gây 1.000, đẩy tối đa 9 m nếu địa hình cho phép, giảm 50% tốc độ bắn |
+| Hades · Soul Siphon | 16 | Bản thân | 30 | 4 | Mỗi giây gây 410, hồi 85% HP thực mất của địch |
+| Anubis · Sands of Judgment | 15 | 100 | Bắt mục tiêu 6 | 6 | Chọn một địch hoặc tự khóa địch lớn nhất, lộ diện và nhận thêm 60% sát thương |
+| Wukong · Nimbus Vault | 12 | 36 | Điểm đáp | Lướt 0,32 | Né đạn đang bay, để 2 phân thân ở điểm đi trong 5 giây |
+| Vigilante · Target Lock-On | 18 | Bản thân | — | 5 | Đứng yên, tăng 80% tốc độ bắn, 30% sát thương đòn thường và 20% tầm bắn |
+| Classic · Tactical Repair Field | 15 | Bản thân | 32 | 5 | Hồi 900 HP/giây cho bản thân và đồng minh |
 
 ## Titan · kỹ năng độc quyền thứ 2 [V] (Ô trên cạnh `Hạ trụ`)
 
 | Chiêu | Kiểu thi triển | Hồi | Tầm | Bán kính / Rộng | Thời gian | Tác dụng |
 |---|---|---:|---:|---|---:|---|
-| Classic · Pháo Plasma Công Phá (`Siege Plasma Cannon`) | Điểm / Hướng | 10 | 90 | Bán kính 15 | Tụ 0,4 · Phá giáp 4 | Nổ AOE 360, đẩy lùi lính nhỏ 4 m và phá 20% giáp trong 4s |
-| Thor · Ném Búa Hồi Quy (`Mjolnir Throw`) | Đường thẳng | 9 | 84 | Rộng ±5 | Bay 1,35 | Xuyên 2 lượt (đi + về), mỗi lượt 210; lượt về kéo lính 5 m, Titan 2 m (không kéo công trình) |
-| Zeus · Xạ Tuyến Railgun (`Split-Rail Piercer`) | Đường thẳng | 10 | 110 | Rộng ±3 | Tụ 0,35 | Tia plasma xuyên tuyến gây 430 (+30% = 559 lên xe bọc thép nặng & công trình) |
-| Achilles · Thương Kỵ Xung Phong (`Spartan Charge`) | Đường thẳng | 11 | 32 | Rộng ±5 | Lướt 0,46 · Phá giáp 4 | Hất văng & gây 190 lính nhỏ; dừng ở mục tiêu lớn đầu tiên gây 540 và phá 30% giáp trong 4s |
-| Poseidon · Thủy Lao Đinh Ba (`Trident Hydro-Cage`) | Vùng nhỏ | 12 | 70 | Bán kính 13 | Bay 0,2 · Lao 2,5 | Trói chân (Root — vẫn xoay bắn được, không trói công trình) và tăng +15% sát thương nhận trong 2,5s |
-| Hades · Song Kích Đoạt Mệnh (`Bident Execution`) | Đường thẳng / Cung | 9 | 58 | Bán nguyệt ±12 | Quét 0,52 · Vết thương 4 | Gây 370 (x2 = 740 nếu địch dưới 30% HP) và giảm 50% hồi máu/sửa chữa trong 4s |
-| Anubis · Hội Tụ Thái Dương (`Obelisk Convergence`) | Khóa 1 mục tiêu | 11 | 85 (đứt 100) | Đơn mục tiêu | Chiếu 2,5 (0,25/lần) | 6 tia Obelisk gây 65 × 100% / 135% / 175% (tổng 838,5; cộng hưởng Ấn Ký `[G]`) |
-| Wukong · Như Ý Biến Đại (`Jingu Extend Slam`) | Đường thẳng | 10 | 70 | Rộng ±6 | Đập 0,4 · Choáng 1,2 | Đập gậy phóng đại dọc tuyến gây 325 và làm choáng (Stun) 1,2s |
-| Vigilante · Phản Lực Lùi Bắn (`Afterburner Evade`) | Tự kích hoạt / Lùi | 10 | Lùi 22 | Bán kính nổ 10 | Lướt & xạ kích 1,0 | Giật lùi an toàn tối đa 22 m và xả 6 micro-rocket × 85 (tổng 510) vào vị trí vừa đứng |
+| Classic · Pháo Plasma Công Phá (`Siege Plasma Cannon`) | Điểm / Hướng | 10 | 90 | Bán kính 15 | Tụ 0,4 · Phá giáp 4 | Nổ AOE 1.360, đẩy lùi lính nhỏ 4 m và phá 20% giáp trong 4s |
+| Thor · Ném Búa Hồi Quy (`Mjolnir Throw`) | Đường thẳng | 9 | 84 | Rộng ±5 | Bay 1,35 | Xuyên 2 lượt (đi + về), mỗi lượt 710, lượt về kéo lính 5 m, Titan 2 m (không kéo công trình) |
+| Zeus · Xạ Tuyến Railgun (`Split-Rail Piercer`) | Đường thẳng | 10 | 110 | Rộng ±3 | Tụ 0,35 | Tia plasma xuyên tuyến gây 1.430 (+30% = 1.859 lên xe bọc thép nặng & công trình) |
+| Achilles · Thương Kỵ Xung Phong (`Spartan Charge`) | Đường thẳng | 11 | 32 | Rộng ±5 | Lướt 0,46 · Phá giáp 4 | Hất văng & gây 1.190 lên lính nhỏ, dừng ở mục tiêu lớn đầu tiên gây 1.540 và phá 30% giáp trong 4s |
+| Poseidon · Thủy Lao Đinh Ba (`Trident Hydro-Cage`) | Vùng nhỏ | 12 | 70 | Bán kính 13 | Bay 0,2 · Lao 2,5 | Gây 1.100 khi lồng xuất hiện. Trói chân (Root — vẫn xoay bắn được, không trói công trình) và tăng +15% sát thương nhận trong 2,5s |
+| Hades · Song Kích Đoạt Mệnh (`Bident Execution`) | Đường thẳng / Cung | 9 | 58 | Bán nguyệt ±12 | Quét 0,52 · Vết thương 4 | Gây 1.370 (x2 = 2.740 nếu địch dưới 30% HP) và giảm 50% hồi máu/sửa chữa trong 4s |
+| Anubis · Hội Tụ Thái Dương (`Obelisk Convergence`) | Khóa 1 mục tiêu | 11 | 85 (đứt 100) | Đơn mục tiêu | Chiếu 2,5 (0,25/lần) | 10 nhịp với trọng số 100% / 135% / 175% (tổng 1.838,5, cộng hưởng Ấn Ký `[G]`) |
+| Wukong · Như Ý Biến Đại (`Jingu Extend Slam`) | Đường thẳng | 10 | 70 | Rộng ±6 | Đập 0,4 · Choáng 1,2 | Đập gậy phóng đại dọc tuyến gây 1.325 và làm choáng (Stun) 1,2s |
+| Vigilante · Phản Lực Lùi Bắn (`Afterburner Evade`) | Tự kích hoạt / Lùi | 10 | Lùi 22 | Bán kính nổ 10 | Lướt & xạ kích 1,0 | Giật lùi an toàn tối đa 22 m và xả 6 micro-rocket (tổng 1.510) vào vị trí vừa đứng |
 
-Game chưa có điểm giáp cơ bản. Giảm giáp 25% nhân sát thương nhận với 1,25. Tăng giáp 20% nhân với 0,8. Các hiệu ứng khác loại nhân với nhau. Ấn Anubis cho hệ số 1,25 × 1,2 = 1,5 sau cú nổ đầu tiên. Vùng kiểm tra thành viên mỗi 0,1 giây. Vùng đã phóng vẫn tồn tại đến hết hạn. Hiệu ứng gắn lên cơ thể Titan kết thúc khi hạ trụ.
+Game chưa có điểm giáp cơ bản. Giảm giáp 25% nhân sát thương nhận với 1,25. Tăng giáp 20% nhân với 0,8. Các hiệu ứng khác loại nhân với nhau. Ấn Ký Phán Xét của Titan Anubis nhân sát thương nhận với 1,6. Chiêu Commander Anubis cho hệ số 1,25 × 1,2 = 1,5 sau cú nổ đầu tiên. Vùng kiểm tra thành viên mỗi 0,1 giây. Vùng đã phóng vẫn tồn tại đến hết hạn. Hiệu ứng gắn lên cơ thể Titan kết thúc khi hạ trụ.
 
 ## Luồng xử lý
 

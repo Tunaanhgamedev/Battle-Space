@@ -67,6 +67,9 @@ const MISSILE_PAD := 47
 const VTOL := 48
 const FIGHTER := 49
 const GUNSHIP_DRONE := 50
+const SUPPORT_FACTORY := 51
+const SUPPORT_CAPACITY := 10
+const BAY_MODELS := {FACTORY:"ground_factory",DOCK:"ship_factory",SUPPORT_FACTORY:"support_factory"}
 # Giữ ID của bốn máy bay cũ và bốn tàu để lệnh, bản đồ và AI dùng chung.
 const HEAVY_FIGHTER := HEAVYJET
 const SUPERSONIC := INTERCEPTOR
@@ -241,6 +244,13 @@ static func _static_init() -> void:
 			guns.air = [row[12],1.,0.,60.]
 		fleet_specs[kind] = {"id":row[0],"role":row[2],"speed":row[9],"vision":row[10],
 			"turn":row[13],"armor":row[14],"weapons":guns,"alt":row[8],"width":row[7]*2.}
+	# Xưởng hỗ trợ dùng cùng chi phí, thời gian và điện thi công với Nhà máy Xe.
+	NAMES.append("Xưởng hỗ trợ")
+	for field in [PRICE,SECONDS,DRAIN]:
+		field.append(field[FACTORY])
+	HEALTH.append(10000)
+	RADIUS.append(5.8)
+	HEIGHT.append(4.8)
 	for name: String in TITANS:
 		var folder := "classic" if name == "Titan gốc" else name.to_lower()
 		titan_folders[name] = TITAN_ROOT + folder + "/"
@@ -276,13 +286,13 @@ const HQ = ["hq_achilles","hq_anubis","hq_hades","hq_poseidon","hq_vigilante","h
 const SERVICE_RANGE = 22.
 const SHIELD_RANGE = 16.
 const ROLES = ["Phóng từ kho chung","Chế tạo đạn chiến lược","Sản xuất máy bay","Đạn nổ lan 9 m","Chống thiết giáp","Chặn máy bay","+100 sức chứa điện","+100 sức chứa kim loại","Vòm 16 m · 20 giây · 300 điện","Sửa chữa và hỗ trợ xây","Chở 6 lính","Giáp nặng","Đa nhiệm","Đánh chặn","Phóng tên lửa","Pháo bay","Phóng tên lửa","Chở 10 lính","Xưởng bay nổi","Ngư lôi"]
-const BUILD = [MINE,POWER,FACTORY,DOCK,BARRACKS,AIRBASE,BATTERY,DEPOT,REPAIR,ARTILLERY,FLAK,MORTAR,SHIELD,MISSILEWORKS,SILO,MISSILE_PAD]
+const BUILD = [MINE,POWER,FACTORY,DOCK,BARRACKS,AIRBASE,SUPPORT_FACTORY,BATTERY,DEPOT,REPAIR,ARTILLERY,FLAK,MORTAR,SHIELD,MISSILEWORKS,SILO,MISSILE_PAD]
 const LAUNCHERS = [SILO]
-const LAND_LINE = [RECON,TRUCK,TANK,HOVERTANK,SIEGE,BURROWER]
+const LAND_LINE = [RECON,TRUCK,TANK,HOVERTANK,SIEGE]
 const AIR_LINE = FLIGHT_DECK + [4]
 # Độ cao chiến đấu theo lớp máy bay, độc lập độ nhấp nhô của model.
 const HIGH_FLIGHT := [HEAVYJET,INTERCEPTOR,ROCKETJET,FIGHTER]
-const PLANTS = [FACTORY,DOCK,AIRBASE,BARRACKS,CARRIER]
+const PLANTS = [FACTORY,DOCK,AIRBASE,BARRACKS,CARRIER,SUPPORT_FACTORY]
 const NAVAL_LINE = [BARRACUDA,MANTA,LEVIATHAN,KRAKEN,CRUISER,FERRY,CARRIER,SUB]
 # [giây, kim loại, điện] để lên cấp 2, 3, 4, 5. Đây là giá của người chơi; AI được giảm theo hai hằng số bên dưới.
 const LEVEL_COSTS = [[80.,500.,500.],[110.,750.,750.],[140.,1125.,1125.],[170.,1688.,1688.]]
@@ -362,9 +372,11 @@ static func line(kind: int) -> Array:
 	if kind==BARRACKS:
 		return ROBOT_LINE
 	if kind==DOCK:
-		return [BARRACUDA,MANTA,LEVIATHAN,KRAKEN,DRONE,CRUISER,FERRY,CARRIER,SUB]
+		return NAVAL_LINE
+	if kind==SUPPORT_FACTORY:
+		return [DRONE,BURROWER]
 	if kind==AIRBASE:
-		return AIR_LINE+[DRONE]
+		return AIR_LINE
 	if kind==CARRIER:
 		return FLIGHT_DECK
 	return LAND_LINE if kind==FACTORY else []
@@ -379,6 +391,8 @@ static func robot(kind: int) -> bool:
 	return kind<COMMANDER or (kind>BURROWER and kind<=HEXAPOD)
 
 static func spec(kind: int) -> Dictionary:
+	if kind==SUPPORT_FACTORY:
+		return {"id":"support_factory","role":"Drone và robot khoan","speed":0.,"vision":DEFAULT_VISION,"weapons":{}}
 	if fleet_specs.has(kind):
 		return fleet_specs[kind]
 	if kind==MISSILE_PAD:
@@ -446,7 +460,9 @@ static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
 				gun[0] *= 1.50
 			if titan:
 				gun[0] *= 0.75
-				gun[2] *= 1.5
+		if titan:
+			guns.ground[2] = 165.
+			guns.air[2] = 180.
 		return guns
 	return {} if building(kind) or kind==DRONE else spec(kind).weapons
 
@@ -456,5 +472,4 @@ static func new_skill(variant: int) -> Skill:
 	if variant == CLASSIC:
 		skill.reach = CLASSIC_STRIKE_RANGE
 		skill.minimum = CLASSIC_STRIKE_MIN
-		skill.radius = BLAST
 	return skill

@@ -99,7 +99,8 @@ Camera bắt đầu ở 68 m và có thể thu phóng từ 13 đến 3.700 m. Đ
 
 1. Bạn có 3 drone, 1 Vanguard và 1 Gemini, cùng 500 kim loại và 500 điện ban đầu. Khi chưa chọn drone, nhấn **Q** rồi chọn một vỉa vàng. Tiếp theo dùng **W** đặt máy phát điện và **E** đặt nhà máy ở hai vị trí trống. Ba drone rảnh sẽ nhận ba việc riêng.
 2. Chọn một hoặc nhiều drone bằng chuột trái, giữ Shift hoặc kéo khung. **D** chọn cả đội xây dựng. Đặt công trình hoặc nhấp phải vào công trình dang dở để hỗ trợ. Một nhà máy cần 10 giây thi công với 1 drone, 5 giây với 2 và khoảng 3,33 giây với 3 khi đủ điện. Thời gian bay tính riêng. Drone xếp việc theo hàng đợi: bấm tiếp việc mới khi drone đang bận thì việc đó chờ tới lượt, xong việc này drone tự chuyển sang việc kế tiếp; mục tiêu bị phá hoặc hết việc thì bỏ qua. Nhấp phải đất trống hoặc **S** xóa hàng đợi.
-3. Chọn nhà máy ở trang đầu rồi nhấn **1–6** để tạo Vanguard, Skyguard, Earthbreaker, Gemini, Falcon hoặc drone. **T** mở bảng sản xuất. Mỗi xưởng chứa 8 lệnh. Mỗi phe có tối đa 500 đơn vị tính cả drone và hàng đợi. Nếu mất tất cả drone lẫn nhà máy, dùng **Cứu trợ drone** (60 KL) ở bảng Commander.
+3. Nhấn **T** để mở sản xuất. Mỗi xưởng nhận 8 lệnh. Chỉ **Xưởng hỗ trợ** (trang 2 của **Xây dựng**) tạo drone xây dựng **[1]** và robot khoan ngầm **[2]**. Nếu mất hết drone và chưa có xưởng này, chọn **Dựng Xưởng hỗ trợ** trên bảng Commander dạng trụ rồi chọn vị trí xây.
+   Xưởng mặc định tự xuất quân. Bật **Giữ quân** để cất tối đa 10 đơn vị. Khi đầy, xưởng tạm dừng và giữ hàng đợi. Nhấn **Xuất 1** để đưa quân ra theo thứ tự nhập kho hoặc tắt **Giữ quân** để tự xuất lần lượt. Quân trong kho và trong hàng đợi đều tính vào giới hạn 500 quân mỗi phe.
 4. **N** tìm bến gần Commander hoặc chuyển đến một xưởng tàu đã hoàn thành. **R** mở chế độ xây xưởng ở các ký hiệu neo ven bờ. Chọn xưởng rồi nhấn **1–4** để sản xuất Barracuda tuần tra, Manta phòng không, Leviathan pháo tầm xa hoặc Kraken đa năng.
 
 ## Địa hình và kinh tế
@@ -137,10 +138,17 @@ Chọn **C** hoặc nhấp bảng Commander góc trái. Lên cấp gồm hai bư
 
 | Cấp | Thời gian nạp | Kim loại / điện | Mở khóa |
 | --- | ---: | ---: | --- |
-| 2 | 80 giây | 200 / 200 | Tự hồi 15 HP mỗi giây |
-| 3 | 120 giây | 300 / 300 | Riêng cặp Classic, chọn Tên lửa rồi nhấp mục tiêu cách 100–2.094 m. Nổ sau 6 giây. Sát thương tối đa 2.000, giảm về 0 ở bán kính 50 m. Hồi 30 giây. |
+| 2 | 80 giây | 200 / 200 | Bắt đầu tự hồi mỗi giây 0,2% HP tối đa với người chơi và 0,5% với AI |
+| 3 | 120 giây | 300 / 300 | Riêng cặp Classic, chọn Tên lửa rồi nhấp mục tiêu cách 100–2.094 m. Nổ sau 6 giây. Sát thương tối đa 3.000, giảm về 0 ở bán kính 100 m. Hồi 25 giây. |
 | 4 | 200 giây | 450 / 450 | Tầm pháo thường tăng 50% |
 | 5 | 320 giây | 675 / 675 | Biến Titan và hạ trụ trên đất trống. Hồi đổi dạng 30 giây. |
+
+Commander cấp 1 của cả hai phe không tự hồi máu. Từ cấp 2, AI hồi thêm 0,3 điểm phần trăm HP tối đa mỗi giây, kể cả ở dạng Titan. Hạ trụ sẽ khôi phục tốc độ hồi của Commander cấp 5. Hiệu ứng vết thương giảm một nửa lượng hồi ở cả hai dạng.
+
+| Điều khiển | Cấp 2 | Cấp 3 | Cấp 4 | Cấp 5 | Titan |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Người chơi | 0,2% | 0,3% | 0,5% | 0,8% | 0,5% |
+| AI | 0,5% | 0,6% | 0,8% | 1,1% | 0,8% |
 
 Commander bắt đầu với 20.000 HP. Mỗi lần lên cấp cộng cùng một lượng vào HP hiện tại và HP tối đa. Titan mở ở cấp 5 với 30.000 HP gốc cộng cả bốn lần tăng cấp. Mỗi nấc khó hơn nhân phần tăng mỗi cấp của AI với 1,5. Khi đổi dạng hoặc tiếp quản phe xanh từ AI, tỉ lệ máu còn lại được giữ nguyên.
 

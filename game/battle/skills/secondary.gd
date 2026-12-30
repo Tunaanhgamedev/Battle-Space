@@ -6,15 +6,15 @@ const ANUBIS_BREAK_REACH := 100.0
 
 # Tên tiếng Việt, tên tiếng Anh, hồi chiêu, tầm, bán kính/nửa rộng, sát thương, màu và mô tả.
 const DATA = {
-	"Titan gốc":["Pháo Plasma Công Phá","Siege Plasma Cannon",10,90,15,360,"58efff","Tụ 0,4s, bắn đạn đại bác plasma gây 360 sát thương nổ AOE, đẩy lùi nhẹ lính nhỏ và phá 20% giáp trong 4s."],
-	"Thor":["Ném Búa Hồi Quy","Mjolnir Throw",9,84,5,210,"498fff","Ném búa Mjolnir xuyên thẳng 2 lượt (đi + về), mỗi lượt 210 sát thương. Lượt về kéo nhẹ lính địch 5 m, Titan 2 m (không kéo công trình)."],
-	"Zeus":["Xạ Tuyến Railgun","Split-Rail Piercer",10,110,3,430,"87ffff","Tụ điện 0,35s ở Railgun 2 nòng tay phải, phóng tia plasma xuyên thẳng toàn bộ địch (430 sát thương; +30% lên xe bọc thép nặng & công trình)."],
-	"Achilles":["Thương Kỵ Xung Phong","Spartan Charge",11,32,5,540,"ffbc44","Dồn lực Khiên Hoplite & Thương Pháo lao nhanh: hất văng & gây 190 sát thương lính nhỏ, đâm mục tiêu lớn đầu tiên gây 540 sát thương và phá 30% giáp 4s."],
-	"Poseidon":["Thủy Lao Đinh Ba","Trident Hydro-Cage",12,70,13,0,"32cfff","Dựng lồng nước trong 2,5s: trói chân (Root — không thể di chuyển, vẫn xoay bắn được) quân địch trong vùng và khiến chúng chịu thêm +15% sát thương."],
-	"Hades":["Song Kích Đoạt Mệnh","Bident Execution",9,58,12,370,"b19aff","Vung Song Kích chém sóng băng hồn bán nguyệt gây 370 sát thương (gấp đôi x2 nếu địch dưới 30% máu) và giảm 50% hiệu quả hồi máu/sửa chữa trong 4s."],
-	"Anubis":["Hội Tụ Thái Dương","Obelisk Convergence",11,85,0,65,"ffd567","6 trụ Obelisk chiếu tia hội tụ đốt 1 mục tiêu trong 2,5s (0,25s/lần: 65 × 100%/135%/175%, cộng hưởng Ấn Ký [G]). Tự ngắt nếu chết hoặc vượt 100 m."],
-	"Wukong":["Như Ý Biến Đại","Jingu Extend Slam",10,70,6,325,"ffce46","Phóng đại Gậy Như Ý gấp đôi rồi đập thẳng xuống dải đường dài 70 m, gây 325 sát thương và làm choáng (Stun) 1,2s."],
-	"Vigilante":["Phản Lực Lùi Bắn","Afterburner Evade",10,22,10,85,"54eeff","Kích hoạt cánh X-Wing giật lùi nhanh tối đa 22 m (kiểm tra va chạm) và xả 6 micro-rocket × 85 sát thương nổ liên hoàn vào vị trí vừa đứng."]
+	"Titan gốc":["Pháo Plasma Công Phá","Siege Plasma Cannon",10,90,15,1360,"58efff","Tụ 0,4s, bắn đạn đại bác plasma gây 1.360 sát thương nổ AOE, đẩy lùi nhẹ lính nhỏ và phá 20% giáp trong 4s."],
+	"Thor":["Ném Búa Hồi Quy","Mjolnir Throw",9,84,5,710,"498fff","Ném búa Mjolnir xuyên thẳng 2 lượt (đi + về), mỗi lượt 710 sát thương. Lượt về kéo nhẹ lính địch 5 m, Titan 2 m (không kéo công trình)."],
+	"Zeus":["Xạ Tuyến Railgun","Split-Rail Piercer",10,110,3,1430,"87ffff","Tụ điện 0,35s ở Railgun 2 nòng tay phải, phóng tia plasma xuyên thẳng toàn bộ địch (1.430 sát thương; +30% lên xe bọc thép nặng & công trình)."],
+	"Achilles":["Thương Kỵ Xung Phong","Spartan Charge",11,32,5,1540,"ffbc44","Dồn lực Khiên Hoplite & Thương Pháo lao nhanh: hất văng & gây 1.190 sát thương lính nhỏ, đâm mục tiêu lớn đầu tiên gây 1.540 sát thương và phá 30% giáp 4s."],
+	"Poseidon":["Thủy Lao Đinh Ba","Trident Hydro-Cage",12,70,13,1100,"32cfff","Gây 1.100 sát thương khi lồng nước xuất hiện. Dựng lồng nước trong 2,5s: trói chân (Root — không thể di chuyển, vẫn xoay bắn được) quân địch trong vùng và khiến chúng chịu thêm +15% sát thương."],
+	"Hades":["Song Kích Đoạt Mệnh","Bident Execution",9,58,12,1370,"b19aff","Vung Song Kích chém sóng băng hồn bán nguyệt gây 1.370 sát thương (gấp đôi x2 nếu địch dưới 30% máu) và giảm 50% hiệu quả hồi máu/sửa chữa trong 4s."],
+	"Anubis":["Hội Tụ Thái Dương","Obelisk Convergence",11,85,0,1838.5,"ffd567","6 trụ Obelisk chiếu tia hội tụ đốt 1 mục tiêu trong 2,5s (0,25s/lần: tổng 1.838,5 sát thương qua 10 nhịp tăng dần, cộng hưởng Ấn Ký [G]). Tự ngắt nếu chết hoặc vượt 100 m."],
+	"Wukong":["Như Ý Biến Đại","Jingu Extend Slam",10,70,6,1325,"ffce46","Phóng đại Gậy Như Ý gấp đôi rồi đập thẳng xuống dải đường dài 70 m, gây 1.325 sát thương và làm choáng (Stun) 1,2s."],
+	"Vigilante":["Phản Lực Lùi Bắn","Afterburner Evade",10,22,10,1510.0/6.0,"54eeff","Kích hoạt cánh X-Wing giật lùi nhanh tối đa 22 m (kiểm tra va chạm) và xả 6 micro-rocket gây tổng cộng 1.510 sát thương nổ liên hoàn vào vị trí vừa đứng."]
 }
 
 var hero: String
@@ -160,7 +160,7 @@ func sweep(sim,c,e: Dictionary,a: Vector3,z: Vector3,back:=false) -> void:
 				if back and R.dist(b.up,c.up)>.25:
 					shove(sim,b,S.tangent(b.up,c.up),2. if b.titan else 5.)
 			"Achilles":
-				hit = 190.
+				hit = 1190.
 				var side_axis := a.cross(charge_dir).normalized()
 				var sign_s := 1. if (b.up-a).dot(side_axis)>=0. else -1.
 				var push_dir: Vector3 = S.tangent(b.up,b.up+side_axis*sign_s+charge_dir*.35)
@@ -226,7 +226,8 @@ func tick(sim) -> void:
 					while valid(b) and int(e.count)<10 and t>=(int(e.count)+1)*.25:
 						var idx: int = int(e.count)
 						var mult := 1. if idx<4 else (1.35 if idx<8 else 1.75)
-						sim._impact(b,damage*mult)
+						# Tổng trọng số 4 + 4 × 1,35 + 2 × 1,75 = 12,9.
+						sim._impact(b,damage*mult/12.9)
 						e.count = idx+1
 						if sim.winner>=0 or not valid(b):
 							e.done = true
@@ -272,6 +273,9 @@ func tick(sim) -> void:
 						if sim.winner>=0:
 							break
 			"Poseidon":
+				if t>=.2 and e.count==0:
+					e.count = 1
+					burst(sim,e.to)
 				if t>=.2 and t<float(e.life):
 					var until: float = float(e.start)+float(e.life)
 					for b in sim.powers.around(sim,1,e.to,radius):
