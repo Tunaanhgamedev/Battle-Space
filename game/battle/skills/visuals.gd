@@ -107,7 +107,11 @@ func _init(state,root: Node3D,units: Dictionary) -> void:
 	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	ink.vertex_color_use_as_albedo = true
 	sim.powers.fx.connect(add)
-	sim.secondary_fx.connect(func(e: Dictionary): secondary.launch(self,e))
+	# A lambda capturing this renderer would keep the entire match alive.
+	sim.secondary_fx.connect(_launch_secondary)
+
+func _launch_secondary(event: Dictionary) -> void:
+	secondary.launch(self,event)
 
 func add(code: String,origin: Vector3,p: Vector3,r: float,life: float,tint: Color,id: int) -> void:
 	if live.size()>=80:
