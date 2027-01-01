@@ -25,6 +25,8 @@ Mỗi lần chạy tạo một bản sao mới trong `.range_work`. Bản sao gi
 - **Web** dùng một luồng. Phục vụ toàn bộ thư mục `web` qua HTTP(S), gồm bốn tệp `planet*-*.res` bên cạnh `index.html`. Menu dùng bốn lưới 3D có sẵn. Game tải bản đồ đầy đủ khi chọn điểm hạ cánh, xem AI đấu, mở kho mẫu hoặc vào trận trực tiếp. Game kiểm tra SHA-256 và tái sử dụng bản lưu nếu trình duyệt cho phép. Khi tải lỗi, nhấn lại nút để thử lại. Có thể dùng `--export-pack Web "$output/web/index.pck"` để kiểm tra riêng gói dữ liệu.
 - **Android** đóng gói cả bốn bản đồ cho ARMv7 và ARM64. APK debug chỉ dùng thử. Trước khi phát hành cần kiểm tra trên thiết bị đích và thiết lập định danh, chữ ký bản phát hành riêng.
 
+### Đo bản Web trên Chrome
+
 Bản Web dùng `web_spatial.js` để quét va chạm và mục tiêu khi trận có trên 80 thực thể. `tools/stage_portable.py` nhúng mô-đun `tools/web_motion.wasm` vào tệp JavaScript khi chuẩn bị bản xuất. Nếu thiếu JS hoặc dùng `--script-grid`, game chuyển về GDScript.
 
 Chế độ nhẹ dùng lưới quỹ đạo khi máy quay ở độ cao trên 800 m và trở lại lưới chi tiết dưới 720 m. Đất đá, cát ướt và sóng ven bờ dùng chung một texture có mipmap. Chi tiết nhỏ mờ dần khi nhìn xa. Đường đi, bến tàu và chiến đấu luôn lấy mẫu trên bản đồ gốc.
@@ -36,6 +38,42 @@ Khi chỉnh sửa `tools/web_motion.c`, biên dịch lại mô-đun trước khi
 ```powershell
 zig cc -target wasm32-freestanding -O3 -ffp-contract=off -fno-builtin -nostdlib '-Wl,--no-entry' '-Wl,--export=__heap_base' '-Wl,--strip-all' '-Wl,-z,stack-size=65536' -o tools/web_motion.wasm tools/web_motion.c
 ```
+
+Sau khi xuất Web, chạy lệnh sau với Chrome, Python, Playwright và psutil đã cài. Công cụ mở máy chủ tạm tại localhost và tự đóng sau khi đo.
+
+```powershell
+python tools/bench_web.py "$output/web" --csv "$output/web.csv"
+python tools/bench_web.py "$output/web" --planet 2 --csv "$output/vulkar.csv"
+python tools/bench_web.py "$output/web" --compare-wasm --csv "$output/wasm-vs-js.csv"
+python tools/bench_web.py "$output/web" --compare-wasm --reverse --csv "$output/wasm-vs-js-reverse.csv"
+python tools/bench_web.py "$output/web" --baseline "$previous/web" --csv "$output/before-after.csv"
+python tools/bench_web.py "$output/web" --baseline "$previous/web" --reverse --csv "$output/before-after-reverse.csv"
+python tools/bench_web.py "$output/web" --compare --csv "$output/paired.csv"
+python tools/bench_web.py "$output/web" --script-motion --csv "$output/script-motion.csv"
+python tools/bench_web.py "$output/web" --script-grid --csv "$output/script-grid.csv"
+```
+
+Khi trận vượt 200 thực thể, Web chuyển địa hình một lần sang WebAssembly. Mô-đun lưu độ cao và độ dốc, dùng lại vùng nhớ tạm cho di chuyển, quét mục tiêu, tách quân, kiểm tra vùng hỗ trợ và xử lý đạn. JavaScript giữ đạn đang bay trong bộ đệm riêng giữa các bước. Mỗi bước Godot gửi vị trí, trạng thái khiên và đạn mới, rồi nhận các va chạm theo lô. Khi không khởi tạo được mô-đun hoặc khi mở `index.html?motion=js`, JavaScript xử lý di chuyển và Godot quản lý đạn. Dùng `--script-motion` để chỉ quét mục tiêu và va chạm bằng JavaScript.
+
+Các cột `moves_applied`, `moves_submitted` và `scans_resolved` đếm số bước đã áp dụng, số bước gửi đi và số lượt xử lý tách quân theo lô từ đầu trận. Các bộ đếm bằng 0 khi chạy toàn bộ bằng GDScript.
+
+Dùng `--compare-wasm` để so sánh WebAssembly với JavaScript hoặc `--compare` để so sánh WebAssembly với `script-motion`. Công cụ chạy hai chế độ trong cùng một phiên Chrome và đảo thứ tự sau mỗi hành tinh. Lượt thứ hai với `--reverse` đổi thứ tự từng cặp để mỗi chế độ có một lần chạy trước trên mỗi bản đồ.
+
+Để so hai bản WebAssembly, đặt `$previous` là thư mục xuất cũ và dùng `--baseline`. Cả hai bản cần hỗ trợ các bộ đếm WebAssembly. Trong CSV, cột `mode` ghi `baseline` cho bản cũ và `wasm` cho bản mới. So sánh theo từng hành tinh và xem cả hai lượt vì tải máy có thể thay đổi trong quá trình đo.
+
+Các cột `wasm_scan`, `wasm_march`, `wasm_settle` đếm số lượt quét, di chuyển và tách quân theo lô. `wasm_bytes` chỉ tính bộ nhớ tuyến tính của mô-đun bổ sung. `wasm_growths` đếm số lần mở rộng vùng nhớ, bao gồm lần cấp phát đầu tiên.
+
+`wasm_steps` đếm số lần tính chung bước di chuyển và lịch nạp. `wasm_platforms` và `wasm_banks` cộng dồn số lượt kiểm tra đơn vị có cụm súng và số lượt kiểm tra từng cụm. Godot vẫn quyết định khai hỏa theo thứ tự đơn vị, kiểm tra lại mục tiêu, tiếp tục loạt đang bắn và tính riêng đồng hồ khi tốc độ bắn thay đổi. Khi so chi phí CPU, cộng thời gian `march` và `units` trong `BREAKDOWN` rồi chia cho số bước mô phỏng vì một phần việc đã chuyển sang `march`.
+
+Wasm nhận lịch nạp mỗi bốn bước. Khi một cụm có thể nạp xong trong khoảng đó, Godot tự kiểm tra lại các mốc. Đơn vị mới không dùng kết quả của đơn vị trước. Các cột `input_bytes_per_step`, `output_bytes_per_step` và `clock_bytes_per_step` đo trung bình dữ liệu qua cầu nối mỗi lần gọi `step`. Đầu vào tính cả mã hóa Base64, lịch nạp là một phần của đầu vào, đầu ra tính theo byte nhị phân. Số liệu bỏ qua lần tải địa hình ban đầu. `mean_draws` và `mean_primitives` là trung bình mỗi khung. Các dòng `ZOOM` chia chi phí theo khoảng cách camera.
+
+Sau khi làm nóng, mỗi lượt đo kéo dài khoảng 18 giây thực. Đọc `fps` cùng `sim_seconds` để biết mô phỏng có theo kịp thời gian thực hay không. `renderer_mean_MiB` và `renderer_peak_MiB` là trung bình và đỉnh của tổng RSS các tiến trình kết xuất. `chrome_peak_MiB` tính toàn bộ tiến trình của phiên Chrome thử nghiệm. RSS có thể tính trùng vùng nhớ dùng chung.
+
+WebAssembly cập nhật thời gian bay, giao điểm với khiên, trạng thái cảnh báo và sát thương vùng. Godot áp dụng hiệu ứng theo thứ tự trúng đích, bao gồm giáp, phản đòn và hạ gục. Khi không đủ bộ đệm, Godot tiếp tục từ trạng thái đầu bước. Các cột `wasm_flights`, `wasm_arrivals` và `wasm_blocked` lần lượt đếm số lô đạn, số viên hết thời gian bay và số viên bị chặn từ đầu trận. Đạn hết thời gian bay có thể đã mất mục tiêu. `wasm_blasts` chỉ đếm các lượt quét vùng nổ riêng, bao gồm bản cũ.
+
+Trong CSV, `frames` là số khung đã đo và `sim_seconds` là số giây trong trận đã trôi qua từ khi kết thúc khởi động. Ở tốc độ 1×, nếu chỉ có 10 giây mô phỏng trong 18 giây thực thì trận đang chạy chậm. Cột `shots` là tổng số đạn đã bắn kể từ đầu trận, gồm cả lúc khởi động.
+
+Mỗi lượt dùng Chrome headless 1280 × 720, WebGL 2, seed 802, xoay và zoom trong trận có phòng thủ và bổ sung quân 500/500. Bỏ 12 khung khởi động, sau đó đo khoảng 18 giây thực. FPS tính theo số khung Godot, P95 là thời gian khung ở phân vị 95. RAM lấy mẫu khoảng 200 ms một lần. RSS của các tiến trình dựng trang và tổng RSS của phiên Chrome được báo riêng vì tổng RSS có thể đếm lặp bộ nhớ dùng chung. Khi mở game thủ công, dùng `python -m http.server 8080 --bind 127.0.0.1 --directory "$output/web"` rồi truy cập `http://127.0.0.1:8080/`.
 
 ## Vanguard Trooper · Đột kích cận chiến
 

@@ -43,6 +43,7 @@ var mixed := false
 var center := Vector3.ZERO
 var frame_times := PackedFloat64Array()
 var last_frame := 0
+var warm_frames := 0
 var start_tick := 0
 var turns := 0
 var launches := [0,0]
@@ -174,6 +175,8 @@ func _ready() -> void:
 			skip = clampi(int(option.get_slice("=",1)),0,1200)
 	tour = "--orbit-tour" in options
 	frontline = "--frontline" in options
+	if frontline and "--warm-bench" in options:
+		warm_frames = 12
 	defense_front = frontline and "--defense" in options and "--skill-showcase" not in options
 	parade = frontline and "--skill-showcase" in options
 	if frontline and "--naval" in options and not parade and not defense_front:
@@ -905,6 +908,20 @@ func _update_frame(dt: float) -> void:
 		_adapt_quality(dt)
 	if frontline:
 		var now := Time.get_ticks_usec()
+		if warm_frames>0:
+			warm_frames -= 1
+			if warm_frames==0:
+				print("BENCH_START planet=",state.planet," teams=",state.sides[0].units.size(),"/",state.sides[1].units.size()," sim=",state.time)
+				cpu_sim = 0
+				cpu_art = 0
+				state.costs.clear()
+			else:
+				# Rotate and zoom through all LOD bands before timing shader reuse.
+				view.distance = [13.,45.,85.,300.,1500.,3700.][warm_frames%6]
+				view.desired = view.distance
+				view.update(dt)
+				art.update(dt,selected,-1,board.speed)
+				return
 		if last_frame:
 			frame_times.append((now-last_frame)*.001)
 			if state.measure:
