@@ -2,11 +2,6 @@ extends "res://battle/joint_motion.gd"
 ## Ba GLB có cùng khớp, thời lượng và điểm MeleeTip. Không dùng đường ngắm súng.
 const Combat = preload("res://scripts/sword_motion.gd")
 const S = preload("res://scripts/simulation.gd")
-const SCENES = [
-	preload("res://assets/robots/vanguard/vanguard_lod0.glb"),
-	preload("res://assets/robots/vanguard/vanguard_lod1.glb"),
-	preload("res://assets/robots/vanguard/vanguard_lod2.glb")
-]
 const SCALE := .86
 const STRIDE := 3.4 # mét đi được sau hai bước
 const PLANTED := .18
@@ -24,8 +19,8 @@ var trail: MeshInstance3D
 var history: Array[Vector3] = []
 var last_time := -1.
 
-func _init(level: int,parent: Node3D,paint: Color) -> void:
-	super(SCENES[level],parent,paint)
+func _init(level: int,parent: Node3D,paint: Color,library: ModelLibrary=ModelLibrary.new()) -> void:
+	super(library.robot("vanguard",level),parent,paint)
 	lod = level
 	# Godot có thể bỏ hậu tố _loop khi nhập GLB và bật chế độ lặp.
 	walk_clip = "move_loop" if player.has_animation("move_loop") else "move"

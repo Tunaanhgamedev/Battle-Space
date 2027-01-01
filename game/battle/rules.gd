@@ -16,6 +16,9 @@ const LAND = 0
 const WATER = 1
 const AIR = 2
 const LIMIT = 500
+# Chỉ thay đổi cách vẽ. HUD và mô hình phải chuyển sang ký hiệu cùng lúc.
+static var lite := OS.has_feature("web") or OS.has_feature("mobile") or "--lite" in OS.get_cmdline_user_args()
+static var crowd_limit := 80 if lite else 200
 const Maps = preload("res://battle/planets.gd")
 const PLANETS = Maps.NAMES
 const WATER_PCT = Maps.WATER_PCT

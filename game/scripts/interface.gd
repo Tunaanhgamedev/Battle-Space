@@ -35,8 +35,12 @@ func _ready() -> void:
 	regular.font_names = PackedStringArray(["Segoe UI","Roboto","Noto Sans","Arial"])
 	bold.font_names = regular.font_names
 	bold.font_weight = 700
-	for spec in Data.UNITS:
-		cards.append(load("res://assets/portraits/%s.png" % spec.id))
+	cards.resize(Data.UNITS.size())
+
+func _card(i: int) -> Texture2D:
+	if not cards[i]:
+		cards[i] = load("res://assets/portraits/%s.png" % Data.UNITS[i].id)
+	return cards[i]
 
 func notify(text: String,seconds:=2.0) -> void:
 	status = text
@@ -205,7 +209,7 @@ func _draw() -> void:
 		_panel(rect,Color("134358fa") if active else (Color("153249fa") if over else INK),CYAN if active or over else BORDER)
 		if active:
 			draw_rect(Rect2(left+9,bottom-110,172,3),CYAN)
-		draw_texture_rect(cards[i],Rect2(left+4,bottom-93,64,64),false)
+		draw_texture_rect(_card(i),Rect2(left+4,bottom-93,64,64),false)
 		_label(str(i+1),Vector2(left+13,bottom-85),14,CYAN,true)
 		_label(spec.id.capitalize(),Vector2(left+70,bottom-66),16,PAPER,true)
 		_label(spec.role,Vector2(left+70,bottom-43),14,SUB)

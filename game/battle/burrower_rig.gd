@@ -2,11 +2,6 @@ extends "res://battle/joint_motion.gd"
 ## Rig 3 LOD cho Subterranean Drill Burrower kèm GPUParticles3D đào khoáng & tia lửa mũi khoan.
 const Burrower = preload("res://battle/burrower.gd")
 const S = preload("res://scripts/simulation.gd")
-const SCENES = [
-	preload("res://assets/robots/burrower/burrower_lod0.glb"),
-	preload("res://assets/robots/burrower/burrower_lod1.glb"),
-	preload("res://assets/robots/burrower/burrower_lod2.glb")
-]
 const SCALE := 1.08
 const STRIDE := 3.6
 
@@ -28,8 +23,8 @@ var intake_fx: GPUParticles3D
 var chute_l_fx: GPUParticles3D
 var chute_r_fx: GPUParticles3D
 
-func _init(level: int, parent: Node3D, paint: Color) -> void:
-	super(SCENES[level], parent, paint)
+func _init(level: int, parent: Node3D, paint: Color,library: ModelLibrary=ModelLibrary.new()) -> void:
+	super(library.robot("burrower",level),parent,paint)
 	lod = level
 	walk_clip = "move_loop" if player.has_animation("move_loop") else "move"
 	idle_clip = "idle_loop" if player.has_animation("idle_loop") else "idle"

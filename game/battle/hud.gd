@@ -6,7 +6,15 @@ const Bay = preload("res://battle/factory_bay.gd")
 const GOLD = Color("ffd16b")
 const BLUE = Color("62aaff")
 const BG = Color("081728f5")
-var state: State
+const CommanderDisplay = preload("res://battle/commander_display.gd")
+const CardIcons = preload("res://battle/card_icons.gd")
+var _display: CommanderDisplay
+var _icons: CardIcons
+var state: State:
+	set(value):
+		state = value
+		if not state:
+			_icons = null
 var page := "start"
 var level := 1
 var speed := 1
@@ -55,14 +63,9 @@ var pads: Array = []
 var pad := -1
 var harbor_pad := Vector3.ZERO
 var harbor_distance := ""
-var portraits := {}
 var offsets := [0,0]
 var variant := R.CLASSIC
-const TitanArt = preload("res://battle/titan_art.gd")
-var bases := []
-var heroes := []
-var skill_titles := []
-var paired := {}
+var map_status := ""
 var reference := true
 var launcher := -1
 var group: Array = []
@@ -77,50 +80,10 @@ func aiming_classic_missile() -> bool:
 func aiming_body() -> State.Body:
 	return state.bodies.get(launcher,state.commander(0))
 
-func _ready() -> void:
-	super._ready()
-	for i in R.ROLES.size():
-		portraits[R.SILO+i] = load("res://assets/expansion/%s.png" % R.ASSETS[i])
-	for index in R.TITANS.size():
-		var slug: String = R.HQ[index] if index < R.HQ.size() else R.HQ[R.CLASSIC]
-		var base := load("res://assets/portraits/%s.png" % slug) as Texture2D
-		var hero: Texture2D
-		if index < 7:
-			hero = load("res://assets/expansion/%s.png" % R.ASSETS[R.ROLES.size()+index])
-		else:
-			hero = load("res://assets/portraits/zeus.png" if index == 7 else "res://assets/portraits/titan.png")
-		bases.append(TitanArt.portrait(index,"commander",base))
-		heroes.append(TitanArt.portrait(index,"titan",hero))
-		skill_titles.append(R.new_skill(index).title)
-		var pair := TitanArt.portrait(index,"pair",null)
-		if not pair and index < R.CLASSIC:
-			pair = load("res://assets/pairs/%s.png" % R.TITANS[index].to_lower())
-		if pair:
-			paired[index] = pair
-	for kind in [R.BARRACUDA,R.MANTA,R.LEVIATHAN,R.KRAKEN,R.TRUCK,R.HOVERTANK,R.SIEGE]+R.ROBOT_LINE:
-		if kind < R.COMMANDER:
-			continue # Các robot gốc đã có trong cards.
-		portraits[kind] = load("res://assets/portraits/%s.png" % R.spec(kind).id)
-	# Ưu tiên ảnh riêng robot_factory.png cho Nhà máy Robot.
-	const ROBOT_FACTORY_ICON := "res://assets/portraits/robot_factory.png"
-	const BARRACKS_ICON := "res://assets/portraits/infantry_factory.png"
-	portraits[R.BARRACKS] = load(ROBOT_FACTORY_ICON) if ResourceLoader.exists(ROBOT_FACTORY_ICON) else (load(BARRACKS_ICON) if ResourceLoader.exists(BARRACKS_ICON) else cards[R.VANGUARD])
-	portraits[R.RECON] = load("res://assets/portraits/recon.png")
-	portraits[R.BURROWER] = load("res://assets/portraits/burrower.png")
-	const MISSILE_ICON := "res://assets/portraits/missile_factory.png"
-	if ResourceLoader.exists(MISSILE_ICON):
-		portraits[R.MISSILEWORKS] = load(MISSILE_ICON)
-	const AIR_ICON := "res://assets/portraits/air_factory.png"
-	if ResourceLoader.exists(AIR_ICON):
-		portraits[R.AIRBASE] = load(AIR_ICON)
-	portraits[R.MISSILE_PAD] = load("res://assets/portraits/missile_pad.png")
-	var buildings := R.BAY_MODELS.merged(State.Installation.TYPES)
-	for code in buildings:
-		var icon := "res://assets/portraits/%s.png" % buildings[code]
-		if ResourceLoader.exists(icon):
-			portraits[code] = load(icon)
-	for kind in R.FLEET:
-		portraits[kind] = load("res://assets/portraits/%s.png" % R.spec(kind).id)
+func _commander_display(index: int) -> CommanderDisplay:
+	if not _display or _display.index!=index:
+		_display = CommanderDisplay.new(index)
+	return _display
 
 func selected_burrowers() -> Array[State.Body]:
 	var list: Array[State.Body] = []
@@ -152,7 +115,8 @@ func _start_menu() -> void:
 	_label("02     ĐỘ KHÓ CỦA AI",o+Vector2(36,328),15,CYAN,true)
 	for i in 3:
 		_tiny_button("level"+str(i),Rect2(o+Vector2(36+i*141,350),Vector2(130,49)),R.LEVELS[i],level==i,18)
-	_label("Đợt tiến công đầu tiên sau khoảng %d giây." % R.FIRST_WAVE[level],o+Vector2(36,433),16,SUB)
+	var hint := map_status if not map_status.is_empty() else "Đợt tiến công đầu tiên sau khoảng %d giây." % R.FIRST_WAVE[level]
+	_label(hint,o+Vector2(36,433),16,SUB)
 	_tiny_button("start",Rect2(o+Vector2(36,471),Vector2(412,66)),"BẮT ĐẦU CỐT TRUYỆN",true,21)
 	_tiny_button("guide",Rect2(o+Vector2(36,555),Vector2(102,48)),"Hướng dẫn",false,14)
 	_tiny_button("watch",Rect2(o+Vector2(144,555),Vector2(102,48)),"Xem AI đấu",false,14)
@@ -160,16 +124,17 @@ func _start_menu() -> void:
 	_tiny_button("arsenal",Rect2(o+Vector2(348,555),Vector2(100,48)),"Kho mẫu",false,14)
 	_label("1 ĐẤU 1      /      NGOẠI TUYẾN      /      480 VỈA QUẶNG",o+Vector2(242,634),13,SUB,true,1)
 	var panel := Vector2(size.x-401,35)
-	var show_pair := reference and paired.has(variant)
-	_panel(Rect2(panel,Vector2(375,356 if paired.has(variant) else 312)),BG,BORDER,16)
+	var display := _commander_display(variant)
+	var pair := display.pair()
+	_panel(Rect2(panel,Vector2(375,356 if pair else 312)),BG,BORDER,16)
 	_label("COMMANDER",panel+Vector2(96,28),14,CYAN,true,1)
 	_label("TITAN  /  CẤP 5",panel+Vector2(278,28),14,CYAN,true,1)
-	if show_pair:
-		draw_texture_rect(paired[variant],Rect2(panel+Vector2(11,39),Vector2(352,198)),false)
+	if reference and pair:
+		draw_texture_rect(pair,Rect2(panel+Vector2(11,39),Vector2(352,198)),false)
 	else:
-		draw_texture_rect(bases[variant],Rect2(panel+Vector2(8,51),Vector2(172,172)),false)
+		draw_texture_rect(display.commander(),Rect2(panel+Vector2(8,51),Vector2(172,172)),false)
 		_label("›",panel+Vector2(187,145),24,CYAN,true,1)
-		draw_texture_rect(heroes[variant],Rect2(panel+Vector2(195,51),Vector2(172,172)),false)
+		draw_texture_rect(display.titan(),Rect2(panel+Vector2(195,51),Vector2(172,172)),false)
 	_tiny_button("prevhero",Rect2(panel+Vector2(11,249),Vector2(44,43)),"‹",false,24)
 	_tiny_button("nexthero",Rect2(panel+Vector2(320,249),Vector2(44,43)),"›",false,24)
 	_label(R.TITANS[variant],panel+Vector2(187,265),19,PAPER,true,1)
@@ -177,10 +142,10 @@ func _start_menu() -> void:
 		_label("%s  /  %s" % [State.Forms.commander_skills[R.TITANS[variant]][0],State.Forms.titan_skills[R.TITANS[variant]][0]],panel+Vector2(187,291),12,SUB,true,1)
 	elif State.Forms.titan_skills.has(R.TITANS[variant]):
 		var t_code: String = State.Forms.titan_skills[R.TITANS[variant]][1]
-		_label("%s  /  %s" % [skill_titles[variant],State.Forms.tips[t_code][0]],panel+Vector2(187,291),12,SUB,true,1)
+		_label("%s  /  %s" % [display.skill().title,State.Forms.tips[t_code][0]],panel+Vector2(187,291),12,SUB,true,1)
 	else:
-		_label(skill_titles[variant],panel+Vector2(187,291),14,SUB,true,1)
-	if paired.has(variant):
+		_label(display.skill().title,panel+Vector2(187,291),14,SUB,true,1)
+	if pair:
 		_tiny_button("togglepair",Rect2(panel+Vector2(65,307),Vector2(245,36)),"Xem ảnh mô hình Blender" if reference else "Xem ảnh gốc",false,15)
 	var t := Vector2(size.x*.5+75,size.y*.5+280)
 	_label("0%d    /    %s" % [planet+1,R.PLANETS[planet].to_upper()],t,34,PAPER,true,1)
@@ -199,8 +164,18 @@ func _missile_price(center: Vector2,power:=R.MISSILE_POWER) -> void:
 	_label("·",center+Vector2(0,5),14,SUB,true,1)
 	_label("%d Đ" % power,center+Vector2(41,5),14,RED if side.power<power else CYAN,true,1)
 
+# Menu tĩnh chỉ cần vẽ lại khi đổi lựa chọn, trang hoặc nút dưới con trỏ.
+func _process(delta: float) -> void:
+	if state:
+		super._process(delta)
+		return
+	var button := action_at(pointer)
+	if hovered!=button:
+		hovered = button
+		queue_redraw()
+
 func _draw() -> void:
-	if not state:
+	if not state and page not in ["start","story","help"]:
 		return
 	buttons.clear()
 	if page=="":
@@ -242,7 +217,8 @@ func _story_page() -> void:
 		y += _paragraph(text,o+Vector2(36,y),413,17,PAPER)+10.
 	_label("NHIỆM VỤ",o+Vector2(36,y+12),15,GOLD,true)
 	_paragraph(chapter.goal,o+Vector2(36,y+38),413,16,SUB)
-	_tiny_button("choose",Rect2(o+Vector2(36,516),Vector2(412,62)),"CHỌN ĐIỂM HẠ CÁNH",true,21)
+	var label := "CHỌN ĐIỂM HẠ CÁNH" if map_status.is_empty() else map_status
+	_tiny_button("choose",Rect2(o+Vector2(36,516),Vector2(412,62)),label,true,21)
 	_tiny_button("menu",Rect2(o+Vector2(36,590),Vector2(412,44)),"Chọn hành tinh khác")
 	buttons["outside"] = Rect2(o,Vector2(485,660))
 
@@ -476,7 +452,7 @@ func _power_card(k: State.Forms,pos: Vector2) -> void:
 	_panel(rect,Color("123343") if hover or tactical_aim else BG,color,8)
 	var center := pos+Vector2(31,29)
 	draw_circle(center,22,INK)
-	draw_texture_rect(heroes[state.sides[0].variant],Rect2(center-Vector2.ONE*16,Vector2.ONE*32),false,Color.WHITE if seconds<=0 else Color(.35,.35,.35))
+	draw_texture_rect(_commander_display(state.sides[0].variant).titan(),Rect2(center-Vector2.ONE*16,Vector2.ONE*32),false,Color.WHITE if seconds<=0 else Color(.35,.35,.35))
 	draw_arc(center,23,-PI*.5,TAU*(1.-seconds/k.cooldown)-PI*.5,54,color,3,true)
 	if seconds>0:
 		_label(str(ceili(seconds)),center+Vector2(0,6),18,PAPER,true,1)
@@ -640,7 +616,7 @@ func _field() -> void:
 			var full := count>=R.BURROWER_MAX_PER_VEIN
 			_panel(Rect2(p.x-44,p.y-38,88,24),INK)
 			_label("Khoan %d/%d" % [count,R.BURROWER_MAX_PER_VEIN],p+Vector2(0,-21),14,RED if full else CYAN,true,1)
-	var dense := state.bodies.size()>200
+	var dense := state.bodies.size()>R.crowd_limit
 	var strategic := dense and view.distance>72.
 	if not strategic or not _same_map(view.camera):
 		_map_time = -1.
@@ -720,7 +696,7 @@ func _draw_units(viewport: Rect2,dense: bool,strategic: bool) -> void:
 				if cmd:
 					_diamond(p,6,INK)
 			else:
-				if view.distance>175 and state.bodies.size()>200:
+				if view.distance>175 and state.bodies.size()>R.crowd_limit:
 					var bucket := Vector3i(int(p.x/7.),int(p.y/7.),2*b.team+int(active))
 					if dots.has(bucket):
 						continue
@@ -958,6 +934,8 @@ func _bottom() -> void:
 			seconds = plant.training_seconds(kind)
 		var low_metal: bool = side.metal<R.PRICE[kind]
 		var low_power: bool = R.DRAIN[kind]>0 and side.power+side.generation<other_drain+R.DRAIN[kind]
+		if not _icons:
+			_icons = CardIcons.new()
 		var thumb := 36 if show_units else 54
 		if kind>=R.SILO:
 			if kind==R.BARRACKS:
@@ -968,7 +946,7 @@ func _bottom() -> void:
 				role = "Chế tạo & phóng ICBM"
 			else:
 				role = R.spec(kind).role if show_units else R.ROLES[kind-15]
-			draw_texture_rect(portraits[kind],Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
+			draw_texture_rect(_icons.icon(kind),Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
 		elif show_units:
 			role = "Xây dựng" if kind==R.DRONE else R.spec(kind).role
 			if kind==R.DRONE:
@@ -976,11 +954,12 @@ func _bottom() -> void:
 				for j in 3:
 					draw_circle(p+Vector2(23,23)+Vector2.from_angle(j*TAU/3)*14.,4.,BLUE)
 			else:
-				draw_texture_rect(portraits[kind] if kind>=R.BARRACUDA else cards[kind],Rect2(p+Vector2(4,5),Vector2.ONE*thumb),false)
+				draw_texture_rect(_icons.icon(kind),Rect2(p+Vector2(4,5),Vector2.ONE*thumb),false)
 		else:
 			role = ["+4,6 KL/s","+13 điện/s","Xe cơ giới","Tàu chiến"][i]
-			if portraits.has(kind):
-				draw_texture_rect(portraits[kind],Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
+			var texture := _icons.icon(kind)
+			if texture:
+				draw_texture_rect(texture,Rect2(p+Vector2(5,6),Vector2.ONE*thumb),false)
 			elif kind==R.DOCK:
 				draw_arc(p+Vector2(30,33),17.,0,PI,20,CYAN,4.)
 				draw_line(p+Vector2(30,13),p+Vector2(30,49),CYAN,4.)
@@ -1284,6 +1263,7 @@ func _reference() -> void:
 	var o := (size-Vector2(900,630))*.5
 	_panel(Rect2(o,Vector2(900,630)),BG,BORDER,18.)
 	_label("Hướng dẫn chiến dịch",o+Vector2(38,59),29,PAPER,true)
+	var skill := state.primary(0) if state else _commander_display(variant).skill()
 	var rows := [
 		["Chiến thắng","Hạ Commander hoặc Titan đối phương. Cả hai dạng dùng chung một mạng."],
 		["Q / W / E / R","Xây mỏ, điện, nhà máy, xưởng tàu. Chọn công trình và nhấn U để nâng cấp."],
@@ -1293,7 +1273,7 @@ func _reference() -> void:
 		["Hỗ trợ","Chọn drone rồi nhấp phải để xây, nâng cấp hoặc sửa đơn vị mất máu."],
 		["Sản xuất  [T]","Cuộn trên thẻ hoặc bấm mũi tên. Alt + kéo chọn công trình, U nâng cấp."],
 		["Commander  [C]","Cấp 2–5 hồi %s HP tối đa mỗi giây. Cấp 4 tăng 50%% tầm." % ("0,5% / 0,6% / 0,8% / 1,1%" if watching else "0,2% / 0,3% / 0,5% / 0,8%")],
-		["Kỹ năng riêng",R.TITANS[variant]+" · "+state.primary(0).title+" · Cấp %d" % state.primary(0).level],
+		["Kỹ năng riêng",R.TITANS[variant]+" · "+skill.title+" · Cấp %d" % skill.level],
 		["Titan cấp 5","Hồi %s HP tối đa mỗi giây. Hạ trụ trên đất bằng. Đổi dạng sau 30 giây." % ("0,8%" if watching else "0,5%")],
 		["Chọn quân","Nhấp trái hoặc kéo khung. Shift để thêm bớt. 0 chọn quân chiến đấu."],
 		["Điều quân","Nhấp phải hoặc chạm để đi. Nhấp địch để bắn. F tiến đánh Commander. S dừng."],

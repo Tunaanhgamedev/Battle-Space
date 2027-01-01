@@ -6,16 +6,6 @@ const R = preload("res://battle/rules.gd")
 const S = preload("res://scripts/simulation.gd")
 const Geo = preload("res://scripts/geometry.gd")
 
-const PAD_SCENES = [
-	preload("res://assets/robots/missile_pad/missile_pad_lod0.glb"),
-	preload("res://assets/robots/missile_pad/missile_pad_lod1.glb"),
-	preload("res://assets/robots/missile_pad/missile_pad_lod2.glb")
-]
-const ICBM_SCENES = [
-	preload("res://assets/robots/icbm_missile/icbm_missile_lod0.glb"),
-	preload("res://assets/robots/icbm_missile/icbm_missile_lod1.glb"),
-	preload("res://assets/robots/icbm_missile/icbm_missile_lod2.glb")
-]
 
 static var _vent_smoke_mat: ParticleProcessMaterial
 static var _vent_spark_mat: ParticleProcessMaterial
@@ -42,8 +32,8 @@ var vent_r_smoke: GPUParticles3D
 var vent_l_spark: GPUParticles3D
 var vent_r_spark: GPUParticles3D
 
-func _init(level: int, parent: Node3D, paint: Color) -> void:
-	super(PAD_SCENES[level], parent, paint)
+func _init(level: int, parent: Node3D, paint: Color,library: ModelLibrary=ModelLibrary.new()) -> void:
+	super(library.robot("missile_pad",level),parent,paint)
 	lod = level
 	produce_clip = "produce_loop" if player.has_animation("produce_loop") else "produce"
 	idle_clip = "idle_loop" if player.has_animation("idle_loop") else "idle"
@@ -323,13 +313,13 @@ static func orient_icbm_safe(icbm: Node3D, current_pos: Vector3, next_pos: Vecto
 	else:
 		icbm.look_at_from_position(current_pos, next_pos, safe_up)
 
-static func spawn_icbm_entity(effects: Node3D, flight: Dictionary, lod_level := 0) -> Dictionary:
+static func spawn_icbm_entity(effects: Node3D, flight: Dictionary, lod_level := 0,library: ModelLibrary=ModelLibrary.new()) -> Dictionary:
 	_ensure_vfx_resources()
 	var wrapper := Node3D.new()
 	wrapper.name = "ICBM_%d" % int(flight.id)
 	effects.add_child(wrapper)
 
-	var scene: PackedScene = ICBM_SCENES[clampi(lod_level, 0, ICBM_SCENES.size() - 1)]
+	var scene: PackedScene = library.robot("icbm_missile",clampi(lod_level,0,2))
 	var model_root := scene.instantiate() as Node3D
 	var ap := Anim.prepare(model_root)
 	wrapper.add_child(model_root)

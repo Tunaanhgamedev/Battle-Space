@@ -8,7 +8,8 @@ const S = preload("res://scripts/simulation.gd")
 const Geo = preload("res://scripts/geometry.gd")
 
 var root: Node3D
-var scenes: Dictionary
+const ModelLibrary = preload("res://scripts/model_library.gd")
+var library: ModelLibrary
 var model: Node3D
 var player: AnimationPlayer
 var nodes := {}
@@ -35,11 +36,7 @@ var crash_start := Vector3.ZERO
 
 func _instance(kind: int,level: int,team: int) -> Node3D:
 	var slug: String = R.spec(kind).id
-	var key := Vector2i(kind,level)
-	if not scenes.has(key):
-		scenes[key] = load("res://assets/robots/%s/%s_lod%d.glb" % [slug,slug,level])
-	var scene: PackedScene = scenes[key]
-	var unit: Node3D = scene.instantiate()
+	var unit: Node3D = library.robot(slug,level).instantiate()
 	if team:
 		var paint: StandardMaterial3D
 		for mesh: MeshInstance3D in unit.find_children("*","MeshInstance3D",true,false):

@@ -47,7 +47,6 @@ var start_tick := 0
 var turns := 0
 var launches := [0,0]
 var zoom_bounds := Vector2(2000.,0.)
-var loaded_map := -1
 var preview_hold := 0.0
 var homes: Array = []      # điểm hạ cánh đã chọn: [ta, địch]. Rỗng = vị trí mặc định
 var pad_cache := {}        # điểm hạ cánh đã tính cho từng hành tinh
@@ -145,6 +144,11 @@ func _end_drop() -> void:
 	board.notify("Commander đã hạ cánh. Căn cứ đã được thiết lập.",3.0)
 
 func _ready() -> void:
+	if R.lite:
+		Engine.max_fps = 60
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+		get_viewport().size_changed.connect(_scale_world)
+		_scale_world()
 	view = Orbit.new($TacticalCamera)
 	audio = Sound.new(self)
 	board = HUD.new()
@@ -176,10 +180,40 @@ func _ready() -> void:
 		front_size = Vector2i(R.LIMIT,R.LIMIT)
 		naval_front = NavalFront.new()
 	var watch := "--spectate" in options or tour or (frontline and not parade)
+	var direct := watch or "--play" in options or "--arsenal" in options or "--shipyard" in options or "--infantry" in options or "--tank-range" in options or "--vanguard-range" in options or "--skill-showcase" in options
+	var initial_map: State.Atlas
+	if direct and not ResourceLoader.exists("res://battle/planet%d.res" % board.planet):
+		set_process(false)
+		set_physics_process(false)
+		set_process_input(false)
+		board.hide()
+		var loading := CenterContainer.new()
+		$HUD.add_child(loading)
+		loading.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var retry := Button.new()
+		loading.add_child(retry)
+		var request := HTTPRequest.new()
+		loading.add_child(request)
+		while not initial_map:
+			retry.text = "Đang tải %s…" % R.PLANETS[board.planet]
+			retry.disabled = true
+			initial_map = await _fetch_planet(board.planet,request)
+			if not initial_map:
+				retry.text = "Không tải được %s. Nhấn để thử lại." % R.PLANETS[board.planet]
+				retry.disabled = false
+				await retry.pressed
+		loading.queue_free()
+		board.show()
+		set_process_input(true)
+		set_physics_process(true)
+		set_process(true)
 	for option in options:
 		if option.begins_with("--seed="):
 			seed(int(option.get_slice("=",1)))
-	_new_game("" if watch or "--play" in options or "--arsenal" in options or "--shipyard" in options or "--infantry" in options or "--tank-range" in options or "--vanguard-range" in options or "--skill-showcase" in options else "start",watch,skip)
+	if not direct:
+		_show_menu()
+		return
+	_new_game("",watch,skip,initial_map)
 	if ("--tank-range" in options or "--vanguard-range" in options) and not watch and not frontline:
 		_training_range("--vanguard-range" in options)
 	elif "--infantry" in options and not watch and not frontline:
@@ -538,7 +572,72 @@ func _step_match() -> void:
 	if frontline:
 		cpu_sim += Time.get_ticks_usec()-begin
 
-func _new_game(page: String,watch:=false,skip:=0) -> void:
+var map_request: HTTPRequest
+
+# Menu chỉ giữ lưới quỹ đạo. Đổi hành tinh giữ nguyên góc xoay và mức thu phóng.
+func _select_planet(index: int) -> void:
+	board.map_status = ""
+	if index==board.planet:
+		return
+	board.planet = index
+	globe.select_preview(index)
+	board.queue_redraw()
+
+func _enter_planet(action: String) -> void:
+	if action=="choose" and state:
+		_open_landing()
+		return
+	var index := board.planet
+	var request := HTTPRequest.new()
+	add_child(request)
+	map_request = request
+	board.map_status = "Đang tải %s…" % R.PLANETS[index]
+	board.queue_redraw()
+	await RenderingServer.frame_post_draw
+	if request!=map_request:
+		return
+	var resource := "res://battle/planet%d.res" % index
+	var atlas: State.Atlas
+	if ResourceLoader.exists(resource):
+		atlas = load(resource)
+	else:
+		atlas = await _fetch_planet(index,request)
+	if request!=map_request:
+		return
+	map_request = null
+	request.queue_free()
+	if not atlas:
+		board.map_status = "Lỗi tải bản đồ. Nhấn lại để thử."
+		board.queue_redraw()
+		return
+	board.map_status = ""
+	_new_game("landing" if action=="choose" else "",action=="watch",0,atlas)
+	if action=="arsenal":
+		_arsenal()
+
+func _fetch_planet(index: int,request: HTTPRequest) -> State.Atlas:
+	var digest: String = ProjectSettings.get_setting("battle/planet%d" % index,"")
+	if digest.length()!=64:
+		return null
+	var filename := "planet%d-%s.res" % [index,digest]
+	var path := "user://"+filename
+	if not FileAccess.file_exists(path) or FileAccess.get_sha256(path)!=digest:
+		if not OS.has_feature("web"):
+			return null
+		var location = JavaScriptBridge.get_interface("window").location
+		var base := str(location.origin)+str(location.pathname).get_base_dir()
+		request.timeout = 120.
+		request.download_chunk_size = 1024*1024
+		request.download_file = path
+		request.body_size_limit = 48*1024*1024
+		if request.request(base.path_join(filename))!=OK:
+			return null
+		var response: Array = await request.request_completed
+		if response[0]!=HTTPRequest.RESULT_SUCCESS or response[1]!=200 or FileAccess.get_sha256(path)!=digest:
+			return null
+	return ResourceLoader.load(path) as State.Atlas
+
+func _clear_match() -> void:
 	arsenal_mode = false
 	showcase = false
 	for layer in [$Units,$Effects]:
@@ -546,22 +645,64 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 			layer.remove_child(child)
 			child.queue_free()
 	selected.clear()
-	var atlas: State.Atlas = load("res://battle/planet%d.res" % board.planet)
-	if loaded_map!=board.planet:
-		loaded_map = board.planet
-		for child in $Planet.get_children():
-			$Planet.remove_child(child)
-			child.queue_free()
-		globe = Planet.new()
-		globe.build($Planet,true,atlas,board.planet)
-		sun = $Planet/KeyLight
+	observer = null
+	board.aiming = false
+	board.group.clear()
+	zone.reset()
+	rings.reset()
+	timers.reset()
+	art = null
+	board.state = null
+	state = null
+
+func _build_globe(atlas: State.Atlas) -> void:
 	view.terrain = atlas
+	for child in $Planet.get_children():
+		$Planet.remove_child(child)
+		child.queue_free()
+	globe = Planet.new()
+	globe.build($Planet,true,atlas,board.planet)
+	sun = $Planet/KeyLight
+	sun.shadow_enabled = not (R.lite or dense)
+
+func _show_menu() -> void:
+	board.map_status = ""
+	_page("start")
+	if globe and not state:
+		return
+	_clear_match()
+	homes = []
+	board.watching = false
+	frontline = false
+	tour = false
+	_build_globe(null)
+	view.home()
+	view.camera.h_offset = -315.
+	view.distance = 3060.
+	view.desired = 3060.
+	preview_hold = 0.0
+	view.pan(Vector2(680,456))
+	view.update(0.)
+
+func _new_game(page: String,watch:=false,skip:=0,atlas: State.Atlas=null) -> void:
+	if not atlas:
+		atlas = state.terrain if state and state.planet==board.planet else load("res://battle/planet%d.res" % board.planet)
+	_clear_match()
+	if view.terrain!=atlas:
+		_build_globe(atlas)
 	state = State.new(board.level,board.planet,atlas,homes)
 	if watch:
 		state.set_ai(0,true)
 	state.sides[0].variant = board.variant
 	state.sides[1].variant = (board.variant+board.planet+1)%R.TITANS.size()
-	board.group.clear()
+	board.state = state
+	if page=="landing":
+		# No units are visible in orbit. Build their rigs only at the chosen base.
+		view.home()
+		view.distance = 3060.
+		_open_landing()
+		return
+	state.nav.prepare_routes()
 	board.offsets = [0,0]
 	board.launcher = -1
 	if frontline:
@@ -637,7 +778,6 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 	if tour:
 		state.strike.connect(func(_origin: Vector3, _target: Vector3, team: int, _seconds: float):
 			launches[team] += 1)
-	observer = null
 	if watch:
 		observer = State.Bot.new()
 		observer.start(board.level,0)
@@ -647,15 +787,10 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 				page = "end"
 				break
 	board.watching = watch
-	board.aiming = false
-	zone.reset()
-	rings.reset()
-	timers.reset()
 	art = Art.new(state,$Units,$Effects,audio,view)
 	art.group = board.group
 	state.message.connect(_message)
 	state.removed.connect(_removed)
-	board.state = state
 	board.speed = 1
 	board.placing = -1
 	board.factory = -1
@@ -671,14 +806,7 @@ func _new_game(page: String,watch:=false,skip:=0) -> void:
 		_view_base()
 		view.update(0.)
 	_page(page)
-	if page=="start":
-		view.camera.h_offset = -315.
-		view.distance = 3060.
-		view.desired = 3060.
-		preview_hold = 0.0
-		view.pan(Vector2(680,456))
-		view.update(0)
-	elif page=="drop":
+	if page=="drop":
 		_start_drop()
 	elif watch:
 		var up := state.commander(0).up
@@ -693,6 +821,7 @@ func _page(page: String) -> void:
 	board.help = page!=""
 	board.marquee = Rect2()
 	board.buttons.clear()
+	board.queue_redraw()
 	button = 0
 	pressed = ""
 
@@ -728,6 +857,33 @@ func _physics_process(dt: float) -> void:
 			return
 
 var dense := false
+var quality_step := 0
+var sample_seconds := 0.
+var sample_frames := 0
+
+func _scale_world() -> void:
+	var viewport := get_viewport()
+	# Ngân sách điểm ảnh 3D độc lập với độ phân giải chữ và vùng chạm.
+	var size := get_window().size
+	var pixels := maxf(1.,float(size.x)*size.y)
+	var budget := 1440.*900. if not dense else 960.*540.
+	viewport.scaling_3d_scale = clampf(sqrt(budget/pixels)*(1.-.125*quality_step),.25,1.)
+
+func _adapt_quality(dt: float) -> void:
+	if dt<=0. or dt>.25 or board.help:
+		return
+	sample_seconds += dt
+	sample_frames += 1
+	if sample_seconds<2.:
+		return
+	var fps := sample_frames/sample_seconds
+	sample_seconds = 0.
+	sample_frames = 0
+	var next := clampi(quality_step+(1 if fps<28. else (-1 if fps>50. else 0)),0,3)
+	if next!=quality_step:
+		quality_step = next
+		_scale_world()
+
 @onready var normal_msaa := get_viewport().msaa_3d
 func _process(dt: float) -> void:
 	_update_frame(dt)
@@ -738,10 +894,15 @@ func _update_frame(dt: float) -> void:
 	var count := state.bodies.size() if state else 0
 	if (dense and count<300) or (not dense and count>400):
 		dense = not dense
-		get_viewport().scaling_3d_scale = .7 if dense else 1.
-		get_viewport().msaa_3d = Viewport.MSAA_DISABLED if dense else normal_msaa
-	if sun and sun.shadow_enabled==dense:
-		sun.shadow_enabled = not dense
+		if R.lite:
+			_scale_world()
+		else:
+			get_viewport().scaling_3d_scale = .7 if dense else 1.
+			get_viewport().msaa_3d = Viewport.MSAA_DISABLED if dense else normal_msaa
+			if sun:
+				sun.shadow_enabled = not dense
+	if R.lite:
+		_adapt_quality(dt)
 	if frontline:
 		var now := Time.get_ticks_usec()
 		if last_frame:
@@ -849,7 +1010,8 @@ func _update_frame(dt: float) -> void:
 			view.desired = clampf(view.desired,_closest(),Orbit.FAR)
 			view.update(dt)
 			view.camera.h_offset = (-315. if board.page=="start" else -1190.)*((Sim.R+view.distance)/(Sim.R+3060.))
-		art.update(0.,selected,-1,0.)
+		if art:
+			art.update(0.,selected,-1,0.)
 		return
 	var arrows := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	if not arrows.is_zero_approx():
@@ -1076,6 +1238,15 @@ func _selected_ship() -> State.Body:
 	return ship if ship and ship.platform and ship.layer==R.WATER and ship.team==0 else null
 
 func _action(id: String) -> void:
+	if map_request:
+		if id!="menu" and not id.begins_with("map"):
+			return
+		var request := map_request
+		map_request = null
+		request.cancel_request()
+		request.queue_free()
+	if not state:
+		board.queue_redraw()
 	if observer and id not in ["start","menu","range","guide","back","pause","speed","sound","home","enemy","player_hp","ai_hp","focus","planet","control","all","harbor","produce","next","build"]:
 		return
 	if id in ["dive","radar"] or id.begins_with("tube"):
@@ -1108,10 +1279,7 @@ func _action(id: String) -> void:
 		board.scroll_cards(1 if id=="nextlist" else -1)
 		return
 	if id.begins_with("map"):
-		board.planet = int(id.trim_prefix("map"))
-		homes = []
-		if loaded_map!=board.planet:
-			_new_game("start")
+		_select_planet(int(id.trim_prefix("map")))
 		return
 	if id.begins_with("level"):
 		board.level = int(id.right(1))
@@ -1131,12 +1299,13 @@ func _action(id: String) -> void:
 			if board.page=="pause":
 				_page("")
 			elif board.page=="start":
+				board.map_status = ""
 				_page("story")
 			else:
 				_new_game("")
 			audio.cue("order")
 		"choose":
-			_open_landing()
+			_enter_planet(id)
 			audio.cue("order")
 		"tostory": _page("story")
 		"land":
@@ -1144,13 +1313,8 @@ func _action(id: String) -> void:
 				homes = board.pads[board.pad].duplicate()
 				_new_game("drop")
 		"skip": _end_drop()
-		"watch":
-			homes = []
-			_new_game("",true)
-		"arsenal":
-			homes = []
-			_new_game("")
-			_arsenal()
+		"watch","arsenal":
+			_enter_planet(id)
 		"control":
 			observer = null
 			state.set_ai(0,false)
@@ -1158,9 +1322,7 @@ func _action(id: String) -> void:
 				state.sides[0].skill.on_transform(state,state.commander(0))
 			board.watching = false
 			board.notify("Bạn đang chỉ huy phe xanh.")
-		"menu":
-			homes = []
-			_new_game("start")
+		"menu": _show_menu()
 		"range": get_tree().change_scene_to_file("res://range.tscn")
 		"guide":
 			previous = board.page

@@ -1,4 +1,5 @@
 extends RefCounted
+const ModelLibrary = preload("res://scripts/model_library.gd")
 ## Xưởng xe, hỗ trợ và tàu. Mô hình trên bàn lắp chỉ đọc hàng đợi.
 const R = preload("res://battle/rules.gd")
 const Anim = preload("res://scripts/action_anim.gd")
@@ -10,6 +11,7 @@ const DEPLOY := Harbor.DEPLOY_SECONDS
 const FOLD := 1.5
 const HANDOFF := DEPLOY+.45
 var root: Node3D
+var library: ModelLibrary
 var anim: Anim
 var parts := {}
 var rest := {}
@@ -36,10 +38,11 @@ static func dock_pose(shore: Vector3,forward: Vector3) -> Transform3D:
 static func handoff(kind: int) -> float:
 	return DEPLOY if kind==R.DOCK else HANDOFF
 
-func _init(parent: Node3D,kind: int,team: int,lod: int) -> void:
+func _init(parent: Node3D,kind: int,team: int,lod: int,assets: ModelLibrary=ModelLibrary.new()) -> void:
 	level = lod
 	var slug: String = R.BAY_MODELS[kind]
-	root = load("res://assets/robots/%s/%s_lod%d.glb" % [slug,slug,lod]).instantiate()
+	library = assets
+	root = library.robot(slug,lod).instantiate()
 	anim = Anim.new(Anim.prepare(root))
 	if anim.player.has_animation("move_loop"):
 		anim.player.get_animation("move_loop").loop_mode = Animation.LOOP_NONE
@@ -153,7 +156,7 @@ func _assemble(kind: int,team: int,art: Structures) -> void:
 		unit = art.fabber(preview,team)
 	else:
 		var slug: String = R.spec(kind).id
-		unit = load("res://assets/robots/%s/%s_lod%d.glb" % [slug,slug,product_lod]).instantiate()
+		unit = library.robot(slug,product_lod).instantiate()
 		Anim.prepare(unit)
 		preview.add_child(unit)
 		for part: Node3D in unit.find_children("*","Node3D",true,false):

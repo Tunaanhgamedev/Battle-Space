@@ -1,4 +1,5 @@
 extends RefCounted
+const ModelLibrary = preload("res://scripts/model_library.gd")
 const I = preload("res://battle/installation.gd")
 const R = preload("res://battle/rules.gd")
 const Anim = preload("res://scripts/action_anim.gd")
@@ -29,8 +30,8 @@ static func available(kind: int) -> bool:
 			return false
 	return true
 
-func _init(parent: Node3D,kind: int,team: int,lod: int) -> void:
-	root = load(I.path(kind,lod)).instantiate()
+func _init(parent: Node3D,kind: int,team: int,lod: int,assets: ModelLibrary=ModelLibrary.new()) -> void:
+	root = assets.scene(I.path(kind,lod)).instantiate()
 	var ap := Anim.prepare(root)
 	# Với mẫu không có idle_loop, clip rỗng giữ tư thế gốc.
 	if not ap.has_animation("idle_loop"):

@@ -1,4 +1,5 @@
 extends RefCounted
+const ModelLibrary = preload("res://scripts/model_library.gd")
 ## 3D rig and GLB marker reader for Nhà Máy Sản Xuất Robot (robot_factory).
 const R = preload("res://battle/rules.gd")
 const S = preload("res://scripts/simulation.gd")
@@ -14,7 +15,6 @@ const HULL_HALF_X := 4.15
 const HULL_MIN_Z := -3.7
 const HULL_MAX_Z := 2.35
 
-static var _scenes: Array[PackedScene] = []
 static var _markers_ready := false
 static var _spawn_local := Vector3(0., 0.18, 2.05)
 static var _exit_local := Vector3(0., 0.05, 4.45)
@@ -26,10 +26,7 @@ var spawn_node: Node3D
 var exit_node: Node3D
 
 static func scene(lod := 0) -> PackedScene:
-	if _scenes.is_empty():
-		for path in PATHS:
-			_scenes.append(load(path) as PackedScene)
-	return _scenes[clampi(lod, 0, _scenes.size() - 1)]
+	return load(PATHS[clampi(lod,0,PATHS.size()-1)])
 
 static func _load_markers() -> void:
 	if _markers_ready:
@@ -95,9 +92,9 @@ static func hull_blocked(factory_up: Vector3, factory_forward: Vector3, point_up
 	var dz := lz - cz
 	return dx * dx + dz * dz < unit_radius * unit_radius
 
-func _init(parent: Node3D, team: int, lod := 0) -> void:
+func _init(parent: Node3D, team: int, lod := 0,assets: ModelLibrary=ModelLibrary.new()) -> void:
 	_load_markers()
-	var packed := scene(lod)
+	var packed := assets.scene(PATHS[clampi(lod,0,PATHS.size()-1)])
 	root = packed.instantiate() as Node3D
 	production = Production.new(root)
 	production.attach_welder(root)

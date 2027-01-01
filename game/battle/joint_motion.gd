@@ -1,4 +1,5 @@
 extends RefCounted
+const ModelLibrary = preload("res://scripts/model_library.gd")
 const Anim = preload("res://scripts/action_anim.gd")
 var controller: Anim
 ## Rigid joints baked by art/blender/sources/motion.py.

@@ -3,12 +3,19 @@ const R = preload("res://battle/rules.gd")
 const Atlas = preload("res://battle/atlas.gd")
 const Sim = preload("res://scripts/simulation.gd")
 var atlas: Atlas
-var graph := AStar3D.new()
+var graph: AStar3D
 var cache := {}
 var cached_goals := {}
 
 func _init(world: Atlas) -> void:
 	atlas = world
+
+# Landing checks only sample terrain. Prepare the graph before combat or
+# on the first path query for callers that run the simulation without a view.
+func prepare_routes() -> void:
+	if graph:
+		return
+	graph = AStar3D.new()
 	graph.reserve_space(60000)
 	for i in range(0,atlas.edges.size(),2):
 		var a := atlas.edges[i]
@@ -50,6 +57,7 @@ func nearest(layer: int,p: Vector3) -> int:
 		return cached_goals[key]
 	var face := atlas._uv(p)
 	var d := INF
+	prepare_routes()
 	for x in range(maxi(0,roundi(face.x)-7),mini(Atlas.SIZE,roundi(face.x)+8)):
 		for y in range(maxi(0,roundi(face.y)-7),mini(Atlas.SIZE,roundi(face.y)+8)):
 			var i := atlas.cells[(int(face.z)*Atlas.SIZE+y)*Atlas.SIZE+x]
@@ -83,6 +91,7 @@ func _route(layer: int,origin: Vector3,goal: Vector3,attempts:=0) -> PackedVecto
 	var b := nearest(layer,goal)
 	var key := Vector2i(a,b)
 	if not cache.has(key):
+		prepare_routes()
 		if cache.size()>512:
 			cache.clear()
 		cache[key] = graph.get_id_path(a,b)

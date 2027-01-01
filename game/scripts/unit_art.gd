@@ -18,13 +18,11 @@ var light := Geo.paint(Color("fff2d3"),true)
 var amber := Geo.paint(Color("ffbe39"),true)
 var halo := Geo.paint(Color("07152283"),true)
 var time := 0.0
-var robot_scenes := {}
+const ModelLibrary = preload("res://scripts/model_library.gd")
+var library := ModelLibrary.new()
 
 func make_robot(root: Node3D,spec: Dictionary,lod:=0,model_scale:=1.14) -> Dictionary:
-	var path := "res://assets/robots/%s/%s_lod%d.glb" % [spec.id,spec.id,lod]
-	if not robot_scenes.has(path):
-		robot_scenes[path] = load(path)
-	var actor := Visual.new(robot_scenes[path])
+	var actor := Visual.new(library.robot(spec.id,lod))
 	var base := Node3D.new()
 	root.add_child(base)
 	base.name = spec.id.capitalize()

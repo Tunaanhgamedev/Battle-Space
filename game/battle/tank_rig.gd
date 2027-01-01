@@ -3,16 +3,6 @@ extends "res://battle/joint_motion.gd"
 ## không dịch tia đạn bằng một khoảng ước lượng tính từ tâm thân xe.
 const Aim = preload("res://battle/tank_aim.gd")
 const Sphere = preload("res://scripts/simulation.gd")
-const SCENES = [
-	preload("res://assets/robots/tank/tank_lod0.glb"),
-	preload("res://assets/robots/tank/tank_lod1.glb"),
-	preload("res://assets/robots/tank/tank_lod2.glb")
-]
-const RECON_SCENES = [
-	preload("res://assets/robots/recon/recon_lod0.glb"),
-	preload("res://assets/robots/recon/recon_lod1.glb"),
-	preload("res://assets/robots/recon/recon_lod2.glb")
-]
 const PARTS = ["Chassis","GroundYaw","GroundPitch","CannonSlide","CoaxSlide"]
 const RECON_PARTS = ["Chassis","GroundYaw","GroundPitch","CannonSlideL","CannonSlideR","SensorPod"]
 const RECON_TIPS = ["GroundMuzzleL","GroundMuzzleR"]
@@ -25,10 +15,9 @@ var _slides: Array = [null,null]
 var _chassis: Array[Transform3D] = []
 var _sensor: Array[Transform3D] = []
 
-func _init(lod: int,parent: Node3D,paint: Color,is_recon:=false) -> void:
+func _init(lod: int,parent: Node3D,paint: Color,is_recon:=false,library: ModelLibrary=ModelLibrary.new()) -> void:
 	recon = is_recon
-	var scenes: Array = RECON_SCENES if recon else SCENES
-	super(scenes[lod],parent,paint)
+	super(library.robot("recon" if recon else "tank",lod),parent,paint)
 	var part_names: Array = RECON_PARTS if recon else PARTS
 	for key in part_names:
 		joints.append(root.find_child(key,true,false))

@@ -17,9 +17,9 @@ var walk: String
 var idle: String
 var size: float
 
-func _init(kind: int,level: int,parent: Node3D,paint_color: Color) -> void:
+func _init(kind: int,level: int,parent: Node3D,paint_color: Color,library: ModelLibrary=ModelLibrary.new()) -> void:
 	var slug: String = R.spec(kind).id
-	super(load("res://assets/robots/%s/%s_lod%d.glb" % [slug,slug,level]),parent,paint_color)
+	super(library.robot(slug,level),parent,paint_color)
 	lod = level
 	size = scale_for(kind)
 	root.scale = Vector3.ONE*size

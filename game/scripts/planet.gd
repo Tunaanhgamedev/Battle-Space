@@ -10,13 +10,38 @@ var patches: Array[MeshInstance3D] = []
 var centers := PackedVector3Array()
 var margins := PackedFloat32Array()
 var previous_eye := Vector3.ZERO
+var detailed: Node3D
+var overview: MeshInstance3D
+
+const PREVIEW := "res://battle/preview%d.res"
+var previews: Array[Mesh] = []
+
+func select_preview(planet: int) -> void:
+	overview.mesh = previews[planet]
+	_set_palette(overview.material_override,planet)
+
+func _set_palette(mat: ShaderMaterial,planet: int) -> void:
+	var palette: Array = [
+		["538e6b","a3b774","665f50","0d4476","27b4b7"],
+		["2d936c","87c780","446967","0c3477","24c8cf"],
+		["9d4b34","e0945a","4f3940","183a57","459998"],
+		["88b2c9","deefff","61839c","163962","4bbacb"]]
+	for i in 5:
+		mat.set_shader_parameter(["valley","highland","stone","deep","lagoon"][i],Color(palette[planet][i]))
 
 # Hai điểm nhìn thấy nhau nếu góc giữa chúng không vượt tổng hai góc chân trời.
 # Tính dư theo hộp bao của mảnh đất để cả đỉnh núi vẫn hiện ở đường chân trời.
 func update_horizon(eye: Vector3) -> void:
-	if eye.distance_squared_to(previous_eye)<.25:
+	if patches.is_empty() or eye.distance_squared_to(previous_eye)<.25:
 		return
 	previous_eye = eye
+	if overview:
+		var far_view := eye.length()>Sim.R+(720. if overview.visible else 800.)
+		if overview.visible!=far_view:
+			overview.visible = far_view
+			detailed.visible = not far_view
+		if far_view:
+			return
 	var radius := Sim.R-1.
 	var direction := eye.normalized()
 	var horizon := acos(clampf(radius/maxf(eye.length(),radius),0.,1.))
@@ -59,21 +84,28 @@ func build(root: Node3D,duel:=false,atlas: Resource=null,planet:=0) -> void:
 	fill.rotation_degrees = Vector3(50,156,0)
 	fill.light_energy = .56
 	fill.light_color = Color("b3d5ff")
-	if atlas:
+	if atlas or duel:
 		sun.light_energy = .61
 		fill.light_energy = .4
 		env.ambient_light_energy = .39
 		var mat := ShaderMaterial.new()
-		mat.shader = preload("res://shaders/biosphere.gdshader")
-		var palette: Array = [
-			["538e6b","a3b774","665f50","0d4476","27b4b7"],
-			["2d936c","87c780","446967","0c3477","24c8cf"],
-			["9d4b34","e0945a","4f3940","183a57","459998"],
-			["88b2c9","deefff","61839c","163962","4bbacb"]]
-		for i in 5:
-			mat.set_shader_parameter(["valley","highland","stone","deep","lagoon"][i],Color(palette[planet][i]))
+		var lite := OS.has_feature("web") or OS.has_feature("mobile") or "--lite" in OS.get_cmdline_user_args()
+		mat.shader = preload("res://shaders/biosphere_lite.gdshader") if lite else preload("res://shaders/biosphere.gdshader")
+		mat.set_shader_parameter("surface_noise",preload("res://shaders/surface_noise.res"))
+		_set_palette(mat,planet)
+		if not atlas:
+			for i in 4:
+				previews.append(load(PREVIEW % i))
+			overview = Geo.place(root,previews[planet],mat,Vector3.ZERO)
+			return
+		detailed = root
+		if lite:
+			detailed = Node3D.new()
+			root.add_child(detailed)
+			overview = Geo.place(root,load(PREVIEW % planet),mat,Vector3.ZERO)
+			overview.visible = false
 		for chunk in atlas.chunks:
-			patches.append(Geo.place(root,chunk,mat,Vector3.ZERO))
+			patches.append(Geo.place(detailed,chunk,mat,Vector3.ZERO))
 			var box: AABB = chunk.get_aabb()
 			var center := box.get_center()
 			var half := box.size.length()*.5
