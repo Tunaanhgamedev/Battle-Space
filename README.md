@@ -2,6 +2,41 @@
 
 Mở **[Battle Space.cmd](Battle%20Space.cmd)** trên máy Windows này hoặc mở [game/project.godot](game/project.godot) bằng Godot 4.8 và nhấn **F5**. Chọn một hành tinh, mức Dễ, Vừa hoặc Khó rồi bắt đầu. Bạn chỉ huy phe xanh. Hạ Commander hoặc Titan đỏ để thắng. **Xem AI đấu** cho phép tiếp quản quân xanh giữa trận.
 
+## Chế độ nhẹ cho Web và điện thoại
+
+Web và điện thoại tự bật chế độ nhẹ. Trên PC, chạy `godot --path game -- --lite --script-grid` để xem chế độ này với bộ tìm mục tiêu GDScript. Mô phỏng vẫn chạy bước 0,05 giây và giữ giới hạn 500 quân mỗi phe.
+
+Chế độ nhẹ tắt bóng đổ và MSAA 3D, giới hạn 60 FPS, giảm hiệu ứng và dùng ký hiệu chiến thuật khi có trên 80 thực thể ở góc nhìn xa. Game điều chỉnh độ phân giải cảnh 3D theo tải trong trận. Chữ và vùng chạm giữ nguyên độ phân giải giao diện.
+
+### Tạo bản xuất riêng
+
+Chạy từ thư mục gốc trong PowerShell với Python 3 và Godot 4.8. Thay `godot` bằng đường dẫn đến Godot nếu cần.
+
+```powershell
+$project = python tools/stage_portable.py
+$output = Split-Path $project
+godot --headless --path $project --import
+godot --headless --path $project --export-release Web "$output/web/index.html"
+godot --headless --path $project --export-debug Android "$output/battle-space.apk"
+```
+
+Mỗi lần chạy tạo một bản sao mới trong `.range_work`. Bản sao giới hạn ảnh chân dung và thẻ chọn ở 256 px, bỏ thư viện Windows và giữ nguyên tài nguyên gốc. Tạo lại bản sao sau khi sửa mã hoặc bản đồ. Cần mẫu xuất đúng phiên bản cho từng nền tảng. Android cần SDK, JDK và khóa ký debug đã cấu hình trong Godot.
+
+- **Web** dùng một luồng. Phục vụ toàn bộ thư mục `web` qua HTTP(S), gồm bốn tệp `planet*-*.res` bên cạnh `index.html`. Menu dùng bốn lưới 3D có sẵn. Game tải bản đồ đầy đủ khi chọn điểm hạ cánh, xem AI đấu, mở kho mẫu hoặc vào trận trực tiếp. Game kiểm tra SHA-256 và tái sử dụng bản lưu nếu trình duyệt cho phép. Khi tải lỗi, nhấn lại nút để thử lại. Có thể dùng `--export-pack Web "$output/web/index.pck"` để kiểm tra riêng gói dữ liệu.
+- **Android** đóng gói cả bốn bản đồ cho ARMv7 và ARM64. APK debug chỉ dùng thử. Trước khi phát hành cần kiểm tra trên thiết bị đích và thiết lập định danh, chữ ký bản phát hành riêng.
+
+Bản Web dùng `web_spatial.js` để quét va chạm và mục tiêu khi trận có trên 80 thực thể. `tools/stage_portable.py` nhúng mô-đun `tools/web_motion.wasm` vào tệp JavaScript khi chuẩn bị bản xuất. Nếu thiếu JS hoặc dùng `--script-grid`, game chuyển về GDScript.
+
+Chế độ nhẹ dùng lưới quỹ đạo khi máy quay ở độ cao trên 800 m và trở lại lưới chi tiết dưới 720 m. Đất đá, cát ướt và sóng ven bờ dùng chung một texture có mipmap. Chi tiết nhỏ mờ dần khi nhìn xa. Đường đi, bến tàu và chiến đấu luôn lấy mẫu trên bản đồ gốc.
+
+Khi tạo lại bản đồ, `tools/bake.gd` cũng xuất bốn lưới `preview0.res` đến `preview3.res`. Chạy `godot --headless --path game --script ../tools/bake.gd -- --previews-only` để chỉ tạo lại lưới quỹ đạo từ bản đồ hiện có. Chạy `godot --headless --path game --script ../tools/bake_surface.gd` nếu chỉnh công thức tạo `surface_noise.res`.
+
+Khi chỉnh sửa `tools/web_motion.c`, biên dịch lại mô-đun trước khi chạy `stage_portable.py`. Lệnh sau đã được kiểm tra với Zig 0.14.1. Giữ `-ffp-contract=off` để bảo toàn thứ tự làm tròn của phép toán vector.
+
+```powershell
+zig cc -target wasm32-freestanding -O3 -ffp-contract=off -fno-builtin -nostdlib '-Wl,--no-entry' '-Wl,--export=__heap_base' '-Wl,--strip-all' '-Wl,-z,stack-size=65536' -o tools/web_motion.wasm tools/web_motion.c
+```
+
 ## Vanguard Trooper · Đột kích cận chiến
 
 Mở [bãi tập Vanguard](Thu%20Vanguard.cmd) để quan sát hai bia bộ binh đỏ, xe chở quân, máy phát điện và tiêm kích. Hai bia đứng yên, không phản công. Trong trận, chọn Nhà máy, mở **Sản xuất** và nhấn **1**. Nhấp phải vào địch mặt đất để đột kích hoặc nhấp phải vào đất trống để rút lui. Khi đứng chờ hay hành quân với lệnh **Đánh**, Vanguard tự truy đuổi trong 32 m.
