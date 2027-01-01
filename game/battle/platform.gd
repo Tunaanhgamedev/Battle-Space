@@ -9,6 +9,7 @@ const AIR := 2
 const BOTH := 3
 const SEA := 4
 const VLS := 5
+const RIGHT_GUN := 6
 const CRASH_TIME := 1.5
 const RELOAD_TIME := 2.
 const RADAR := 60.
@@ -24,16 +25,43 @@ class Battery:
 	var gap: float
 	var splash: float
 	var pierce: bool
-	var cooldown := 0.
+	# Mỗi đơn vị có một đồng hồ, theo sau là mốc nạp xong từng cụm.
+	var schedule: PackedFloat64Array
+	var clock := 0
+	var slot: int
+	var cooldown: float:
+		get:
+			return maxf(0.,schedule[clock+slot]-schedule[clock])
+		set(value):
+			schedule[clock+slot] = schedule[clock]+maxf(0.,value)
+	var selector: int
+	var targets: PackedInt32Array
+	var burst_tick := -1
+	# Cụm bắn giữ mục tiêu cũ đến hết tick cuối của loạt, kể cả khi đổi khóa.
+	var aim: int:
+		get:
+			return target if burst_tick==targets[0] else targets[selector]
 	var due := 0.
 	var pending := 0
 	var cursor := 0
 	var target := -1
 	var pivot: String
 	var speed: float
-	var aim := -1
 	var fired_at := -10.
 	var fired_clip := ""
+
+# Ô 0 đếm lượt cập nhật. Các ô còn lại giữ mục tiêu theo loại súng.
+var _targets := PackedInt32Array([0,-1,-1,-1,-1,-1,-1])
+var _armed := false
+var _bursts := 0
+var _schedule := PackedFloat64Array([0.])
+var _clock := 0
+var _selectors := 0
+var plan_slot := -1
+
+# Tàu sân bay chỉ rút ngắn thời gian nạp, không rút ngắn khoảng cách giữa các viên.
+func boost_reload(seconds: float) -> void:
+	_schedule[_clock] += seconds
 
 var banks: Array[Battery] = []
 var port := ""
@@ -91,6 +119,14 @@ func _bank(ports: Array,clip: String,reach: float,period: float,power: float,dom
 	w.pierce = pierce
 	w.pivot = pivot
 	w.speed = speed if splash==0. or speed!=115. else 52.
+	w.selector = RIGHT_GUN if domain==BOTH and pivot.ends_with("R") else domain
+	w.targets = _targets
+	w.slot = _schedule.size()
+	w.schedule = _schedule
+	_schedule.append(0.)
+	# Two bits per bank. Sea and VLS use their own targets at firing time.
+	var channels := domain if domain==GROUND or domain==AIR else BOTH
+	_selectors |= channels << (2*banks.size())
 	banks.append(w)
 
 func _init(kind: int) -> void:
@@ -138,37 +174,87 @@ func _init(kind: int) -> void:
 	if kind in R.FLIGHT_DECK:
 		close_range = banks[0].reach
 
-func fire(sim: State,b: State.Body,dt: float) -> void:
+# Chỉ đổi nơi lưu khi vào hoặc rời lô. Bộ đếm thời gian vẫn thuộc từng tàu.
+func bind_clocks(clocks: PackedFloat64Array,slot: int,offset: int) -> void:
+	clocks[offset] = _selectors
+	for i in banks.size()+1:
+		clocks[offset+1+i] = _schedule[i]
+	_set_schedule(clocks,slot,offset+1)
+
+func unbind_clocks() -> Vector2i:
+	var free := Vector2i(plan_slot,_clock-1)
+	_schedule[_clock-1] = -banks.size()
+	_set_schedule(_schedule.slice(_clock,_clock+1+banks.size()),-1,0)
+	return free
+
+func _set_schedule(clocks: PackedFloat64Array,slot: int,offset: int) -> void:
+	_schedule = clocks
+	_clock = offset
+	plan_slot = slot
+	for w in banks:
+		w.schedule = clocks
+		w.clock = offset
+
+func fire(sim: State,b: State.Body,dt: float,plan:=Vector3(-1,-1,-1)) -> void:
+	var weapon_time := _schedule[_clock]+dt
+	_schedule[_clock] = weapon_time
+	_targets[0] += 1
 	var ground: int = b.locks.get("ground",-1)
 	var air: int = b.locks.get("air",-1)
-	if close_range>0. and not b.moving and (air>=0 or ground>=0):
-		var face: int = air if air>=0 and (ground<0 or b.kind==R.FIGHTER or b.focus==air) else ground
-		var target: State.Body = sim.bodies.get(face)
-		if b.can_target(target):
-			var toward := S.tangent(b.up,target.up)
-			var angle: float = b.forward.signed_angle_to(toward,b.up)
-			b.forward = b.forward.rotated(b.up,clampf(angle,-turn*dt,turn*dt))
-	# Nhiều cụm có thể dùng cùng mục tiêu trong một bước. Không đo lại
-	# khoảng cách góc cho từng nòng khi hai đơn vị chưa đổi vị trí.
+	if ground<0 and air<0 and sea_target<0 and land_target<0 and not _bursts:
+		if _armed:
+			for slot in range(1,_targets.size()):
+				_targets[slot] = -1
+			_armed = false
+		return
+	_armed = true
+	var prefer_air := air>=0 and (ground<0 or b.focus==air or b.kind==R.FIGHTER)
+	var face := air if prefer_air else ground
+	_targets[GROUND] = ground
+	_targets[AIR] = air
+	_targets[BOTH] = face
+	_targets[RIGHT_GUN] = air if air>=0 else ground
+	_targets[SEA] = sea_target
+	_targets[VLS] = air if air>=0 and (land_target<0 or b.focus==air) else land_target
 	var measured_id := -1
 	var victim: State.Body
 	var distance := 0.
-	var prefer_air := air>=0 and (ground<0 or b.focus==air or b.kind==R.FIGHTER)
-	for w in banks:
-		w.cooldown = maxf(0.,w.cooldown-dt)
-		var id := ground
-		if w.domain==SEA:
-			id = sea_target
-		elif w.domain==VLS:
-			id = air if air>=0 and (land_target<0 or b.focus==air) else land_target
-		elif w.domain==AIR or (w.domain==BOTH and (prefer_air or (air>=0 and w.pivot.ends_with("R")))):
-			id = air
-		if w.pending>0:
-			w.due -= dt
-			id = w.target
-		w.aim = id
-		if w.pending==0 and w.cooldown>.00001:
+	if close_range>0. and not b.moving and face>=0:
+		victim = sim.bodies.get(face)
+		if b.can_target(victim):
+			var toward := S.tangent(b.up,victim.up)
+			var angle := b.forward.signed_angle_to(toward,b.up)
+			b.forward = b.forward.rotated(b.up,clampf(angle,-turn*dt,turn*dt))
+	# Khi một cụm bị loại có thể vừa nạp xong, tra lại tất cả các mốc.
+	# Các cụm trong mặt nạ cũng có thể đã khai hỏa từ lúc lập lô.
+	var threshold := weapon_time+.00001
+	var ready := -1
+	if threshold<plan.z:
+		if air<0:
+			ready = int(plan.x)
+		elif ground<0:
+			ready = int(plan.y)
+		else:
+			ready = int(plan.x)|int(plan.y)
+		ready |= _bursts
+		if not ready:
+			return
+	# Bỏ qua cụm đang nạp trước khi đọc đối tượng Battery. Loạt đang bắn
+	# vẫn kiểm tra tầm và mục tiêu trong từng bước, kể cả lúc chưa đến viên kế.
+	for index in banks.size():
+		var bit := 1<<index
+		if not (ready&bit):
 			continue
+		if _schedule[_clock+index+1]>threshold and not (_bursts&bit):
+			continue
+		var w := banks[index]
+		var id: int
+		if _bursts&bit:
+			w.due -= dt
+			w.burst_tick = _targets[0]
+			id = w.target
+		else:
+			id = _targets[w.selector]
 		if id<0:
 			continue
 		if measured_id!=id:
@@ -180,9 +266,10 @@ func fire(sim: State,b: State.Body,dt: float) -> void:
 				distance = INF
 		if distance>w.reach*(1.4 if radar else 1.):
 			w.pending = 0
+			_bursts &= ~bit
 			continue
 		if w.pending==0:
-			w.cooldown = w.period
+			_schedule[_clock+index+1] = weapon_time+w.period
 			w.pending = w.count
 			w.target = id
 			w.due = 0.
@@ -216,8 +303,13 @@ func fire(sim: State,b: State.Body,dt: float) -> void:
 			w.cursor += 1
 			w.pending -= 1
 			w.due += w.gap
+		if w.pending>0:
+			_bursts |= bit
+		else:
+			_bursts &= ~bit
 
 func interrupt() -> void:
+	_bursts = 0
 	for w in banks:
 		w.pending = 0
 

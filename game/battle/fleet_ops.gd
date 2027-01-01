@@ -56,8 +56,7 @@ func _service(sim,b) -> void:
 			if ally.platform:
 				ally.platform.deck_until = sim.time+1.1
 				ally.platform.deck_height = 6.57
-				for bank in ally.platform.banks:
-					bank.cooldown = maxf(0.,bank.cooldown-.25)
+				ally.platform.boost_reload(.25)
 
 func toggle(sim,b) -> void:
 	var p: Platform = b.platform
