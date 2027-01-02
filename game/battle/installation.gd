@@ -103,11 +103,10 @@ func intercept(b,from: Vector3,to: Vector3,now: float) -> bool:
 	return true
 
 # Xấp xỉ RadarOrigin độc lập với camera. Hai tầng nâng 1,32 + 0,24 m.
-func detects(b,plane,now: float) -> bool:
+func radar_origin(b,now: float) -> Vector3:
 	var rise := clampf((now-since)/1.5,0.,1.)
 	var lift := 1. if phase==UP else (rise if phase==OPENING else (1.-rise if phase==CLOSING else 0.))
-	var origin: Vector3 = b.up*(R.Sphere.R+b.altitude+3.8+1.56*lift)
-	return origin.distance_squared_to(plane.center())<=pow(b.guns.air[0]+2.,2.)
+	return b.up*(R.Sphere.R+b.altitude+3.8+1.56*lift)
 
 func anti_air(sim,b,dt: float) -> void:
 	var now: float = sim.time

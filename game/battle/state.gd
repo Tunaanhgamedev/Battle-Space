@@ -6,9 +6,11 @@ const Burrower = preload("res://battle/burrower.gd")
 const MissilePad = preload("res://battle/missile_pad.gd")
 const Platform = preload("res://battle/platform.gd")
 const FleetOps = preload("res://battle/fleet_ops.gd")
+const Radar = preload("res://battle/battle_radar.gd")
 @warning_ignore("unused_signal")
 signal crashed(up: Vector3)
 var fleet := FleetOps.new()
+var _radar := Radar.new()
 signal melee_hit(point: Vector3)
 @warning_ignore("unused_signal")
 signal titan_strike(id: int, direction: Vector3)
@@ -358,9 +360,11 @@ class Body:
 			return false
 		if not platform or platform.close_range==0.:
 			return true
+		var reach := platform.close_range
+		var reach_squared := reach*reach
 		for key in locks:
 			var victim: Body = bodies.get(locks[key])
-			if victim and up.distance_squared_to(victim.up)*Sphere.R*Sphere.R<=platform.close_range*platform.close_range and Rules.dist(up,victim.up)<=platform.close_range:
+			if victim and up.distance_squared_to(victim.up)*Sphere.R*Sphere.R<=reach_squared and Rules.dist(up,victim.up)<=reach:
 				return true
 		return false
 
@@ -368,15 +372,14 @@ class Body:
 	# cho cả nghìn quân. Không ghi vị trí thật trong bước chuẩn bị.
 	func pack_march(sim,now: float,dt: float,obstacles: Dictionary,paths: PackedVector3Array,k: int,wasm: bool) -> int:
 		march_slot = -1
+		if mode!=Rules.MARCH and mode!=Rules.TRAVEL:
+			return k
+		var path_size := path.size()
+		if waypoint>=path_size or site>=0 or melee or burrow or titan or staging>=0 or riding>=0 or structure or (platform and layer!=Rules.AIR):
+			return k
 		if mode==Rules.MARCH:
 			if stops_to_fire and not locks.is_empty() and (not platform or engaged(sim.bodies)):
 				return k
-		elif mode!=Rules.TRAVEL:
-			return k
-		if waypoint>=path.size():
-			return k
-		if site>=0 or melee or burrow or titan or staging>=0 or riding>=0 or structure or (platform and layer!=Rules.AIR):
-			return k
 		if layer!=Rules.AIR:
 			var cell := Vector3i((up*(Sphere.R/WALL_CELL)).floor())
 			if obstacles.has(cell):
@@ -393,7 +396,7 @@ class Body:
 		var turn := platform.turn if platform else 5.4
 		if wasm:
 			turn *= dt
-		paths[k+3] = Vector3(dt*speed_at(sim,now,false),layer,turn if waypoint+1<path.size() else -turn)
+		paths[k+3] = Vector3(dt*speed_at(sim,now,false),layer,turn if waypoint+1<path_size else -turn)
 		return k+4
 
 	# Trả về true nếu đã xử lý xong đơn vị, kể cả khi đòn cận chiến kết thúc trận.
@@ -435,7 +438,7 @@ class Body:
 			burrow.step(sim,self,dt)
 			motion_speed = burrow.step_length/maxf(.001,dt)
 			return true
-		if installation and kind in [Rules.REPAIR,Rules.DEPOT]:
+		if installation and (kind==Rules.REPAIR or kind==Rules.DEPOT):
 			installation.tick(sim,self,dt)
 		if kind==Rules.MORTAR and locks.has("ground"):
 			var locked: Body = sim.bodies.get(locks.ground)
@@ -564,10 +567,12 @@ class Body:
 				or (kind==Rules.FERRY and platform.ramp==FleetOps.CLOSING) or (kind==Rules.TRUCK and now-cargo_started<3.)
 				or (layer==Rules.WATER and launch_yard>=0 and now-sim.bodies[launch_yard].rollout_start<Harbor.DEPLOY_SECONDS)):
 			moving = false
-			if not turret and rooted>now and not locks.is_empty():
-				var aim_target: Body = sim.bodies.get(locks.values()[0])
-				if aim_target:
-					forward = Sphere.tangent(up,aim_target.up)
+			if not turret and rooted>now:
+				for channel in locks:
+					var aim_target: Body = sim.bodies.get(locks[channel])
+					if aim_target:
+						forward = Sphere.tangent(up,aim_target.up)
+					break
 		elif mode==Rules.MARCH and stops_to_fire and not locks.is_empty() and waypoint<path.size() and (not platform or engaged(sim.bodies)):
 			moving = false
 			jam_time = 0.
@@ -732,10 +737,6 @@ class Body:
 
 	func center() -> Vector3:
 		return up*(Sphere.R+altitude+(6.1 if titan else Rules.HEIGHT[kind]))
-
-	func pack_hit_position(data: PackedVector3Array,at: int) -> void:
-		data[at] = up
-		data[at+1] = Vector3(id,Sphere.R+altitude+(6.1 if titan else Rules.HEIGHT[kind]),team+(2 if layer==Rules.AIR else 0))
 
 	func channel() -> String:
 		return "air" if layer==Rules.AIR else "ground"
@@ -2334,15 +2335,18 @@ func _web_blasts(units: Array) -> PackedInt32Array:
 
 # Chỉ cập nhật khiên và hàng đợi sau khi nhận đủ kết quả. Khi thiếu
 # bộ nhớ, dùng lại dữ liệu đầu vào để xử lý đúng tick này trong Godot.
+var _shot_positions := PackedVector3Array()
+
 func _shot_batch(units: Array,towers: Array,dt: float) -> PackedFloat64Array:
 	if not web_motion or _serial>=16777216:
 		return PackedFloat64Array()
 	var count := units.size()
-	var data := PackedVector3Array()
+	var data := _shot_positions
 	data.resize((count+towers.size())*2)
 	var at := 0
 	for b: Body in units:
-		b.pack_hit_position(data,at)
+		data[at] = b.up
+		data[at+1] = Vector3(b.id,Sphere.R+b.altitude+(6.1 if b.titan else Rules.HEIGHT[b.kind]),b.team+(2 if b.layer==Rules.AIR else 0))
 		at += 2
 	for i in towers.size():
 		var b: Body = bodies[towers[i]]
@@ -2352,8 +2356,9 @@ func _shot_batch(units: Array,towers: Array,dt: float) -> PackedFloat64Array:
 				phase = 0
 			elif b.installation.phase==Installation.ACTIVE:
 				phase = 1
-		data[2*(count+i)] = b.up*(Sphere.R+b.altitude+1.38)
-		data[2*(count+i)+1] = Vector3(b.team,phase,0)
+		data[at] = b.up*(Sphere.R+b.altitude+1.38)
+		data[at+1] = Vector3(b.team,phase,0)
+		at += 2
 	# Đạn đang bay vẫn cần cập nhật ở bước không có phát bắn mới.
 	var added := "" if _web_shots.is_empty() else Marshalls.raw_to_base64(_web_shots.to_byte_array())
 	var buffer = _shot_store.flights(added,
@@ -3328,8 +3333,9 @@ func _spatial_tick() -> void:
 	var units: Array[Body] = []
 	var rows := PackedFloat32Array()
 	var k := 0
-	for b: Body in bodies.values():
-		k = b.pack_scan(time,units,rows,poses,k)
+	for id in bodies:
+		var body: Body = bodies[id]
+		k = body.pack_scan(time,units,rows,poses,k)
 	if k==0:
 		return
 	# GDScript ghi kết quả trực tiếp vào mảng, DLL có thể trả về bản sao.
@@ -3465,21 +3471,7 @@ func tick(dt: float) -> void:
 	_scan -= dt
 	if _scan<=0:
 		fleet.detect(self)
-		for team in 2:
-			var radars := building_ids(team,Rules.FLAK)
-			for uid in sides[1-team].units:
-				var plane: Body = bodies[uid]
-				if plane.layer!=Rules.AIR:
-					continue
-				plane.radar_revealed = false
-				if not plane.hidden:
-					continue
-				for tower_id in radars:
-					var tower: Body = bodies[tower_id]
-					if not tower.demolishing and tower.stunned<=time and tower.installation and tower.installation.detects(tower,plane,time):
-						plane.radar_revealed = true
-						radar_contacts += 1
-						break
+		_radar.sweep(self)
 		_spatial_tick()
 		fleet.scan(self)
 		_scan = .15

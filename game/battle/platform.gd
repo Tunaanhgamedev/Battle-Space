@@ -242,14 +242,20 @@ func fire(sim: State,b: State.Body,dt: float,plan:=Vector3(-1,-1,-1)) -> void:
 	# Bỏ qua cụm đang nạp trước khi đọc đối tượng Battery. Loạt đang bắn
 	# vẫn kiểm tra tầm và mục tiêu trong từng bước, kể cả lúc chưa đến viên kế.
 	for index in banks.size():
-		var bit := 1<<index
-		if not (ready&bit):
+		if ready==0:
+			break
+		var selected := ready&1
+		ready >>= 1
+		if not selected:
 			continue
-		if _schedule[_clock+index+1]>threshold and not (_bursts&bit):
+		var bit := 1<<index
+		var bursting := (_bursts&bit)!=0
+		var schedule_index := _clock+index+1
+		if not bursting and _schedule[schedule_index]>threshold:
 			continue
 		var w := banks[index]
 		var id: int
-		if _bursts&bit:
+		if bursting:
 			w.due -= dt
 			w.burst_tick = _targets[0]
 			id = w.target
@@ -269,7 +275,7 @@ func fire(sim: State,b: State.Body,dt: float,plan:=Vector3(-1,-1,-1)) -> void:
 			_bursts &= ~bit
 			continue
 		if w.pending==0:
-			_schedule[_clock+index+1] = weapon_time+w.period
+			_schedule[schedule_index] = weapon_time+w.period
 			w.pending = w.count
 			w.target = id
 			w.due = 0.
