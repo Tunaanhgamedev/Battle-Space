@@ -10,6 +10,8 @@ Chế độ nhẹ tắt bóng đổ và MSAA 3D, giới hạn 60 FPS, giảm hi�
 
 ### Tạo bản xuất riêng
 
+Các nền tảng được hỗ trợ là Windows, Web và Android.
+
 Chạy từ thư mục gốc trong PowerShell với Python 3 và Godot 4.8. Thay `godot` bằng đường dẫn đến Godot nếu cần.
 
 ```powershell
