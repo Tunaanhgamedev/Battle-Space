@@ -63,7 +63,7 @@ func _distance(b: State.Body,enemy: State.Body,key: String) -> float:
 func _shoot(sim: State,b: State.Body,target: State.Body,gun: Array,metres: float,muzzle: String,animation: String,damage: float,missile:=false) -> void:
 	var span := maxf(.05,metres/float(gun[3]))
 	var power := damage*(1.1 if b.tactical_buff else 1.)*(1.2 if b.rally>sim.time else 1.)
-	sim.projectile(b,target,power,span,not missile and damage<=30.)
+	sim.projectile(b,target,power,span,not missile and damage<=30.,0.,false,missile)
 	if sim.combat_log:
 		var key := "%s %s %s %s" % [R.spec(kind).id,muzzle,animation,target.channel()]
 		if not sim.logged_weapons.has(key):

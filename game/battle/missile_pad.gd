@@ -240,6 +240,6 @@ static func _detonate(sim, f: Dictionary) -> void:
 		var ratio := clampf(d / ICBM_RADIUS, 0.0, 1.0)
 		var falloff := lerpf(1.0, 0.25, ratio * ratio * (3.0 - 2.0 * ratio))
 		var dmg := (R.missile_damage(b) + float(f.get("launch_bonus",0.))) * falloff
-		sim._impact(b, dmg, false, false, Vector3.ZERO, dest_up)
+		sim._impact(b, dmg, false, false, Vector3.ZERO, dest_up, team==0)
 		if sim.winner >= 0:
 			return

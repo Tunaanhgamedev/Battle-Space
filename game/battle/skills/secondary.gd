@@ -189,7 +189,7 @@ func burst(sim,p: Vector3) -> void:
 	for b in sim.powers.around(sim,1,p,radius):
 		if sim.winner>=0:
 			return
-		sim._impact(b,damage)
+		sim._impact(b,damage,false,false,Vector3.ZERO,Vector3.ZERO,hero=="Vigilante")
 		if hero=="Titan gốc" and valid(b):
 			b.shredded = maxf(b.shredded,sim.time+4.)
 			sim.debuff_until = maxf(sim.debuff_until,b.shredded)

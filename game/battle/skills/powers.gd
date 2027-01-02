@@ -232,7 +232,7 @@ func death(sim,b) -> void:
 		if z.code=="mist" and sim.time <= z.end and R.dist(b.up,z.p)<=z.r:
 			var c = sim.commander(0)
 			if c.hp>0:
-				c.hp = minf(c.maximum,c.hp+160.*(.5 if c.wounded_until>sim.time else 1.))
+				c.hp = minf(c.maximum,c.hp+160.*c.healing_scale(sim.time))
 				fx.emit("soul",b.up,c.up,3,.85,z.color,c.id)
 
 func tick(sim) -> void:
@@ -278,7 +278,7 @@ func tick(sim) -> void:
 			fx.emit("rocket",c.up,enemy.up,2+m.side,.42,Color.GOLD,m.id)
 		else:
 			missiles.erase(m)
-			sim._impact(enemy,165.)
+			sim._impact(enemy,165.,false,false,Vector3.ZERO,Vector3.ZERO,c.team==0)
 	var scan := now>=next_scan
 	if scan:
 		next_scan = now+.1
@@ -293,7 +293,7 @@ func tick(sim) -> void:
 				z.count += 1
 				for ally in around(sim,c.team,c.up,z.r):
 					if ally.complete() and not ally.demolishing:
-						ally.hp = minf(ally.maximum,ally.hp+REPAIR_HEAL*(.5 if ally.wounded_until>now else 1.))
+						ally.hp = minf(ally.maximum,ally.hp+REPAIR_HEAL*ally.healing_scale(now))
 		if z.code=="storm" and z.count==0 and now+.00001>=z.next:
 			z.count = 1
 			for b in around(sim,1,z.p,z.r):
@@ -361,7 +361,7 @@ func tick(sim) -> void:
 				var hp: float = b.hp
 				sim._impact(b,1450./6. if z.code=="mist" else 410.)
 				if z.code=="siphon":
-					c.hp = minf(c.maximum,c.hp+(hp-b.hp)*.85*(.5 if c.wounded_until>now else 1.))
+					c.hp = minf(c.maximum,c.hp+(hp-b.hp)*.85*c.healing_scale(now))
 					if hp>b.hp and z.count<6:
 						fx.emit("soul",b.up,c.up,2,.65,z.color,c.id)
 						z.count += 1

@@ -291,7 +291,8 @@ func fire(sim: State,b: State.Body,dt: float,plan:=Vector3(-1,-1,-1)) -> void:
 			var damage := w.power*(1.1 if b.tactical_buff else 1.)*(1.2 if b.rally>sim.time else 1.)
 			if b.kind==R.HEAVY_FIGHTER and victim.structure and port.begins_with("HeavyBomb"):
 				damage *= 1.6
-			sim.projectile(b,victim,damage,span,not rocket,w.splash,w.pierce)
+			var missile := "Missile" in port or w.clip in ["fire_rockets","fire_mid_pods"] or w.domain==VLS or port=="AAMuzzleMid"
+			sim.projectile(b,victim,damage,span,not rocket,w.splash,w.pierce,missile)
 			# Mỗi cụm có đồng hồ riêng, kể cả khi nhiều cụm bắn cùng một tick.
 			shot_time = sim.time
 			w.fired_at = shot_time

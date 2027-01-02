@@ -52,7 +52,7 @@ func _service(sim,b) -> void:
 	for id in sim.sides[b.team].units:
 		var ally = sim.bodies[id]
 		if ally.layer==R.AIR and R.dist(deck,ally.up)<=16.:
-			ally.hp = minf(ally.maximum,ally.hp+28.)
+			ally.hp = minf(ally.maximum,ally.hp+28.*(.2 if ally.missile_wound_until>sim.time else 1.))
 			if ally.platform:
 				ally.platform.deck_until = sim.time+1.1
 				ally.platform.deck_height = 6.57

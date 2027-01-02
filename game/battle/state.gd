@@ -232,6 +232,7 @@ class Body:
 	var folding := 0.        # giây còn lại để đóng lò
 	var rooted := 0.
 	var wounded_until := 0.
+	var missile_wound_until := 0.
 	var shredded := 0.
 	var pierced := 0.
 	var skill_time := 0.
@@ -732,6 +733,11 @@ class Body:
 				sim.projectile(self,target,shot_dmg,duration+.12,is_recon)
 				sim.fired.emit(id,key,target.id,duration+.12)
 
+	func healing_scale(now: float) -> float:
+		if missile_wound_until>now:
+			return .2
+		return .5 if wounded_until>now else 1.
+
 	func mobile() -> bool:
 		return titan or (kind!=Rules.COMMANDER and not structure)
 
@@ -824,14 +830,16 @@ class Flight:
 	var blast_radius: float
 	var pierce: bool
 	var rifle: bool
+	var missile: bool
 
-	func launch(shooter: Body,victim: Body,power: float,span: float,light: bool,blast: float,piercing: bool,now: float) -> void:
+	func launch(shooter: Body,victim: Body,power: float,span: float,light: bool,blast: float,piercing: bool,now: float,rocket: bool) -> void:
 		source = shooter.id
 		origin = shooter.up
 		target = victim.id
 		damage = power
 		left = span
 		rifle = light
+		missile = rocket
 		team = shooter.team
 		splash = shooter.kind==Rules.MORTAR
 		blast_radius = blast
@@ -853,6 +861,7 @@ class Flight:
 		rifle = (flags&8)!=0
 		pierce = (flags&16)!=0
 		splash = (flags&32)!=0
+		missile = (flags&64)!=0
 		damage = data[i+3]
 		left = data[i+4]
 		blast_radius = data[i+5]
@@ -1284,7 +1293,7 @@ func _mend(dt: float) -> void:
 		var distance := Rules.dist(b.up,target.up)
 		# Trong tầm làm việc thì hồi máu. Nhiều drone thì cộng dồn.
 		if distance<=target.radius+WORK_RANGE:
-			target.hp = minf(target.maximum,target.hp+REPAIR*dt*(.5 if target.wounded_until>time else 1.))
+			target.hp = minf(target.maximum,target.hp+REPAIR*dt*target.healing_scale(time))
 		if distance<=target.radius+WORK_RANGE*.7:
 			b.mode = Rules.HOLD
 			b.moving = false
@@ -1645,7 +1654,7 @@ func _stations(team: int) -> Array[Body]:
 			continue
 		var interval := 1./tower.service_speed()
 		tower.next_pulse = (tower.next_pulse if tower.next_pulse>time-.1 else time)+interval
-		target.hp = minf(target.maximum,target.hp+tower.pulse_hp()*(.5 if target.wounded_until>time else 1.))
+		target.hp = minf(target.maximum,target.hp+tower.pulse_hp()*target.healing_scale(time))
 		base.power -= 4.
 	return result
 
@@ -2009,9 +2018,7 @@ func _charge(team: int,dt: float) -> void:
 		var regen_rate: float = TITAN_REGEN if cmd.titan else COMMANDER_REGEN[cmd.level-1]
 		if base.ai:
 			regen_rate += .003
-		if cmd.wounded_until>time:
-			regen_rate *= .5
-		cmd.hp = minf(cmd.maximum,cmd.hp+cmd.maximum*regen_rate*dt)
+		cmd.hp = minf(cmd.maximum,cmd.hp+cmd.maximum*regen_rate*dt*cmd.healing_scale(time))
 	if cmd.transition>0 and cmd.transition-time<=.000001:
 		cmd.transition = 0.
 		cmd.titan = not cmd.titan
@@ -2190,7 +2197,7 @@ func use_skill(team: int,point := Vector3.ZERO) -> String:
 		skill_used.emit(cmd.id)
 	return issue
 
-func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=Vector3.ZERO,attacker_up:=Vector3.ZERO) -> void:
+func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=Vector3.ZERO,attacker_up:=Vector3.ZERO,missile_hit:=false) -> void:
 	if b.riding>=0 or b.hp<=0 or not bodies.has(b.id) or winner>=0:
 		return
 	if attacker_up.is_zero_approx() and not blade_point.is_zero_approx():
@@ -2223,6 +2230,9 @@ func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=V
 		damage *= .35 if guard else (sides[b.team].skill.damage_taken if is_player(b.team) else 1.0)
 	if b.team==0 and b.titan and powers.shield>0:
 		damage = powers.soak(self,b,damage)
+	if missile_hit and b.team!=0:
+		b.missile_wound_until = time+10.
+		debuff_until = maxf(debuff_until,b.missile_wound_until)
 	b.hp = maxf(0.,b.hp-damage)
 	b.under_fire = time+2.
 	if not blade_point.is_zero_approx():
@@ -2246,11 +2256,11 @@ func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=V
 # Đổi cung 9 m sang bình phương dây cung, tránh gọi angle_to cho từng cặp.
 var splash_distance_sq := pow(2. * Sphere.R * sin(4.5 / Sphere.R), 2.)
 
-func projectile(source: Body,target: Body,damage: float,span: float,rifle: bool,blast_radius:=0.,pierce:=false) -> void:
+func projectile(source: Body,target: Body,damage: float,span: float,rifle: bool,blast_radius:=0.,pierce:=false,missile:=false) -> void:
 	if _batch_shots:
 		var air := source.layer==Rules.AIR
 		var bypass := air and (source.cloaked or source.hidden or source.radar_revealed)
-		var flags := int(air) | (int(bypass)<<1) | (source.team<<2) | (int(rifle)<<3) | (int(pierce)<<4) | (int(source.kind==Rules.MORTAR)<<5)
+		var flags := int(air) | (int(bypass)<<1) | (source.team<<2) | (int(rifle)<<3) | (int(pierce)<<4) | (int(source.kind==Rules.MORTAR)<<5) | (int(missile)<<6)
 		var point := source.center() if air else Vector3.ZERO
 		var i := _web_shots.size()
 		_web_shots.resize(i+SHOT_SIZE)
@@ -2273,7 +2283,7 @@ func projectile(source: Body,target: Body,damage: float,span: float,rifle: bool,
 		return
 	# Flight chỉ giữ ID và số liệu. Ghi lại toàn bộ trước khi tái sử dụng.
 	var f: Flight = Flight.new() if _spent.is_empty() else _spent.pop_back()
-	f.launch(source,target,damage,span,rifle,blast_radius,pierce,time)
+	f.launch(source,target,damage,span,rifle,blast_radius,pierce,time,missile)
 	if f.air and source.hidden:
 		hidden_shots += 1
 	_flights.append(f)
@@ -2412,7 +2422,7 @@ func _start_shots() -> void:
 	_batch_shots = true
 	_shot_store = web_motion
 	for f in _flights:
-		var flags := int(f.air) | (int(f.bypass)<<1) | (f.team<<2) | (int(f.rifle)<<3) | (int(f.pierce)<<4) | (int(f.splash)<<5)
+		var flags := int(f.air) | (int(f.bypass)<<1) | (f.team<<2) | (int(f.rifle)<<3) | (int(f.pierce)<<4) | (int(f.splash)<<5) | (int(f.missile)<<6)
 		_web_shots.append_array(PackedFloat64Array([f.target,f.source,flags,f.damage,f.left,f.blast_radius,f.launched,
 			f.origin.x,f.origin.y,f.origin.z,f.point.x,f.point.y,f.point.z]))
 	_flights.clear()
@@ -2436,7 +2446,7 @@ func _damage(dt: float) -> void:
 			var distance := Rules.dist(b.up,f.up)
 			if distance<f.radius:
 				var damage: float = f.damage if f.damage>0. else Rules.missile_damage(b)+f.launch_bonus
-				_impact(b,damage*(1.-distance/f.radius))
+				_impact(b,damage*(1.-distance/f.radius),false,false,Vector3.ZERO,Vector3.ZERO,f.team==0)
 				if winner>=0:
 					return
 	var batch := PackedFloat64Array()
@@ -2472,6 +2482,7 @@ func _damage(dt: float) -> void:
 			if victim.team==0 and victim.titan and powers.dash_end>time:
 				continue
 			var damage: float = f.damage
+			var missile_hit := f.missile and f.team==0
 			if f.air and not f.bypass and not sides[victim.team].shields.is_empty():
 				for id in sides[victim.team].shields:
 					var shield: Body = bodies[id]
@@ -2491,7 +2502,7 @@ func _damage(dt: float) -> void:
 					var other: Body = blast_units[int(batch[j])]
 					if not f.splash and other.hidden:
 						continue
-					_impact(other,batch[j+1])
+					_impact(other,batch[j+1],false,false,Vector3.ZERO,Vector3.ZERO,missile_hit)
 					if winner>=0:
 						return
 			elif f.splash:
@@ -2527,11 +2538,11 @@ func _damage(dt: float) -> void:
 						continue
 					var d2 := other.up.distance_squared_to(victim.up)*Sphere.R*Sphere.R
 					if d2<limit:
-						_impact(other,damage*.65*(1.-sqrt(d2)/f.blast_radius))
+						_impact(other,damage*.65*(1.-sqrt(d2)/f.blast_radius),false,false,Vector3.ZERO,Vector3.ZERO,missile_hit)
 						if winner>=0:
 							return
 			var before_hit := victim.hp
-			_impact(victim,damage,f.pierce,f.rifle,Vector3.ZERO,src_up)
+			_impact(victim,damage,f.pierce,f.rifle,Vector3.ZERO,src_up,missile_hit)
 			if f.air and f.bypass and victim.hp<before_hit:
 				for uid in sides[victim.team].shields:
 					var dome: Body = bodies.get(uid)

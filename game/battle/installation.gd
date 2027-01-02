@@ -153,7 +153,7 @@ func anti_air(sim,b,dt: float) -> void:
 	play("fire_missiles_reload_plasma" if missile else "fire_plasma_reload_missiles",now)
 	var span := maxf(.08,R.dist(b.up,enemy.up)/(72. if missile else 140.))
 	for port in ports:
-		sim.projectile(b,enemy,float(gun[2])*(.5 if missile else .42)*(1.1 if b.tactical_buff else 1.),span,not missile)
+		sim.projectile(b,enemy,float(gun[2])*(.5 if missile else .42)*(1.1 if b.tactical_buff else 1.),span,not missile,0.,false,missile)
 	sim.fired.emit(b.id,"air",enemy.id,span)
 	next += .23 if missile else .44
 	index += 1
