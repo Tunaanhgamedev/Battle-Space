@@ -3,11 +3,14 @@ const Scene = preload("res://battle/skills/burst.tscn")
 const Barrier = preload("res://battle/skills/barrier.gdshader")
 const Field = preload("res://battle/skills/field.gdshader")
 const SecondaryFX = preload("res://battle/skills/secondary_fx.gd")
+const HistoricalOrigins = preload("res://battle/skills/historical_origins.gd")
+const HistoricalVFX = preload("res://battle/skills/historical_vfx.gd")
 const S = preload("res://scripts/simulation.gd")
 var sim
 var parent: Node3D
 var secondary := SecondaryFX.new()
 var lines := ImmediateMesh.new()
+var tri_mesh := ArrayMesh.new()
 var ink := StandardMaterial3D.new()
 var live: Array[Dictionary] = []
 var paint := Color.WHITE
@@ -18,10 +21,18 @@ var motions: Array[Tween] = []
 var warm: Node3D
 var shells := SphereMesh.new()
 var trails: Array[Dictionary] = []
+var raven_visuals: Dictionary = {}
+const TRI_CAP := 32768
+var _lines_dirty := false
+var _tri_verts := PackedVector3Array()
+var _tri_cols := PackedColorArray()
+var _tri_n := 0
+var _cam_pos := Vector3.ZERO
+var _cam_basis := Basis.IDENTITY
 
-func trace(start: Vector3,end: Vector3) -> void:
+func trace(start: Vector3,end: Vector3,tint := Color.TRANSPARENT) -> void:
 	if trails.size()<12:
-		trails.append({"a":start,"b":end,"at":sim.time})
+		trails.append({"a":start,"b":end,"at":sim.time,"tint":tint})
 
 func shell(root: Node3D,tint: Color) -> ShaderMaterial:
 	var shield := MeshInstance3D.new()
@@ -102,21 +113,147 @@ func _init(state,root: Node3D,units: Dictionary) -> void:
 	mesh.mesh = lines
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(mesh)
+	var tmesh := MeshInstance3D.new()
+	tmesh.mesh = tri_mesh
+	tmesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(tmesh)
+	_tri_verts.resize(TRI_CAP)
+	_tri_cols.resize(TRI_CAP)
 	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	ink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ink.vertex_color_use_as_albedo = true
 	sim.powers.fx.connect(add)
+	sim.historical_effects.burst.connect(_historical_burst)
+	sim.historical_effects.arrow_fired.connect(_historical_arrow)
 	# A lambda capturing this renderer would keep the entire match alive.
 	sim.secondary_fx.connect(_launch_secondary)
 
 func _launch_secondary(event: Dictionary) -> void:
 	secondary.launch(self,event)
 
+func _historical_anchor(model: Dictionary,part: String) -> Node3D:
+	var root := model.node as Node3D
+	if model.get("anchor_owner") != root:
+		model.anchor_owner = root
+		model.historical_anchors = {}
+	var cache: Dictionary = model.historical_anchors
+	if not cache.has(part) or (cache[part] != null and not is_instance_valid(cache[part])):
+		cache[part] = root.find_child(part,true,false) as Node3D
+	return cache[part]
+
+func _historical_burst(code: String,origin: Vector3,p: Vector3,r: float,life: float,tint: Color,id: int,caster: int) -> void:
+	var count := live.size()
+	add(code,origin,p,r,life,tint,id)
+	var model: Dictionary = models.get(caster,{})
+	var unit = sim.bodies.get(caster)
+	if live.size()>count:
+		var effect: Dictionary = live.back()
+		effect.historical = true
+		effect.caster = caster
+		effect.follow_caster = origin.is_equal_approx(p) and id < 0 and code not in ["aegis_divine_explosion","lightning_impact"]
+		var aim_dir := S.tangent(origin,p)
+		if aim_dir.is_zero_approx():
+			aim_dir = unit.forward if unit else S.tangent(p,Vector3.FORWARD)
+		effect.aim_dir = aim_dir
+		# Keep point effects visible above the chassis without changing hit tests.
+		var kind: int = HistoricalVFX.preset_kind(code)
+		if kind in [HistoricalVFX.SHIELD,HistoricalVFX.SIGIL,HistoricalVFX.CUT,HistoricalVFX.DASH] or code=="broken_chain_burst":
+			effect.r = maxf(r,6.0)
+		if code in ["feathered_cyclone_wave","rotary_plasma_stream","lunar_rail_arrow","sarissa_shock_lance","cobra_plasma_beam","piercing_cyan_arrow","plasma_ball_orb","homing_lance","cyan_energy_chains","triple_plasma_arrows","iaijutsu_void_dash","spiked_shield_dash","red_hare_cavalry_dash","excalibur_ground_wave"]:
+			if code=="feathered_cyclone_wave":
+				var wave: Dictionary = sim.Rules.historical.titans.quetzalcoatl.titan_skill_2
+				effect.r = float(wave.width)*0.5
+			effect.root.get_node("Disk").hide()
+		if sim.Rules.historical.sectors.has(code):
+			var sector: Vector2 = sim.Rules.historical.sectors[code]
+			effect.half_angle = sector.y
+			effect.axis = aim_dir
+			effect.p = origin
+			effect.r = sector.x
+			effect.root.get_node("Disk").hide()
+	if model.is_empty():
+		return
+	var target = sim.bodies.get(id)
+	var end: Vector3 = target.center() if target else sim.terrain.surface(p,1.0)
+	for name: String in HistoricalOrigins.BY_PRESET.get(code,[]):
+		var anchor := _historical_anchor(model,name)
+		if anchor and anchor.global_position.distance_squared_to(end)>4.0:
+			trace(anchor.global_position,end,tint)
+
+func _historical_arrow(caster: int,point: Vector3,tint: Color) -> void:
+	var model: Dictionary = models.get(caster,{})
+	if model.is_empty():
+		return
+	var muzzle := _historical_anchor(model,"CrossbowMuzzle")
+	if muzzle:
+		trace(muzzle.global_position,sim.terrain.surface(point,1.0),tint)
+
+func _historical_geometry(e: Dictionary,p: Vector3,axis: Vector3,r: float,t: float,fade: float) -> void:
+	if not HistoricalVFX.has_preset(e.code):
+		return
+	var fwd: Vector3 = e.get("axis",e.get("aim_dir",axis))
+	fwd = S.tangent(p,fwd)
+	if fwd.is_zero_approx():
+		fwd = axis
+	var source: Vector3 = sim.terrain.surface(e.origin,4.0)
+	var muzzles: Array = []
+	var caster_id := int(e.get("caster",-1))
+	var model: Dictionary = models.get(caster_id,{})
+	if not model.is_empty() and is_instance_valid(model.get("node")):
+		for name: String in HistoricalOrigins.BY_PRESET.get(e.code,[]):
+			var anchor := _historical_anchor(model,name)
+			if anchor:
+				muzzles.append(anchor.global_position)
+		if not muzzles.is_empty():
+			source = muzzles[0]
+	HistoricalVFX.draw_preset(self,e,p,fwd,r,t,fade,source,muzzles)
+
+func _update_ravens() -> void:
+	var active: Dictionary = sim.historical_effects.ravens
+	for id in raven_visuals.keys():
+		if not active.has(id):
+			for raven: Node3D in raven_visuals[id]:
+				raven.queue_free()
+			raven_visuals.erase(id)
+	for id in active:
+		var model: Dictionary = models.get(id,{})
+		var unit = sim.bodies.get(id)
+		if model.is_empty() or not unit:
+			continue
+		var swarm: Dictionary = active[id]
+		if not raven_visuals.has(id):
+			var left := _historical_anchor(model,"RavenL")
+			var right := _historical_anchor(model,"RavenR")
+			if not left or not right:
+				continue
+			var birds: Array[Node3D] = []
+			for i in swarm.targets.size():
+				var source := left if i%2==0 else right
+				var bird := source.duplicate(0) as Node3D
+				parent.add_child(bird)
+				bird.scale = source.global_basis.get_scale()
+				birds.append(bird)
+			raven_visuals[id] = birds
+		var birds: Array = raven_visuals[id]
+		for i in birds.size():
+			var bird: Node3D = birds[i]
+			var target = sim.bodies.get(swarm.targets[i])
+			var focus: Vector3 = target.up if target else unit.up
+			var axis: Vector3 = S.tangent(focus,unit.forward).rotated(focus,clock*3.0+i*TAU/birds.size())
+			var normal := S.point_on_sphere(focus,axis*(4.0 if target else 7.0))
+			bird.global_position = sim.terrain.surface(normal,7.0+sin(clock*7.0+i))
+			if not bird.global_position.is_equal_approx(sim.terrain.surface(focus,4.0)):
+				bird.look_at(sim.terrain.surface(focus,4.0),normal)
+			bird.visible = (model.node as Node3D).visible
+
 func add(code: String,origin: Vector3,p: Vector3,r: float,life: float,tint: Color,id: int) -> void:
 	if live.size()>=80:
 		return
-	if code not in ["chain","bolt","soul","dust","emp","rocket","exec"]:
+	if HistoricalVFX.has_preset(code):
+		anchors.clear()
+	elif code not in ["chain","bolt","soul","dust","emp","rocket","exec"]:
 		pose(code,p)
 	var root := Scene.instantiate() as Node3D
 	parent.add_child(root)
@@ -135,6 +272,17 @@ func add(code: String,origin: Vector3,p: Vector3,r: float,life: float,tint: Colo
 		style = 4
 	elif code == "repair":
 		style = 5
+	elif HistoricalVFX.has_preset(code):
+		style = HistoricalVFX.shader_style(code)
+		mat.set_shader_parameter("emission_scale",1.15)
+	elif code.contains("lightning") or code.contains("thunder") or code.contains("emp_"):
+		style = 4
+	elif code.contains("shield") or code.contains("aegis") or code.contains("banner") or code.contains("rune"):
+		style = 3
+	elif code.contains("smoke") or code.contains("venom") or code.contains("cloak"):
+		style = 2
+	elif code.contains("gale") or code.contains("cyclone") or code.contains("whirlwind") or code.contains("stake"):
+		style = 1
 	mat.set_shader_parameter("style",style)
 	root.get_node("Disk").material_override = mat
 	root.get_node("Disk").visible = code not in ["chain","soul","rocket"]
@@ -197,6 +345,24 @@ func add(code: String,origin: Vector3,p: Vector3,r: float,life: float,tint: Colo
 		pmat.scale_min = .45
 		pmat.scale_max = .9
 		pmat.color = Color(tint,.82)
+	elif HistoricalVFX.has_preset(code):
+		var cue_kind: int = HistoricalVFX.preset_kind(code)
+		var span_r := clampf(r,4.0,52.0)
+		sparks.amount = 52 if cue_kind in [HistoricalVFX.PILLAR,HistoricalVFX.WAVE,HistoricalVFX.VOLLEY] else 40
+		sparks.lifetime = 0.78 if cue_kind in [HistoricalVFX.PILLAR,HistoricalVFX.SHIELD,HistoricalVFX.SIGIL] else 0.58
+		sparks.explosiveness = 0.88 if cue_kind in [HistoricalVFX.CUT,HistoricalVFX.WAVE,HistoricalVFX.ORB,HistoricalVFX.DASH] else 0.55
+		sparks.visibility_aabb = AABB(Vector3(-span_r-12.,-10.,-span_r-12.),Vector3((span_r+12.)*2.,44.,(span_r+12.)*2.))
+		pmat.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_RING
+		pmat.emission_ring_axis = Vector3.UP
+		pmat.emission_ring_radius = maxf(2.2,span_r*0.72)
+		pmat.emission_ring_inner_radius = maxf(0.5,span_r*0.18)
+		pmat.emission_ring_height = 1.4
+		pmat.initial_velocity_min = 4.5
+		pmat.initial_velocity_max = 18.0
+		pmat.gravity = Vector3(0.,2.2 if cue_kind in [HistoricalVFX.SHIELD,HistoricalVFX.SIGIL,HistoricalVFX.PILLAR] else -5.5,0.)
+		pmat.scale_min = 0.55
+		pmat.scale_max = 1.25
+		pmat.color = Color.WHITE.lerp(tint,0.65)
 	sparks.process_material = pmat
 	var barrier: ShaderMaterial
 	if code in ["salvo","aegis"]:
@@ -252,6 +418,86 @@ func _fade_out(e: Dictionary,t: float,span := 0.5) -> void:
 			root.queue_free()
 		live.erase(e))
 	motions.append(tw)
+
+func tri(a: Vector3,b: Vector3,c: Vector3,ca: Color,cb: Color,cc: Color) -> void:
+	var i := _tri_n
+	if i + 3 > TRI_CAP:
+		return
+	_tri_verts[i] = a
+	_tri_verts[i + 1] = b
+	_tri_verts[i + 2] = c
+	_tri_cols[i] = ca
+	_tri_cols[i + 1] = cb
+	_tri_cols[i + 2] = cc
+	_tri_n = i + 3
+
+func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,ca: Color,cb: Color,cc: Color,cd: Color) -> void:
+	var i := _tri_n
+	if i + 6 > TRI_CAP:
+		return
+	_tri_verts[i] = a
+	_tri_verts[i + 1] = b
+	_tri_verts[i + 2] = c
+	_tri_verts[i + 3] = a
+	_tri_verts[i + 4] = c
+	_tri_verts[i + 5] = d
+	_tri_cols[i] = ca
+	_tri_cols[i + 1] = cb
+	_tri_cols[i + 2] = cc
+	_tri_cols[i + 3] = ca
+	_tri_cols[i + 4] = cc
+	_tri_cols[i + 5] = cd
+	_tri_n = i + 6
+
+func beam(a: Vector3,b: Vector3,width: float,core_col: Color,glow_col: Color) -> void:
+	var seg := b - a
+	var len_sq := seg.length_squared()
+	if len_sq < 0.001 or width <= 0.005:
+		return
+	var dir := seg / sqrt(len_sq)
+	var mid := (a + b) * 0.5
+	var side := dir.cross(_cam_pos - mid).normalized()
+	if side.is_zero_approx():
+		side = dir.cross(Vector3.UP).normalized()
+		if side.is_zero_approx():
+			side = Vector3.RIGHT
+	var outer_w := width * 1.95
+	var c_edge := Color(glow_col.r,glow_col.g,glow_col.b,0.0)
+	if width < 0.55:
+		var c_spine := Color(core_col.lerp(glow_col,0.35),core_col.a * 0.78)
+		quad(a - side * outer_w,a,b,b - side * outer_w,c_edge,c_spine,c_spine,c_edge)
+		quad(a,a + side * outer_w,b + side * outer_w,b,c_spine,c_edge,c_edge,c_spine)
+		return
+	var core_w := width * 0.44
+	var c_mid := Color(glow_col.r,glow_col.g,glow_col.b,glow_col.a * 0.42)
+	var c_core := Color(core_col.r,core_col.g,core_col.b,core_col.a * 0.82)
+	quad(a - side * outer_w,a,b,b - side * outer_w,c_edge,c_mid,c_mid,c_edge)
+	quad(a,a + side * outer_w,b + side * outer_w,b,c_mid,c_edge,c_edge,c_mid)
+	quad(a - side * core_w,a + side * core_w,b + side * core_w,b - side * core_w,c_core,c_core,c_core,c_core)
+
+func flare(pos: Vector3,radius: float,core_col: Color,glow_col: Color,rays := 4,spin := 0.0) -> void:
+	if radius <= 0.02:
+		return
+	var rx := _cam_basis.x.rotated(_cam_basis.z,spin)
+	var ry := _cam_basis.y.rotated(_cam_basis.z,spin)
+	var zero := Color(glow_col.r,glow_col.g,glow_col.b,0.0)
+	var halo_c := Color(glow_col.r,glow_col.g,glow_col.b,glow_col.a * 0.38)
+	var spike_c := Color(core_col.r,core_col.g,core_col.b,core_col.a * 0.78)
+	var hr := radius * 0.54
+	var segs := 6 if radius < 2.3 else 8
+	var prev := pos + rx * hr
+	for i in range(1,segs + 1):
+		var ang := i * TAU / float(segs)
+		var cur := pos + (rx * cos(ang) + ry * sin(ang)) * hr
+		tri(pos,prev,cur,halo_c,zero,zero)
+		prev = cur
+	var ray_cnt := mini(rays,4) if radius < 2.0 else rays
+	for i in ray_cnt:
+		var ang := i * PI / float(ray_cnt)
+		var ax := rx * cos(ang) + ry * sin(ang)
+		var perp := (-rx * sin(ang) + ry * cos(ang)) * (radius * 0.12)
+		var spike := ax * (radius * (1.22 if i % 2 == 0 else 0.82))
+		quad(pos - perp,pos + spike,pos + perp,pos - spike,spike_c,zero,spike_c,zero)
 
 func line(a: Vector3,b: Vector3) -> void:
 	lines.surface_set_color(paint)
@@ -325,28 +571,34 @@ func update(speed: float,view,phase: float) -> void:
 			tween.set_speed_scale(speed)
 		else:
 			motions.erase(tween)
-	if live.is_empty() and trails.is_empty() and secondary.active.is_empty() and sim.powers.emp_expiry + 0.15 <= clock and sim.debuff_until + 0.15 <= clock:
-		return
 	clock = maxf(clock,sim.time+phase)
+	_update_ravens()
+	if live.is_empty() and trails.is_empty() and secondary.active.is_empty() and sim.powers.emp_expiry + 0.15 <= clock and sim.debuff_until + 0.15 <= clock:
+		if _lines_dirty:
+			lines.clear_surfaces()
+			tri_mesh.clear_surfaces()
+			_tri_n = 0
+			_lines_dirty = false
+		return
+	_lines_dirty = true
+	_cam_pos = view.camera.global_position
+	_cam_basis = view.camera.global_basis
+	_tri_n = 0
 	lines.clear_surfaces()
+	tri_mesh.clear_surfaces()
 	# Dải đạn luôn hướng về camera, đầu nhỏ dần và nhạt màu theo tuổi.
-	var drawing := false
 	for trail in trails.duplicate():
 		var alpha := (clock-float(trail.at))/.22
 		if alpha>=1.:
 			trails.erase(trail)
 			continue
-		if not drawing:
-			lines.surface_begin(Mesh.PRIMITIVE_TRIANGLES,ink)
-			drawing = true
 		var a: Vector3 = trail.a
 		var b: Vector3 = trail.b
-		var edge := (b-a).cross(view.camera.global_position-a).normalized()*.18*(1.-alpha)
-		for vertex in [a-edge,a+edge,b,b,a+edge,a-edge]:
-			lines.surface_set_color(Color(.3,1.,1.,1.-alpha) if vertex==b else Color(1.,.52,.1,.8-alpha*.8))
-			lines.surface_add_vertex(vertex)
-	if drawing:
-		lines.surface_end()
+		var edge := (b-a).cross(_cam_pos-a).normalized()*.2*(1.-alpha)
+		var tint: Color = trail.tint
+		var ca := Color(tint,1.0-alpha) if tint.a>0.0 else Color(1.,.52,.1,.8-alpha*.8)
+		var cb := Color(tint,1.0-alpha) if tint.a>0.0 else Color(.3,1.,1.,1.-alpha)
+		tri(a-edge,a+edge,b,ca,ca,cb)
 	lines.surface_begin(Mesh.PRIMITIVE_LINES,ink)
 	var c = sim.commander(0)
 	for e in live.duplicate():
@@ -387,6 +639,11 @@ func update(speed: float,view,phase: float) -> void:
 				continue
 			if target:
 				e.p = target.up
+			elif e.get("follow_caster",false):
+				var caster_unit = sim.bodies.get(int(e.get("caster",-1)))
+				if caster_unit and caster_unit.hp > 0:
+					e.p = caster_unit.up
+					e.aim_dir = caster_unit.forward
 			elif c.titan and code in ["siphon","salvo","lock"]:
 				e.p = c.up
 		var p: Vector3 = e.p
@@ -437,6 +694,8 @@ func update(speed: float,view,phase: float) -> void:
 		e.mat.set_shader_parameter("age",t)
 		if code not in ["repair","aegis","emp"] or not e.fading:
 			var s_val := (.32+.68*rise)*fade if code=="repair" else (.28+.72*rise)*fade
+			if e.get("historical",false):
+				s_val *= 0.60
 			e.strength_now = s_val
 			e.mat.set_shader_parameter("strength",s_val)
 		var sparks := root.get_node("Sparks") as GPUParticles3D
@@ -449,9 +708,11 @@ func update(speed: float,view,phase: float) -> void:
 				sparks.restart()
 		paint = e.tint
 		paint.a = fade
+		if e.get("historical",false):
+			_historical_geometry(e,p,x,r,t,fade)
 		if code in ["repair","emp"]:
 			_surface_ring(p,r,.45)
-		elif code not in ["chain","rocket","soul"]:
+		elif not e.get("historical",false) and code not in ["chain","rocket","soul"]:
 			ring(o,x*r,y*r)
 		if (t<.52 or (code=="rail" and t<1.2)) and code in ["ankh","tempest","olympus","rally","mist","drop","rail"]:
 			var side := S.tangent(e.origin,p)
@@ -713,7 +974,7 @@ func update(speed: float,view,phase: float) -> void:
 	if view.distance<=130.:
 		var budget := 40
 		for b in sim.bodies.values():
-			if b.stunned>clock or b.rally>clock or b.emp_until>clock or b.rooted>clock or b.shredded>clock or b.pierced>clock or b.wounded_until>clock:
+			if b.stunned>clock or b.rally>clock or b.emp_until>clock or b.rooted>clock or b.shredded>clock or b.pierced>clock or b.wounded_until>clock or b.missile_wound_until>clock:
 				if not view.camera.is_position_in_frustum(b.center()):
 					continue
 				if budget<=0:
@@ -747,11 +1008,19 @@ func update(speed: float,view,phase: float) -> void:
 						var a0 := seg*PI*.5+clock*2.2
 						var a1 := a0+.92
 						line(ar_o+(bx*cos(a0)+by*sin(a0))*ar_r,ar_o+(bx*cos(a1)+by*sin(a1))*ar_r)
-				if b.wounded_until>clock:
-					var w_rem := clampf(b.wounded_until-clock,0.,1.)
+				var wound_until := maxf(b.wounded_until,b.missile_wound_until)
+				if wound_until>clock:
+					var w_rem := clampf(wound_until-clock,0.,1.)
 					paint = Color("b19aff",.68*w_rem)
 					line(bc+bu*1.8-bx*.7,bc+bu*2.6+bx*.7)
 					line(bc+bu*1.8+bx*.7,bc+bu*2.6-bx*.7)
 	# Một đoạn suy biến giữ mesh hợp lệ ở khung cuối.
 	line(Vector3.ZERO,Vector3.ZERO)
 	lines.surface_end()
+	if _tri_n >= 3:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = _tri_verts.slice(0,_tri_n)
+		arrays[Mesh.ARRAY_COLOR] = _tri_cols.slice(0,_tri_n)
+		tri_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		tri_mesh.surface_set_material(0,ink)
