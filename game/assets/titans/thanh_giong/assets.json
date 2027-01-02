@@ -1,0 +1,104 @@
+{
+  "slug": "thanh_giong",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "thanh_giong",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_thanh_giong",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_thanh_giong",
+          "deploy_thanh_giong",
+          "fold_thanh_giong"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_thanh_giong",
+          "deploy_thanh_giong",
+          "fold_thanh_giong"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_thanh_giong",
+          "deploy_thanh_giong",
+          "fold_thanh_giong"
+        ]
+      },
+      "portrait": "commander.png"
+    },
+    "mounted": {
+      "source": "thanh_giong_mounted",
+      "lod": {
+        "0": "mounted.glb"
+      },
+      "fallback": {
+        "1": "mounted.glb",
+        "2": "mounted.glb"
+      },
+      "animations": {
+        "mounted.glb": []
+      }
+    }
+  },
+  "vfx": {
+    "summon_iron_steed": [
+      "JetPodL",
+      "JetPodR",
+      "IronSteedBoostOrigin"
+    ],
+    "iron_bamboo_sweep": [
+      "BambooSweepOrigin",
+      "BambooSpearTip"
+    ],
+    "iron_hero_ground_slam": [
+      "BambooButtOrigin"
+    ],
+    "iron_steed_plasma_flame_cone": [
+      "IronSteedMouthMuzzle"
+    ],
+    "iron_steed_jet_leap_slam": [
+      "IronSteedBoostOrigin",
+      "IronSteedLandOrigin"
+    ],
+    "sky_plasma_fire_sweep": [
+      "PhuDongFireOrigin",
+      "PhuDongSpireCrown"
+    ]
+  }
+}

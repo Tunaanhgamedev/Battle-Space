@@ -1,0 +1,51 @@
+{
+  "code": "16",
+  "name": "Gilgamesh",
+  "title": "Babylon King Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "gilgamesh_enkidu_chains",
+    "name": "Enkidu Chains",
+    "slot": "titan_top",
+    "targeting": "single_target",
+    "cooldown": 12.0,
+    "range": 100.0,
+    "duration": 2.5,
+    "root_sec": 2.5,
+    "armor_shred": 0.4,
+    "damage": 900,
+    "vfx_preset": "cyan_energy_chains",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng xiềng năng lượng từ tay trái trói chặt 1 mục tiêu lớn trong 2.5s và rút 40% giáp mục tiêu đó."
+  },
+  "titan_skill_2": {
+    "id": "gilgamesh_gate_of_babylon",
+    "name": "Gate of Babylon",
+    "slot": "titan_g",
+    "targeting": "ground_aoe",
+    "cooldown": 19.0,
+    "range": 80.0,
+    "radius": 30.0,
+    "duration": 10.0,
+    "weapons_count": 20,
+    "damage_per_weapon": 100,
+    "vfx_preset": "hex_portal_volley",
+    "vfx_color": "#38E4FF",
+    "description": "6 cổng lục giác sau lưng khai hỏa liên hoàn hàng loạt giáo kiếm plasma xuống vùng phía trước trong 10s."
+  },
+  "commander_skill": {
+    "id": "gilgamesh_babylon_treasury",
+    "name": "Babylon Treasury",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 5.0,
+    "dot_dps": 200,
+    "hq_anim_clip": "fire_gilgamesh",
+    "vfx_preset": "sky_gate_barrage",
+    "vfx_color": "#38E4FF",
+    "description": "Mở mảng cổng không gian lớn trên bầu trời vùng chọn, dội mưa binh khí plasma liên hoàn suốt 5s gây sát thương diện rộng."
+  }
+}

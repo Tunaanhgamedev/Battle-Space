@@ -1,0 +1,124 @@
+{
+  "slug": "cleopatra",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "cleopatra",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_cleopatra",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_cleopatra",
+          "deploy_cleopatra",
+          "fold_cleopatra"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_cleopatra",
+          "deploy_cleopatra",
+          "fold_cleopatra"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_cleopatra",
+          "deploy_cleopatra",
+          "fold_cleopatra"
+        ]
+      },
+      "portrait": "commander.png"
+    },
+    "scarab_drone": {
+      "source": "scarab_drone",
+      "lod": {
+        "0": "scarab_drone.glb",
+        "1": "scarab_drone_lod1.glb",
+        "2": "scarab_drone_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "scarab_drone.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold"
+        ],
+        "scarab_drone_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold"
+        ],
+        "scarab_drone_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold"
+        ]
+      }
+    }
+  },
+  "vfx": {
+    "scarab_companion_orbit": [
+      "ScarabOrbit",
+      "ScarabDrone0Muzzle",
+      "ScarabDrone1Muzzle",
+      "ScarabDrone2Muzzle"
+    ],
+    "cobra_plasma_beam": [
+      "CobraBeamMuzzle"
+    ],
+    "scarab_drones_overdrive": [
+      "ScarabOverdriveOrigin",
+      "ScarabDrone0Muzzle",
+      "ScarabDrone1Muzzle",
+      "ScarabDrone2Muzzle"
+    ],
+    "scarab_swarm_drop": [
+      "NileStrikeOrigin",
+      "HQScarab0Muzzle",
+      "HQScarab1Muzzle",
+      "HQScarab2Muzzle"
+    ]
+  }
+}

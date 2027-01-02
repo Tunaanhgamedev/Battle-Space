@@ -1,0 +1,80 @@
+{
+  "slug": "heracles",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "heracles",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_heracles",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_heracles",
+          "deploy_heracles",
+          "fold_heracles"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_heracles",
+          "deploy_heracles",
+          "fold_heracles"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_heracles",
+          "deploy_heracles",
+          "fold_heracles"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "ground_cone_slam": [
+      "ClubImpactOrigin",
+      "ClubTip"
+    ],
+    "lion_aura_overdrive": [
+      "LeftKnuckleOrigin"
+    ],
+    "seismic_crater_blast": [
+      "SeismicOrigin",
+      "SeismicPodMuzzleL",
+      "SeismicPodMuzzleR"
+    ]
+  }
+}

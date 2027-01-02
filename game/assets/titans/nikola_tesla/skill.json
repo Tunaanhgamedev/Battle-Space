@@ -1,0 +1,52 @@
+{
+  "code": "17",
+  "name": "Nikola Tesla",
+  "title": "Arc Lightning Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "tesla_ball_lightning",
+    "name": "Ball Lightning",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 10.0,
+    "range": 70.0,
+    "orb_radius": 15.0,
+    "dot_dps": 150,
+    "explosion_damage": 1100,
+    "duration": 5.0,
+    "vfx_preset": "plasma_ball_orb",
+    "vfx_color": "#38E4FF",
+    "description": "Ném quả cầu sét plasma bay chậm về phía trước, liên tục giật điện mọi kẻ địch trên đường bay rồi phát nổ sau 5s di chuyển."
+  },
+  "titan_skill_2": {
+    "id": "tesla_wardenclyffe_overload",
+    "name": "Wardenclyffe Overload",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 17.0,
+    "radius": 50.0,
+    "max_targets": 10,
+    "damage": 1200,
+    "emp_fire_rate_debuff": 0.5,
+    "duration": 6.0,
+    "vfx_preset": "chain_arc_lightning",
+    "vfx_color": "#38E4FF",
+    "description": "2 tháp cuộn Tesla sau lưng phóng bão hồ quang nhảy dây chuyền qua tối đa 10 địch, gây nhiễu EMP giảm 50% tốc độ bắn."
+  },
+  "commander_skill": {
+    "id": "tesla_emp_storm_tower",
+    "name": "EMP Storm Tower",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 7.0,
+    "dot_dps": 250,
+    "enemy_production_and_fire_debuff": 0.9,
+    "hq_anim_clip": "fire_nikola_tesla",
+    "vfx_preset": "emp_spire_zone",
+    "vfx_color": "#38E4FF",
+    "description": "Thả cột sét cảm ứng xuống vùng chọn trong 7s, giật sát thương điện và giảm 90% tốc độ sản xuất & bắn của địch."
+  }
+}

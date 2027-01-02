@@ -1,0 +1,81 @@
+{
+  "slug": "ares",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "ares",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_ares",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ares",
+          "deploy_ares",
+          "fold_ares"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ares",
+          "deploy_ares",
+          "fold_ares"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ares",
+          "deploy_ares",
+          "fold_ares"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "shoulder_missile_burst": [
+      "MissilePodLMuzzle",
+      "MissilePodRMuzzle"
+    ],
+    "spiked_shield_dash": [
+      "SpikedShieldCenter",
+      "AxeBladeTip"
+    ],
+    "siege_missile_barrage": [
+      "BloodlustOrigin",
+      "SiegePodMuzzleL",
+      "SiegePodMuzzleR"
+    ]
+  }
+}

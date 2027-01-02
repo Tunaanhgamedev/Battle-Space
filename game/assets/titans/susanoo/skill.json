@@ -1,0 +1,104 @@
+{
+  "code": "04",
+  "name": "Susanoo",
+  "title": "Tempest Samurai Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "susanoo_tempest_slash",
+    "name": "Tempest Slash",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9.0,
+    "range": 50.0,
+    "arc_deg": 110.0,
+    "damage": 1500,
+    "anti_heal_pct": 0.5,
+    "duration": 5.0,
+    "vfx_preset": "crescent_plasma_wave",
+    "vfx_color": "#38E4FF",
+    "description": "Vung đại đao Odachi phóng sóng kiếm khí plasma hình bán nguyệt chém rộng phía trước và cắt hồi máu địch 5s."
+  },
+  "titan_skill_2": {
+    "id": "susanoo_storm_ring_overdrive",
+    "name": "Storm Ring Overdrive",
+    "slot": "titan_g",
+    "targeting": "selectable_ground_aoe",
+    "cooldown": 40.0,
+    "charge": {
+      "orb_count": 8,
+      "charge_duration": 8.0,
+      "charge_mode": "sequential",
+      "require_all_orbs": true,
+      "vfx_preset": "eight_orb_lightning_charge"
+    },
+    "storm_ring": {
+      "targeting": "self_instant",
+      "radius": 50.0,
+      "damage": 500,
+      "knockback_force": 12.0,
+      "slow_pct": 0.4,
+      "duration": 3.0,
+      "vfx_preset": "lightning_ring_360"
+    },
+    "lightning_dash": {
+      "targeting": "player_selected_ground",
+      "range": 300.0,
+      "dash_speed": 100.0,
+      "arrival_vfx": "lightning_impact"
+    },
+    "eightfold_execution": {
+      "targeting": "circular_aoe",
+      "radius": 50.0,
+      "duration": 5.0,
+      "attack_mode": "rapid_random_slashes",
+      "strike_count": 10,
+      "damage_per_strike": 200,
+      "total_damage": 2000,
+      "damage_type": "lightning_physical",
+      "knockback_force": 8.0,
+      "invulnerability": {
+        "enabled": true,
+        "duration": 5.0,
+        "untargetable": true,
+        "immune_to_damage": true,
+        "immune_to_cc": true,
+        "immune_to_interruption": true
+      },
+      "vfx_preset": "eightfold_lightning_execution",
+      "vfx_color": "#38E4FF"
+    },
+    "vfx_preset": "lightning_ring_360",
+    "vfx_color": "#38E4FF",
+    "description": "Tám quả cầu trên vòng lôi điện sau lưng Susanoo lần lượt nạp đầy năng lượng trong 8 giây. Khi hoàn tất, chúng đồng loạt giải phóng bão sét 360 độ gây 500 sát thương, đẩy lùi và làm chậm kẻ địch 40%. Người chơi sau đó được tự do lựa chọn khu vực tấn công. Susanoo lao đến vị trí chỉ định và thực hiện chuỗi chém sấm sét liên hoàn trong 5 giây, gây sát thương cực lớn lên toàn bộ quân địch trong vùng. Trong suốt thời gian chém, Susanoo ở trạng thái bất tử, không thể bị chọn làm mục tiêu, không nhận sát thương, không bị khống chế hoặc gián đoạn."
+  },
+  "commander_skill": {
+    "id": "susanoo_heavenly_severance",
+    "name": "Heavenly Severance",
+    "slot": "commander_top",
+    "targeting": "global_ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 40.0,
+    "sword_strike": {
+      "strike_count": 1,
+      "damage": 1200,
+      "damage_type": "divine_slash",
+      "armor_penetration": 0.4,
+      "knockback_force": 18.0,
+      "enemy_armor_reduction": 0.3,
+      "debuff_duration": 6.0
+    },
+    "shockwave": {
+      "enabled": true,
+      "damage": 500,
+      "radius": 40.0,
+      "damage_type": "wind_blade",
+      "slow_pct": 0.5,
+      "duration": 3.0
+    },
+    "hq_anim_clip": "fire_susanoo",
+    "vfx_preset": "heavenly_sword_severance",
+    "vfx_color": "#38E4FF",
+    "description": "Susanoo triệu hồi thần kiếm và tung ra một nhát Thiên Trảm khổng lồ tại khu vực được chỉ định. Lưỡi kiếm thần thánh xé toạc chiến trường, gây 1200 sát thương và xuyên 40% giáp lên quân địch trong vùng ảnh hưởng. Cú chém tạo ra sóng kiếm thứ cấp gây thêm 500 sát thương, đẩy lùi quân địch và làm chậm 50% trong 3 giây. Mục tiêu trúng nhát chém chính bị giảm 30% giáp trong 6 giây."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "slug": "merlin",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "merlin",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_merlin",
+      "lod": {
+        "0": "commander.glb"
+      },
+      "fallback": {
+        "1": "commander.glb",
+        "2": "commander.glb"
+      },
+      "animations": {
+        "commander.glb": []
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "arcane_orb_burst": [
+      "StaffOrbMuzzle",
+      "StaffAtomCore"
+    ],
+    "rotating_rune_circle": [
+      "RuneFieldOrigin",
+      "BackRuneHalo"
+    ],
+    "astral_rune_cataclysm": [
+      "AstralCataclysmOrigin",
+      "ArcanePodMuzzleL",
+      "ArcanePodMuzzleR"
+    ]
+  }
+}

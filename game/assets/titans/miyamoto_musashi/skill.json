@@ -1,0 +1,50 @@
+{
+  "code": "23",
+  "name": "Miyamoto Musashi",
+  "title": "Dual-Blade Ronin Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "musashi_niten_cross_slash",
+    "name": "Niten Cross-Slash",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 8.0,
+    "range": 30.0,
+    "damage": 2000,
+    "true_damage_ratio": 0.85,
+    "vfx_preset": "x_cross_plasma_slash",
+    "vfx_color": "#38E4FF",
+    "description": "Vung song kiếm Katana & Wakizashi tạo nhát chém chữ X tầm ngắn cực nhanh, gây sát thương chuẩn xuyên qua giáp."
+  },
+  "titan_skill_2": {
+    "id": "musashi_void_stance",
+    "name": "Void Stance",
+    "slot": "titan_g",
+    "targeting": "line_skillshot",
+    "cooldown": 15.0,
+    "guard_duration": 2.0,
+    "frontal_damage_reduction": 0.9,
+    "dash_range": 40.0,
+    "counter_damage": 1500,
+    "vfx_preset": "iaijutsu_void_dash",
+    "vfx_color": "#38E4FF",
+    "description": "Vào thế thủ kiếm 2s chặn 90% sát thương phía trước rồi lướt chém xuyên qua mục tiêu gây sát thương bùng nổ."
+  },
+  "commander_skill": {
+    "id": "musashi_five_rings_cut",
+    "name": "Five Rings Cut",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 30.0,
+    "duration": 2.5,
+    "slashes_count": 10,
+    "damage_per_slash": 135,
+    "armor_shred": 0.5,
+    "hq_anim_clip": "fire_miyamoto_musashi",
+    "vfx_preset": "five_rings_slash_matrix",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng 10 nhát kiếm khí plasma đan xen chớp nhoáng khắp vùng chọn trong 2.5s, gây sát thương lớn và phá giáp địch."
+  }
+}

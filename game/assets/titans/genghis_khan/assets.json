@@ -1,0 +1,49 @@
+{
+  "slug": "genghis_khan",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "genghis_khan",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_genghis_khan",
+      "lod": {
+        "0": "commander.glb"
+      },
+      "fallback": {
+        "1": "commander.glb",
+        "2": "commander.glb"
+      },
+      "animations": {
+        "commander.glb": []
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "triple_plasma_arrows": [
+      "CrossbowMuzzle"
+    ],
+    "sulde_rocket_salvo": [
+      "RocketPodLMuzzle",
+      "RocketPodRMuzzle"
+    ],
+    "wide_rocket_rain": [
+      "HordeRainOrigin",
+      "HordePodMuzzleL",
+      "HordePodMuzzleR"
+    ]
+  }
+}

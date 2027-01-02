@@ -1,0 +1,101 @@
+{
+  "slug": "susanoo",
+  "source": "game/battle/skills/data/group_01_08_myth_pioneers.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "susanoo",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_susanoo",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_susanoo",
+          "deploy_susanoo",
+          "fold_susanoo"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_susanoo",
+          "deploy_susanoo",
+          "fold_susanoo"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_susanoo",
+          "deploy_susanoo",
+          "fold_susanoo"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "lightning_impact": [
+      "SlashOrigin",
+      "OdachiTip"
+    ],
+    "crescent_plasma_wave": [
+      "SlashOrigin",
+      "OdachiTip"
+    ],
+    "lightning_ring_360": [
+      "StormOrbOrigin1",
+      "StormOrbOrigin2",
+      "StormOrbOrigin3",
+      "StormOrbOrigin4",
+      "StormOrbOrigin5",
+      "StormOrbOrigin6",
+      "StormOrbOrigin7",
+      "StormOrbOrigin8"
+    ],
+    "eight_orb_lightning_charge": [
+      "StormOrbOrigin1",
+      "StormOrbOrigin3",
+      "StormOrbOrigin5",
+      "StormOrbOrigin7"
+    ],
+    "eightfold_lightning_execution": [
+      "SlashOrigin",
+      "OdachiTip",
+      "LeftBladeTip"
+    ],
+    "heavenly_sword_severance": [
+      "HeavenlyBladeOrigin",
+      "TempestShrineCrown"
+    ]
+  }
+}

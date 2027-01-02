@@ -38,8 +38,29 @@ var code: String
 var duration: float
 var tint: Color
 var ready_at := 0.0
+var historical: Dictionary = {}
+var animation := ""
 
-func _init(hero: String,titan: bool) -> void:
+func _init(hero: String,titan: bool,data := {},slot := 1) -> void:
+	if not data.is_empty():
+		historical = data
+		title = data.name
+		code = data.id
+		cooldown = float(data.cooldown)
+		reach = float(data.get("range",data.get("dash_range",0))) if str(data.get("range","")) != "global" else 0.0
+		radius = float(data.get("radius",data.get("orb_radius",0)))
+		duration = float(data.get("duration",0))
+		tint = Color(data.vfx_color)
+		level = 5 if titan else 3
+		titan_only = titan
+		mode = Mode.INSTANT if data.targeting == "self_instant" else Mode.POINT
+		if data.has("charge") and data.has("lightning_dash"):
+			mode = Mode.INSTANT
+			reach = float(data.lightning_dash.range)
+			if data.has("eightfold_execution"):
+				radius = float(data.eightfold_execution.get("radius",radius))
+		animation = "skill_%d" % slot if titan else String(data.get("hq_anim_clip",""))
+		return
 	var row: Array = (titan_skills if titan else commander_skills)[hero]
 	title = row[0]
 	code = row[1]
@@ -58,4 +79,6 @@ func unlocked(cmd) -> bool:
 func cast(sim,cmd,point: Vector3) -> String:
 	if not sim.is_player_controlled(cmd) or not unlocked(cmd) or sim.time < ready_at:
 		return "Kỹ năng chưa sẵn sàng."
+	if not historical.is_empty():
+		return sim.historical_effects.cast(sim,cmd,historical,point)
 	return sim.powers.start(sim,cmd,self,point if mode == Mode.POINT else cmd.up)

@@ -1,0 +1,79 @@
+{
+  "slug": "king_arthur",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "king_arthur",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_king_arthur",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_king_arthur",
+          "deploy_king_arthur",
+          "fold_king_arthur"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_king_arthur",
+          "deploy_king_arthur",
+          "fold_king_arthur"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_king_arthur",
+          "deploy_king_arthur",
+          "fold_king_arthur"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "excalibur_ground_wave": [
+      "ExcaliburBeamOrigin",
+      "ExcaliburTip"
+    ],
+    "round_table_barrier": [
+      "AegisBarrierOrigin"
+    ],
+    "orbital_excalibur_drop": [
+      "CamelotJudgmentOrigin",
+      "ExcaliburSpire"
+    ]
+  }
+}

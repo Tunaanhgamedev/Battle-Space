@@ -1,0 +1,532 @@
+{
+  "group_id": "group_01_08_myth_pioneers",
+  "group_name": "Nhóm 01 - 08: Thần Thoại & Vĩ Nhân Khởi Đầu",
+  "schema_version": "1.0",
+  "notes": "Chỉnh trực tiếp cooldown, damage, radius, duration, range hoặc targeting rồi lưu lại. Godot tự nạp qua titan_skill_config.gd.",
+  "titans": {
+  "ra": {
+    "code": "01",
+    "name": "Ra",
+    "title": "Solar Falcon Titan",
+    "has_mount_form": false,
+    "titan_skill_1": {
+      "id": "ra_solar_flare",
+      "name": "Solar Flare",
+      "slot": "titan_top",
+      "targeting": "circular_aoe",
+      "cooldown": 15.0,
+      "range": 300,
+      "radius": 50,
+      "damage": 650,
+      "dot_dps": 100,
+      "duration": 5.0,
+      "armor_penetration": 0.3,
+      "debuff": {
+        "type": "armor_reduction",
+        "value": 0.5,
+        "duration": 5.0
+      },
+      "vfx_preset": "solar_burst",
+      "vfx_color": "#FFB72B",
+      "description": "Ra giải phóng năng lượng Mặt Trời từ Trượng Thần, tạo ra một vụ bùng nổ plasma hình cầu lan rộng trên chiến trường. Kẻ địch trong bán kính 50 mét chịu 650 sát thương ban đầu và 100 sát thương mỗi giây trong 5 giây. Đòn đánh xuyên 30% giáp và làm suy yếu giáp mục tiêu thêm 50% trong 5 giây."
+    },
+      "titan_skill_2": {
+        "id": "ra_corona_halo",
+        "name": "Corona Halo",
+        "slot": "titan_g",
+        "targeting": "self_instant",
+        "cooldown": 20.0,
+        "radius": 75.0,
+        "duration": 5.0,
+        "beams_count": 6,
+        "damage_per_beam": 160,
+        "dot_dps": 200,
+        "enemy_accuracy_debuff": 0.25,
+        "vfx_preset": "halo_barrage",
+        "vfx_color": "#38E4FF",
+        "description": "Vòng hào quang sau lưng bùng sáng 5s, bắn liên hoàn 6 tia quang năng vào địch xung quanh và giảm độ hồi phục hp, gây sát thương diện rộng và thiêu cháy các mục tiêu bị dính chiêu 5s."
+      },
+      "commander_skill": {
+        "id": "ra_sun_disk_orbital",
+        "name": "Sun Disk Orbital",
+        "slot": "commander_top",
+        "targeting": "ground_aoe",
+        "cooldown": 30.0,
+        "range": "global",
+        "radius": 50.0,
+        "duration": 7.0,
+        "dot_dps": 300,
+        "armor_shred": 0.8,
+        "hq_anim_clip": "fire_ra",
+        "vfx_preset": "orbital_pillar",
+        "vfx_color": "#38E4FF",
+        "description": "Chiếu cột quang năng Mặt Trời xuống vùng chọn trong 7s, gây sát thương liên tục và giảm 80% giáp địch."
+      }
+    },
+    "odin": {
+      "code": "02",
+      "name": "Odin",
+      "title": "Allfather Tactical Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "odin_gungnir_piercer",
+        "name": "Gungnir Piercer",
+        "slot": "titan_top",
+        "targeting": "single_target",
+        "cooldown": 10.0,
+        "range": 200.0,
+        "damage": 1000,
+        "armor_penetration": 0.9,
+        "never_miss": true,
+        "vfx_preset": "homing_lance",
+        "vfx_color": "#38E4FF",
+        "description": "Phóng mũi giáo năng lượng Gungnir khóa mục tiêu không bao giờ trượt, xuyên giáp cực mạnh."
+      },
+      "titan_skill_2": {
+        "id": "odin_twin_raven_swarm",
+        "name": "Twin Raven Swarm",
+        "slot": "titan_g",
+        "targeting": "self_instant",
+        "cooldown": 18.0,
+        "radius": 70.0,
+        "duration": 6.0,
+        "raven_count": 9,
+        "raven_dps": 200,
+        "mark_damage_amp": 0.35,
+        "vfx_preset": "drone_ravens",
+        "vfx_color": "#2E64B5",
+        "description": "Thả 9 quạ cơ khí bay quanh chiến trường 6s, tự động bắn laser và đánh dấu địch chịu thêm +35% sát thương."
+      },
+  "commander_skill": {
+    "id": "odin_allfathers_wrath",
+    "name": "Allfather's Wrath",
+    "slot": "commander_top",
+    "targeting": "global_ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 100.0,
+    "damage_per_strike": 550,
+    "strike_count": 5,
+    "strike_interval": 1,
+    "total_damage": 2750,
+    "stun_duration": 2,
+    "duration": 5.0,	
+    "armor_penetration": 0.45,
+    "hq_anim_clip": "odin_gungnir_wrath",
+    "vfx_preset": "divine_thunderstorm",
+    "vfx_color": "#38E4FF",
+    "description": "Odin giơ Gungnir triệu hồi cơn bão thần thánh từ bầu trời. Ba đợt sấm sét liên tiếp giáng xuống khu vực được chỉ định trong bán kính 100 mét, mỗi đợt gây 550 sát thương lên quân địch. Đợt sét cuối cùng gây choáng mục tiêu trong 2 giây. Toàn bộ đòn đánh xuyên 45% giáp."
+  }
+    },
+    "athena": {
+      "code": "03",
+      "name": "Athena",
+      "title": "Aegis Goddess Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "athena_aegis_counter",
+        "name": "Aegis Counter",
+        "slot": "titan_top",
+        "targeting": "self_instant",
+        "cooldown": 11.0,
+        "duration": 5,
+        "damage_reduction": 0.75,
+        "turret_shots": 6,
+        "damage_per_shot": 200,
+        "range": 75.0,
+        "vfx_preset": "aegis_shield_turrets",
+        "vfx_color": "#38E4FF",
+        "description": "Giơ khiên Aegis 5s giảm 75% sát thương nhận vào, đồng thời 2 pháo vai tự động khóa bắn địch gần nhất."
+      },
+      "titan_skill_2": {
+        "id": "athena_phalanx_spear_nova",
+        "name": "Phalanx Spear Nova",
+        "slot": "titan_g",
+        "targeting": "self_instant",
+        "cooldown": 17.0,
+        "radius": 70.0,
+        "duration": 10.0,
+        "damage": 1000,
+        "ally_shield_hp": 2000,
+        "vfx_preset": "hex_shield_nova",
+        "vfx_color": "#38E4FF",
+        "description": "Phóng sóng năng lượng từ giáo kết hợp phát xung bảo hộ, tạo giáp ảo cho đồng minh quanh Athena trong 10s."
+      },
+  "commander_skill": {
+    "id": "athena_aegis_sanctuary",
+    "name": "Aegis Sanctuary",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 5.0,
+    "ally_damage_reduction": 0.7,
+
+    "shield_break_explosion": {
+      "enabled": true,
+      "trigger": "shield_depleted",
+      "radius_multiplier": 1.5,
+      "explosion_radius": 75.0,
+      "damage": 1000,
+      "armor_penetration": 0.3,
+      "damage_type": "divine_energy",
+      "vfx_preset": "aegis_divine_explosion",
+      "vfx_color": "#38E4FF",
+      "description": "Khi lượng khiên Aegis bị phá hủy hoàn toàn, năng lượng thần thánh tích tụ bên trong phát nổ, gây 1000 sát thương lên toàn bộ kẻ địch trong bán kính 75 mét và xuyên 30% giáp."
+    },
+
+    "hq_anim_clip": "fire_athena",
+    "vfx_preset": "hex_dome_sanctuary",
+    "vfx_color": "#38E4FF",
+
+    "description": "Athena dựng vòm bảo hộ hình lục giác tại vùng chọn trong 5 giây, giảm 70% sát thương nhận vào cho đồng minh và công trình bên trong. Khi lượng khiên cạn kiệt, vòm Aegis phát nổ, giải phóng năng lượng thần thánh gây sát thương diện rộng lên quân địch trong bán kính gấp 1.5 lần vùng bảo hộ."
+  }
+    },
+    "susanoo": {
+      "code": "04",
+      "name": "Susanoo",
+      "title": "Tempest Samurai Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "susanoo_tempest_slash",
+        "name": "Tempest Slash",
+        "slot": "titan_top",
+        "targeting": "line_skillshot",
+        "cooldown": 9.0,
+        "range": 50.0,
+        "arc_deg": 110.0,
+        "damage": 1500,
+        "anti_heal_pct": 0.5,
+        "duration": 5.0,
+        "vfx_preset": "crescent_plasma_wave",
+        "vfx_color": "#38E4FF",
+        "description": "Vung đại đao Odachi phóng sóng kiếm khí plasma hình bán nguyệt chém rộng phía trước và cắt hồi máu địch 5s."
+      },
+  "titan_skill_2": {
+    "id": "susanoo_storm_ring_overdrive",
+    "name": "Storm Ring Overdrive",
+    "slot": "titan_g",
+    "targeting": "selectable_ground_aoe",
+    "cooldown": 40.0,
+
+    "charge": {
+      "orb_count": 8,
+      "charge_duration": 8.0,
+      "charge_mode": "sequential",
+      "require_all_orbs": true,
+      "vfx_preset": "eight_orb_lightning_charge"
+    },
+
+    "storm_ring": {
+      "targeting": "self_instant",
+      "radius": 50.0,
+      "damage": 500,
+      "knockback_force": 12.0,
+      "slow_pct": 0.4,
+      "duration": 3.0,
+      "vfx_preset": "lightning_ring_360"
+    },
+
+    "lightning_dash": {
+      "targeting": "player_selected_ground",
+      "range": 300.0,
+      "dash_speed": 100.0,
+      "arrival_vfx": "lightning_impact"
+    },
+
+    "eightfold_execution": {
+      "targeting": "circular_aoe",
+      "radius": 50.0,
+      "duration": 5.0,
+      "attack_mode": "rapid_random_slashes",
+      "strike_count": 10,
+      "damage_per_strike": 200,
+      "total_damage": 2000,
+      "damage_type": "lightning_physical",
+      "knockback_force": 8.0,
+
+      "invulnerability": {
+        "enabled": true,
+        "duration": 5.0,
+        "untargetable": true,
+        "immune_to_damage": true,
+        "immune_to_cc": true,
+        "immune_to_interruption": true
+      },
+
+      "vfx_preset": "eightfold_lightning_execution",
+      "vfx_color": "#38E4FF"
+    },
+
+    "vfx_preset": "lightning_ring_360",
+    "vfx_color": "#38E4FF",
+
+    "description": "Tám quả cầu trên vòng lôi điện sau lưng Susanoo lần lượt nạp đầy năng lượng trong 8 giây. Khi hoàn tất, chúng đồng loạt giải phóng bão sét 360 độ gây 500 sát thương, đẩy lùi và làm chậm kẻ địch 40%. Người chơi sau đó được tự do lựa chọn khu vực tấn công. Susanoo lao đến vị trí chỉ định và thực hiện chuỗi chém sấm sét liên hoàn trong 5 giây, gây sát thương cực lớn lên toàn bộ quân địch trong vùng. Trong suốt thời gian chém, Susanoo ở trạng thái bất tử, không thể bị chọn làm mục tiêu, không nhận sát thương, không bị khống chế hoặc gián đoạn."
+  },
+  "commander_skill": {
+    "id": "susanoo_heavenly_severance",
+    "name": "Heavenly Severance",
+    "slot": "commander_top",
+    "targeting": "global_ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 40.0,
+
+    "sword_strike": {
+      "strike_count": 1,
+      "damage": 1200,
+      "damage_type": "divine_slash",
+      "armor_penetration": 0.4,
+      "knockback_force": 18.0,
+      "enemy_armor_reduction": 0.3,
+      "debuff_duration": 6.0
+    },
+
+    "shockwave": {
+      "enabled": true,
+      "damage": 500,
+      "radius": 40.0,
+      "damage_type": "wind_blade",
+      "slow_pct": 0.5,
+      "duration": 3.0
+    },
+
+    "hq_anim_clip": "fire_susanoo",
+    "vfx_preset": "heavenly_sword_severance",
+    "vfx_color": "#38E4FF",
+
+    "description": "Susanoo triệu hồi thần kiếm và tung ra một nhát Thiên Trảm khổng lồ tại khu vực được chỉ định. Lưỡi kiếm thần thánh xé toạc chiến trường, gây 1200 sát thương và xuyên 40% giáp lên quân địch trong vùng ảnh hưởng. Cú chém tạo ra sóng kiếm thứ cấp gây thêm 500 sát thương, đẩy lùi quân địch và làm chậm 50% trong 3 giây. Mục tiêu trúng nhát chém chính bị giảm 30% giáp trong 6 giây."
+  }
+    },
+    "napoleon": {
+      "code": "05",
+      "name": "Napoleon",
+      "title": "Imperial Artillery Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "napoleon_imperial_volley",
+        "name": "Imperial Volley",
+        "slot": "titan_top",
+        "targeting": "ground_aoe",
+        "cooldown": 10.0,
+        "range": 80.0,
+        "radius": 30.0,
+        "damage": 1600,
+        "armor_shred": 0.2,
+        "duration": 6.0,
+        "vfx_preset": "twin_artillery_blast",
+        "vfx_color": "#38E4FF",
+        "description": "Khai hỏa đồng loạt 2 đại bác công thành gắn vai xuống vị trí trước mặt, gây nổ AOE và phá 20% giáp."
+      },
+      "titan_skill_2": {
+        "id": "napoleon_artillery_barrage_mode",
+        "name": "Artillery Barrage Mode",
+        "slot": "titan_g",
+        "targeting": "self_instant",
+        "cooldown": 20.0,
+        "duration": 10.0,
+        "self_root": true,
+        "range_buff": 0.5,
+        "fire_rate_buff": 0.8,
+        "fire_damage_buff": 0.5,
+        "vfx_preset": "siege_anchor_holo",
+        "vfx_color": "#2E64B5",
+        "description": "Bật lưới định vị cổ tay 10s, đứng cố định tăng +50% tầm bắn, +80% tốc độ nã pháo cho 2 đại bác vai và tăng 50% dame của 2 pháo đại bác."
+      },
+      "commander_skill": {
+        "id": "napoleon_grand_battery",
+        "name": "Grand Battery",
+        "slot": "commander_top",
+        "targeting": "ground_aoe",
+        "cooldown": 30.0,
+        "range": "global",
+        "radius": 50.0,
+        "shells_count": 6,
+        "damage_per_shell": 300,
+        "shells_damage_buff": 0.5,
+        "building_damage_mult": 1.4,
+        "hq_anim_clip": "fire_napoleon",
+        "vfx_preset": "artillery_rain",
+        "vfx_color": "#38E4FF",
+        "description": "Gọi đợt pháo kích 6 quả đạn công thành dội liên tiếp xuống vùng chọn, gây sát thương cực lớn lên công trình và xe nặng, tăng 50% dame khi quân địch là titan."
+      }
+    },
+    "joan_of_arc": {
+      "code": "06",
+      "name": "Joan of Arc",
+      "title": "Orleans Paladin Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "joan_paladin_cleave",
+        "name": "Paladin Cleave",
+        "slot": "titan_top",
+        "targeting": "line_skillshot",
+        "cooldown": 9.0,
+        "range": 40.0,
+        "arc_deg": 100.0,
+        "damage": 1000,
+        "true_damage_ratio": 0.4,
+        "self_shield_restore": 500,
+        "vfx_preset": "paladin_arc_slash",
+        "vfx_color": "#38E4FF",
+        "description": "Chém trọng kiếm plasma theo hình quạt gây sát thương chuẩn nhẹ và hồi một phần giáp cho bản thân."
+      },
+      "titan_skill_2": {
+        "id": "joan_banner_of_orleans",
+        "name": "Banner of Orleans",
+        "slot": "titan_g",
+        "targeting": "self_instant",
+        "cooldown": 12.0,
+        "radius": 50.0,
+        "duration": 6.0,
+        "ally_damage_buff": 0.35,
+        "ally_armor_buff": 0.5,
+        "stun_immune": true,
+        "vfx_preset": "holo_banner_aura",
+        "vfx_color": "#38E4FF",
+        "description": "Cắm đại kỳ hologram xuống đất trong 6s, đồng minh xung quanh tăng +35% sát thương, +50% giáp và miễn nhiễm choáng."
+      },
+      "commander_skill": {
+        "id": "joan_rallying_standard",
+        "name": "Rallying Standard",
+        "slot": "commander_top",
+        "targeting": "ground_aoe",
+        "cooldown": 30.0,
+        "range": "global",
+        "radius": 100,
+        "duration": 7.0,
+        "ally_heal_per_sec": 175,
+        "ally_speed_buff": 0.25,
+        "ally_shootspeed_buff": 0.5,
+        "hq_anim_clip": "fire_joan_of_arc",
+        "vfx_preset": "banner_drop_zone",
+        "vfx_color": "#38E4FF",
+        "description": "Thả đại kỳ năng lượng xuống vùng giao tranh trong 7s, hồi máu theo giây, tăng +25% tốc độ chạy cho quân ta và +50% tốc bắn của quân ta."
+      }
+    },
+    "da_vinci": {
+      "code": "07",
+      "name": "Da Vinci",
+      "title": "Renaissance Inventor Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "davinci_clockwork_gatling",
+        "name": "Clockwork Gatling",
+        "slot": "titan_top",
+        "targeting": "line_skillshot",
+        "cooldown": 9,
+        "range": 70.0,
+        "duration": 2.0,
+        "bullets_count": 20,
+        "damage_per_bullet": 100,
+        "vfx_preset": "rotary_plasma_stream",
+        "vfx_color": "#38E4FF",
+        "description": "Xả loạt đạn plasma liên thanh từ pháo xoay bánh răng tay phải, chuyên quét bộ binh và drone áp sát."
+      },
+      "titan_skill_2": {
+        "id": "davinci_ornithopter_glide",
+        "name": "Ornithopter Glide",
+        "slot": "titan_g",
+        "targeting": "ground_aoe",
+        "cooldown": 15.0,
+        "range": 100.0,
+        "mines_dropped": 3,
+        "mine_damage": 500,
+        "mine_radius": 20.0,
+        "vfx_preset": "wing_glide_mines",
+        "vfx_color": "#38E4FF",
+        "description": "Xòe đôi cánh năng lượng bay lướt nhanh qua địa hình tới vị trí mới, đồng thời thả 3 mìn quang học dọc đường bay."
+      },
+  "commander_skill": {
+    "id": "davinci_vitruvian_repair_dome",
+    "name": "Vitruvian Repair Dome",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 6.0,
+
+    "ally_repair": {
+      "enabled": true,
+      "heal_per_sec": 200,
+      "affects_vehicles": true,
+      "affects_mechs": true,
+      "affects_buildings": true
+    },
+
+    "enemy_defense_system": {
+      "enabled": true,
+      "trigger": "enemy_enter_zone",
+      "damage_per_sec": 150,
+      "damage_type": "energy_pulse",
+      "stun_duration": 6.0,
+      "stun_effect": true,
+      "prevent_movement": true,
+      "prevent_attack": true,
+      "affects_vehicles": true,
+      "affects_mechs": true,
+      "affects_infantry": true,
+      "affects_buildings": false
+    },
+
+    "hq_anim_clip": "fire_da_vinci",
+    "vfx_preset": "vitruvian_repair_sphere",
+    "vfx_color": "#38E4FF",
+
+    "description": "Da Vinci triển khai khối cầu hologram Vitruvian xuống vùng chiến trường được chỉ định trong 6 giây. Hệ thống drone kỹ thuật liên tục sửa chữa 200 HP mỗi giây cho xe tăng, Mecha và công trình đồng minh. Khi quân địch tiến vào bán kính 50 mét, hệ thống tự động khóa mục tiêu, gây 150 sát thương mỗi giây và kích hoạt trường năng lượng làm choáng, khiến kẻ địch không thể di chuyển hoặc tấn công trong 6 giây."
+  }
+    },
+    "artemis": {
+      "code": "08",
+      "name": "Artemis",
+      "title": "Lunar Huntress Titan",
+      "has_mount_form": false,
+      "titan_skill_1": {
+        "id": "artemis_lunar_snipe",
+        "name": "Lunar Snipe",
+        "slot": "titan_top",
+        "targeting": "single_target",
+        "cooldown": 9.5,
+        "range": 120.0,
+        "damage": 1000,
+        "crit_multiplier": 1.35,
+        "vfx_preset": "lunar_rail_arrow",
+        "vfx_color": "#38E4FF",
+        "description": "Kéo căng đại cung bắn mũi tên railgun tầm siêu xa, gây sát thương chí mạng lên mục tiêu đơn lẻ."
+      },
+      "titan_skill_2": {
+        "id": "artemis_moonlight_rain",
+        "name": "Moonlight Rain",
+        "slot": "titan_g",
+        "targeting": "ground_aoe",
+        "cooldown": 16.0,
+        "range": 200.0,
+        "radius": 50.0,
+        "duration": 5.0,
+        "damage": 1200,
+        "slow_pct": 0.45,
+        "vfx_preset": "arrow_rain_cyan",
+        "vfx_color": "#38E4FF",
+        "description": "Bắn loạt tên năng lượng lên cao rồi dội mưa tên xuống vùng trước mặt, gây sát thương diện rộng và làm chậm 45% trong 5s."
+      },
+      "commander_skill": {
+        "id": "artemis_silver_volley",
+        "name": "Silver Volley",
+        "slot": "commander_top",
+        "targeting": "ground_aoe",
+        "cooldown": 25.0,
+        "range": "global",
+        "radius": 50.0,
+        "duration": 6.0,
+        "dot_dps": 180,
+        "air_bonus_mult": 1.35,
+        "hq_anim_clip": "fire_artemis",
+        "vfx_preset": "lunar_sky_volley",
+        "vfx_color": "#38E4FF",
+        "description": "Dội cơn mưa tên plasma xanh cyan xuống vùng chọn trong 6s, gây sát thương liên tục cực mạnh lên bộ binh và đơn vị bay."
+      }
+    }
+  }
+}

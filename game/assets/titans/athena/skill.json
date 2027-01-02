@@ -1,0 +1,62 @@
+{
+  "code": "03",
+  "name": "Athena",
+  "title": "Aegis Goddess Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "athena_aegis_counter",
+    "name": "Aegis Counter",
+    "slot": "titan_top",
+    "targeting": "self_instant",
+    "cooldown": 11.0,
+    "duration": 5,
+    "damage_reduction": 0.75,
+    "turret_shots": 6,
+    "damage_per_shot": 200,
+    "range": 75.0,
+    "vfx_preset": "aegis_shield_turrets",
+    "vfx_color": "#38E4FF",
+    "description": "Giơ khiên Aegis 5s giảm 75% sát thương nhận vào, đồng thời 2 pháo vai tự động khóa bắn địch gần nhất."
+  },
+  "titan_skill_2": {
+    "id": "athena_phalanx_spear_nova",
+    "name": "Phalanx Spear Nova",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 17.0,
+    "radius": 70.0,
+    "duration": 10.0,
+    "damage": 1000,
+    "ally_shield_hp": 2000,
+    "vfx_preset": "hex_shield_nova",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng sóng năng lượng từ giáo kết hợp phát xung bảo hộ, tạo giáp ảo cho đồng minh quanh Athena trong 10s."
+  },
+  "commander_skill": {
+    "id": "athena_aegis_sanctuary",
+    "name": "Aegis Sanctuary",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 5.0,
+    "ally_damage_reduction": 0.7,
+    "shield_break_explosion": {
+      "enabled": true,
+      "trigger": "shield_depleted",
+      "radius_multiplier": 1.5,
+      "explosion_radius": 75.0,
+      "damage": 1000,
+      "armor_penetration": 0.3,
+      "damage_type": "divine_energy",
+      "vfx_preset": "aegis_divine_explosion",
+      "vfx_color": "#38E4FF",
+      "description": "Khi lượng khiên Aegis bị phá hủy hoàn toàn, năng lượng thần thánh tích tụ bên trong phát nổ, gây 1000 sát thương lên toàn bộ kẻ địch trong bán kính 75 mét và xuyên 30% giáp."
+    },
+    "hq_anim_clip": "fire_athena",
+    "vfx_preset": "hex_dome_sanctuary",
+    "vfx_color": "#38E4FF",
+    "description": "Athena dựng vòm bảo hộ hình lục giác tại vùng chọn trong 5 giây, giảm 70% sát thương nhận vào cho đồng minh và công trình bên trong. Khi lượng khiên cạn kiệt, vòm Aegis phát nổ, giải phóng năng lượng thần thánh gây sát thương diện rộng lên quân địch trong bán kính gấp 1.5 lần vùng bảo hộ."
+  }
+}

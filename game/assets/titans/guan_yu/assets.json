@@ -1,0 +1,103 @@
+{
+  "slug": "guan_yu",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "guan_yu",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_guan_yu",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_guan_yu",
+          "deploy_guan_yu",
+          "fold_guan_yu"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_guan_yu",
+          "deploy_guan_yu",
+          "fold_guan_yu"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_guan_yu",
+          "deploy_guan_yu",
+          "fold_guan_yu"
+        ]
+      },
+      "portrait": "commander.png"
+    },
+    "mounted": {
+      "source": "guan_yu_mounted",
+      "lod": {
+        "0": "mounted.glb"
+      },
+      "fallback": {
+        "1": "mounted.glb",
+        "2": "mounted.glb"
+      },
+      "animations": {
+        "mounted.glb": []
+      }
+    }
+  },
+  "vfx": {
+    "red_hare_transformation": [
+      "RedHareBoostOrigin",
+      "GlaiveArcOrigin"
+    ],
+    "dragon_glaive_arc": [
+      "GlaiveArcOrigin",
+      "GlaiveTip"
+    ],
+    "dragon_aura_slam": [
+      "GlaiveButtOrigin"
+    ],
+    "red_hare_cavalry_dash": [
+      "RedHareBoostOrigin",
+      "GlaiveArcOrigin"
+    ],
+    "red_hare_stomp_whirlwind": [
+      "RedHareStompOrigin"
+    ],
+    "giant_dragon_slash_drop": [
+      "WarSaintDropOrigin",
+      "WarSaintGlaiveCrown"
+    ]
+  }
+}

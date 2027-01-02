@@ -1,0 +1,53 @@
+{
+  "code": "12",
+  "name": "Alexander",
+  "title": "Macedonian Conqueror Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "alex_sarissa_thrust",
+    "name": "Sarissa Thrust",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9.0,
+    "range": 50.0,
+    "width": 10.0,
+    "damage": 1000,
+    "knockback_force": 12.0,
+    "vfx_preset": "sarissa_shock_lance",
+    "vfx_color": "#38E4FF",
+    "description": "Đâm giáo dài Sarissa phóng luồng xung kích xuyên thẳng nhiều mục tiêu và đẩy lùi hàng đầu của địch."
+  },
+  "titan_skill_2": {
+    "id": "alex_macedonian_phalanx",
+    "name": "Macedonian Phalanx",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 17.0,
+    "duration": 5.0,
+    "frontal_damage_reduction": 0.7,
+    "rail_turret_dps": 200,
+    "vfx_preset": "vergina_shield_rail",
+    "vfx_color": "#38E4FF",
+    "description": "Kích hoạt lõi khiên Mặt Trời Vergina + 2 pháo vai trong 5s, vừa chặn 70% sát thương phía trước vừa xả pháo liên tục."
+  },
+  "commander_skill": {
+    "id": "alex_conquerors_march",
+    "name": "Divine Conquest",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 40.0,
+    "duration": 7.0,
+    "impact_damage": 450.0,
+    "pulse_damage": 100.0,
+    "damage_interval": 1.0,
+    "enemy_slow": 0.4,
+    "slow_duration": 3.0,
+    "enemy_armor_reduction": 0.4,
+    "hq_anim_clip": "fire_alexander",
+    "vfx_preset": "divine_conquest",
+    "vfx_color": "#FFD34E",
+    "description": "Triệu hồi Thiên Thương giáng xuống chiến trường, gây 450 sát thương khi va chạm. Vụ nổ tạo ra vùng thần phạt bán kính 40m trong 7 giây, gây thêm 100 sát thương mỗi giây, giảm 40% tốc độ di chuyển và giảm 40% giáp quân địch."
+  }
+}

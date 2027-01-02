@@ -1,0 +1,51 @@
+{
+  "code": "19",
+  "name": "Spartacus",
+  "title": "Arena Gladiator Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "spartacus_twin_gladius_flurry",
+    "name": "Twin Gladius Flurry",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 8.0,
+    "range": 30.0,
+    "hits": 8,
+    "damage_per_hit": 120,
+    "kill_cooldown_refund": 4.0,
+    "vfx_preset": "twin_blade_flurry",
+    "vfx_color": "#38E4FF",
+    "description": "Chém liên hoàn cực nhanh bằng song kiếm Gladius, gây sát thương lớn và giảm 4s hồi chiêu nếu hạ gục mục tiêu."
+  },
+  "titan_skill_2": {
+    "id": "spartacus_unchained_fury",
+    "name": "Unchained Fury",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 15.0,
+    "duration": 5.0,
+    "cleanse_cc": true,
+    "speed_buff": 0.5,
+    "attack_speed_buff": 1.0,
+    "vfx_preset": "broken_chain_burst",
+    "vfx_color": "#38E4FF",
+    "description": "Xích năng lượng ở cổ tay bùng nổ giải trừ mọi khống chế và sát thương nhận vào, tăng +50% tốc độ chạy và +100% tốc độ đánh trong 5s."
+  },
+  "commander_skill": {
+    "id": "spartacus_arena_spear_barrage",
+    "name": "Gladiator's Wrath",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 40.0,
+    "damage": 1200,
+    "armor_shred": 0.4,
+    "stun_sec": 2.0,
+    "duration": 7.0,
+    "hq_anim_clip": "fire_spartacus",
+    "vfx_preset": "arena_spear_barrage",
+    "vfx_color": "#38E4FF",
+    "description": "Dội loạt giáo năng lượng đấu sĩ xuống vùng chọn, gây 1200 sát thương diện rộng, làm choáng 2s và phá 40% giáp kẻ địch trong 7s."
+  }
+}

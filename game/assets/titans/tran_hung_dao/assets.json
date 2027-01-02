@@ -1,0 +1,48 @@
+{
+  "slug": "tran_hung_dao",
+  "source": "game/battle/skills/data/group_09_16_generals_epics.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "tran_hung_dao",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_tran_hung_dao",
+      "lod": {
+        "0": "commander.glb"
+      },
+      "fallback": {
+        "1": "commander.glb",
+        "2": "commander.glb"
+      },
+      "animations": {
+        "commander.glb": []
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "energy_stakes_trap": [
+      "TacticalGridOrigin",
+      "SwordTip"
+    ],
+    "twin_holo_flags_aura": [
+      "TwinFlagsAuraOrigin"
+    ],
+    "bach_dang_stake_field": [
+      "BachDangOrigin",
+      "BachDangSwordSpire"
+    ]
+  }
+}

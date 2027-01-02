@@ -1,0 +1,59 @@
+{
+  "code": "01",
+  "name": "Ra",
+  "title": "Solar Falcon Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "ra_solar_flare",
+    "name": "Solar Flare",
+    "slot": "titan_top",
+    "targeting": "circular_aoe",
+    "cooldown": 15.0,
+    "range": 300,
+    "radius": 50,
+    "damage": 650,
+    "dot_dps": 100,
+    "duration": 5.0,
+    "armor_penetration": 0.3,
+    "debuff": {
+      "type": "armor_reduction",
+      "value": 0.5,
+      "duration": 5.0
+    },
+    "vfx_preset": "solar_burst",
+    "vfx_color": "#FFB72B",
+    "description": "Ra giải phóng năng lượng Mặt Trời từ Trượng Thần, tạo ra một vụ bùng nổ plasma hình cầu lan rộng trên chiến trường. Kẻ địch trong bán kính 50 mét chịu 650 sát thương ban đầu và 100 sát thương mỗi giây trong 5 giây. Đòn đánh xuyên 30% giáp và làm suy yếu giáp mục tiêu thêm 50% trong 5 giây."
+  },
+  "titan_skill_2": {
+    "id": "ra_corona_halo",
+    "name": "Corona Halo",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 20.0,
+    "radius": 75.0,
+    "duration": 5.0,
+    "beams_count": 6,
+    "damage_per_beam": 160,
+    "dot_dps": 200,
+    "enemy_accuracy_debuff": 0.25,
+    "vfx_preset": "halo_barrage",
+    "vfx_color": "#38E4FF",
+    "description": "Vòng hào quang sau lưng bùng sáng 5s, bắn liên hoàn 6 tia quang năng vào địch xung quanh và giảm độ hồi phục hp, gây sát thương diện rộng và thiêu cháy các mục tiêu bị dính chiêu 5s."
+  },
+  "commander_skill": {
+    "id": "ra_sun_disk_orbital",
+    "name": "Sun Disk Orbital",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 7.0,
+    "dot_dps": 300,
+    "armor_shred": 0.8,
+    "hq_anim_clip": "fire_ra",
+    "vfx_preset": "orbital_pillar",
+    "vfx_color": "#38E4FF",
+    "description": "Chiếu cột quang năng Mặt Trời xuống vùng chọn trong 7s, gây sát thương liên tục và giảm 80% giáp địch."
+  }
+}

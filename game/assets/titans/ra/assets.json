@@ -1,0 +1,110 @@
+{
+  "slug": "ra",
+  "source": "game/battle/skills/data/group_01_08_myth_pioneers.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "ra",
+      "lod": {
+        "0": "titan.glb",
+        "1": "titan_lod1.glb",
+        "2": "titan_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "titan.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "skill_1",
+          "skill_2"
+        ],
+        "titan_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "skill_1",
+          "skill_2"
+        ],
+        "titan_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "skill_1",
+          "skill_2"
+        ]
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_ra",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ra",
+          "deploy_ra",
+          "fold_ra"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ra",
+          "deploy_ra",
+          "fold_ra"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_ra",
+          "deploy_ra",
+          "fold_ra"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "solar_burst": [
+      "SolarFlareOrigin"
+    ],
+    "halo_barrage": [
+      "CoronaHalo",
+      "HaloBeamOrigin1",
+      "HaloBeamOrigin2",
+      "HaloBeamOrigin3",
+      "HaloBeamOrigin4",
+      "HaloBeamOrigin5",
+      "HaloBeamOrigin6"
+    ],
+    "orbital_pillar": [
+      "OrbitalBeamOrigin",
+      "HQHaloBeamOrigin1",
+      "HQHaloBeamOrigin4"
+    ]
+  }
+}

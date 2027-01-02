@@ -1,0 +1,81 @@
+{
+  "slug": "miyamoto_musashi",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "miyamoto_musashi",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_miyamoto_musashi",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_miyamoto_musashi",
+          "deploy_miyamoto_musashi",
+          "fold_miyamoto_musashi"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_miyamoto_musashi",
+          "deploy_miyamoto_musashi",
+          "fold_miyamoto_musashi"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_miyamoto_musashi",
+          "deploy_miyamoto_musashi",
+          "fold_miyamoto_musashi"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "x_cross_plasma_slash": [
+      "CrossSlashOrigin",
+      "KatanaTip",
+      "WakizashiTip"
+    ],
+    "iaijutsu_void_dash": [
+      "VoidDashOrigin",
+      "KatanaTip"
+    ],
+    "five_rings_slash_matrix": [
+      "FiveRingsOrigin",
+      "NitenCrownSpire"
+    ]
+  }
+}

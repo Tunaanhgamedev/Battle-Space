@@ -1,0 +1,52 @@
+{
+  "code": "10",
+  "name": "Ares",
+  "title": "Warlord Berserker Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "ares_warlord_salvo",
+    "name": "Warlord Salvo",
+    "slot": "titan_top",
+    "targeting": "ground_aoe",
+    "cooldown": 10.0,
+    "range": 70.0,
+    "radius": 50.0,
+    "missiles_count": 8,
+    "damage_per_missile": 100,
+    "vfx_preset": "shoulder_missile_burst",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng đồng loạt 8 tên lửa từ 2 bệ vai kết hợp chém rìu plasma gây sát thương bùng nổ cự ly gần."
+  },
+  "titan_skill_2": {
+    "id": "ares_berserker_charge",
+    "name": "Berserker Charge",
+    "slot": "titan_g",
+    "targeting": "line_skillshot",
+    "cooldown": 15.0,
+    "range": 80.0,
+    "width": 20.0,
+    "damage": 800,
+    "knockback_force": 15.0,
+    "attack_speed_buff": 0.5,
+    "duration": 5.0,
+    "vfx_preset": "spiked_shield_dash",
+    "vfx_color": "#2E64B5",
+    "description": "Lao thẳng về phía trước bằng khiên gai phá giáp, hất tung đội hình địch và tăng +50% tốc độ đánh trong 5s."
+  },
+  "commander_skill": {
+    "id": "ares_bloodlust_bombard",
+    "name": "Bloodlust Bombard",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 50.0,
+    "damage": 800,
+    "enemy_damage_taken_amp": 0.35,
+    "duration": 5.0,
+    "hq_anim_clip": "fire_ares",
+    "vfx_preset": "siege_missile_barrage",
+    "vfx_color": "#38E4FF",
+    "description": "Dội loạt tên lửa công phá xuống vùng chọn gây nổ AOE và khiến địch trong vùng chịu thêm +35% sát thương trong 5s."
+  }
+}

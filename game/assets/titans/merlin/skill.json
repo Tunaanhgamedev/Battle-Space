@@ -1,0 +1,53 @@
+{
+  "code": "20",
+  "name": "Merlin",
+  "title": "Arcane Technomancer Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "merlin_arcane_bolt",
+    "name": "Arcane Bolt",
+    "slot": "titan_top",
+    "targeting": "ground_aoe",
+    "cooldown": 8.5,
+    "range": 75.0,
+    "radius": 30.0,
+    "damage": 1000,
+    "slow_pct": 0.5,
+    "knockback_force": 10.0,
+    "duration": 3,
+    "vfx_preset": "arcane_orb_burst",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng luồng năng lượng từ trượng tinh thể phát nổ tại mục tiêu, đẩy lùi nhẹ và làm chậm địch trong bán kính nhỏ."
+  },
+  "titan_skill_2": {
+    "id": "merlin_rune_matrix_field",
+    "name": "Rune Matrix Field",
+    "slot": "titan_g",
+    "targeting": "ground_aoe",
+    "cooldown": 17.0,
+    "range": 80.0,
+    "radius": 70.0,
+    "duration": 7.0,
+    "enemy_slow_pct": 0.5,
+    "ally_fire_rate_buff": 1.0,
+    "vfx_preset": "rotating_rune_circle",
+    "vfx_color": "#38E4FF",
+    "description": "Vòng cổ ngữ sau lưng mở rộng dưới đất 7s: làm chậm 50% địch bên trong và tăng +100% tốc độ bắn cho đồng minh."
+  },
+  "commander_skill": {
+    "id": "merlin_astral_cataclysm",
+    "name": "Astral Cataclysm",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 40.0,
+    "delay_sec": 1.0,
+    "damage": 2000,
+    "strip_enemy_shields": true,
+    "hq_anim_clip": "fire_merlin",
+    "vfx_preset": "astral_rune_cataclysm",
+    "vfx_color": "#38E4FF",
+    "description": "Vẽ vòng cổ ngữ khổng lồ tại vùng chọn sau 1s rồi kích nổ năng lượng đa tầng, gây sát thương mạnh và xóa giáp ảo của địch."
+  }
+}

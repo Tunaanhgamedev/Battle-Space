@@ -1,0 +1,79 @@
+{
+  "slug": "odin",
+  "source": "game/battle/skills/data/group_01_08_myth_pioneers.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "odin",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_odin",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "odin_gungnir_wrath",
+          "deploy_odin",
+          "fold_odin"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "odin_gungnir_wrath",
+          "deploy_odin",
+          "fold_odin"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "odin_gungnir_wrath",
+          "deploy_odin",
+          "fold_odin"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "homing_lance": [
+      "GungnirOrigin"
+    ],
+    "drone_ravens": [
+      "RavenL",
+      "RavenR"
+    ],
+    "divine_thunderstorm": [
+      "WrathBeamOrigin",
+      "AllfatherCrown"
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "code": "09",
+  "name": "Heracles",
+  "title": "Nemean Brawler Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "heracles_nemean_smash",
+    "name": "Nemean Smash",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9.5,
+    "range": 40.0,
+    "arc_deg": 90.0,
+    "damage": 1500,
+    "stun_sec": 3,
+    "knockback_force": 30.0,
+    "vfx_preset": "ground_cone_slam",
+    "vfx_color": "#38E4FF",
+    "description": "Nện chiến chùy gai xuống đất tạo sóng chấn động hình nón, hất văng và làm choáng địch cận chiến 3s."
+  },
+  "titan_skill_2": {
+    "id": "heracles_twelve_labors_rage",
+    "name": "Twelve Labors Rage",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 15.0,
+    "duration": 5.0,
+    "cc_immune": true,
+    "damage_reduction": 0.7,
+    "melee_damage_buff": 0.5,
+    "health_buff_plus": 5000,
+    "vfx_preset": "lion_aura_overdrive",
+    "vfx_color": "#38E4FF",
+    "description": "Giáp sư tử Nemea phát sáng 5s: miễn nhiễm khống chế, giảm 70% sát thương nhận vào và tăng mạnh sát thương cận chiến, trong thời gian đó được cộng thêm 5000hp cho titan, hết 5s thì mất lượng đó hoặc lượng 5000hp mất trước đó thì không cần mất nữa."
+  },
+  "commander_skill": {
+    "id": "heracles_seismic_rupture",
+    "name": "Seismic Rupture",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "damage": 1000,
+    "stun_sec": 2.0,
+    "building_armor_shred": 0.5,
+    "duration": 5.0,
+    "hq_anim_clip": "fire_heracles",
+    "vfx_preset": "seismic_crater_blast",
+    "vfx_color": "#38E4FF",
+    "description": "Giáng cú địa chấn năng lượng xuống vùng chọn gây nổ lớn, làm choáng 2s và nứt giáp công trình địch trong 5s."
+  }
+}

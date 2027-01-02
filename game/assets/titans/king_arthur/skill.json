@@ -1,0 +1,48 @@
+{
+  "code": "15",
+  "name": "King Arthur",
+  "title": "Excalibur Sovereign Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "arthur_excalibur_beam",
+    "name": "Excalibur Beam",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 10.0,
+    "range": 80.0,
+    "width": 12.0,
+    "damage": 1200,
+    "vfx_preset": "excalibur_ground_wave",
+    "vfx_color": "#38E4FF",
+    "description": "Vung đại kiếm Excalibur phóng lưỡi kiếm ánh sáng chạy dọc mặt đất, xuyên qua mọi mục tiêu trên đường thẳng."
+  },
+  "titan_skill_2": {
+    "id": "arthur_round_table_aegis",
+    "name": "Round Table Aegis",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 17.0,
+    "radius": 60.0,
+    "duration": 10.0,
+    "shield_absorb_hp": 1200,
+    "vfx_preset": "round_table_barrier",
+    "vfx_color": "#38E4FF",
+    "description": "Khiên Bàn Tròn mở rộng trường năng lượng 10s, hấp thụ sát thương cho Arthur và đồng minh đứng ngay phía sau."
+  },
+  "commander_skill": {
+    "id": "arthur_judgment_of_camelot",
+    "name": "Judgment of Camelot",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 30.0,
+    "delay_sec": 0.8,
+    "damage": 2000,
+    "armor_penetration": 0.8,
+    "hq_anim_clip": "fire_king_arthur",
+    "vfx_preset": "orbital_excalibur_drop",
+    "vfx_color": "#38E4FF",
+    "description": "Triệu hồi lưỡi kiếm năng lượng Excalibur khổng lồ cắm thẳng xuống tâm vùng chọn sau 0.8s, gây nổ xuyên giáp cực đại."
+  }
+}

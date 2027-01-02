@@ -1,0 +1,51 @@
+{
+  "code": "11",
+  "name": "Trần Hưng Đạo",
+  "title": "Supreme Strategist Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "thd_bach_dang_grid",
+    "name": "Bạch Đằng Grid",
+    "slot": "titan_top",
+    "targeting": "ground_aoe",
+    "cooldown": 11.0,
+    "range": 80.0,
+    "radius": 30.0,
+    "damage": 1500,
+    "root_sec": 3,
+    "vfx_preset": "energy_stakes_trap",
+    "vfx_color": "#38E4FF",
+    "description": "Phóng lưới chiến thuật cổ tay tạo bẫy cọc năng lượng dưới chân địch hình dáng của cọc chống giặc xâm lược ở sông Bạch Đằng, trói chân 3s và gây sát thương."
+  },
+  "titan_skill_2": {
+    "id": "thd_hich_tuong_si",
+    "name": "Hịch Tướng Sĩ",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 18.0,
+    "radius": 70.0,
+    "duration": 6.0,
+    "ally_damage_buff": 0.5,
+    "ally_fire_rate_buff": 1.0,
+    "vfx_preset": "twin_holo_flags_aura",
+    "vfx_color": "#38E4FF",
+    "description": "Hai cờ lệnh hologram bừng sáng 6s, toàn quân đồng minh xung quanh tăng +50% sát thương và +100% tốc độ bắn."
+  },
+  "commander_skill": {
+    "id": "thd_bach_dang_ambush",
+    "name": "Bạch Đằng Ambush",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 40.0,
+    "duration": 15.0,
+    "dot_dps": 200,
+    "slow_pct": 0.5,
+    "armor_shred": 0.5,
+    "hq_anim_clip": "fire_tran_hung_dao",
+    "vfx_preset": "bach_dang_stake_field",
+    "vfx_color": "#38E4FF",
+    "description": "Triệu hồi bãi cọc năng lượng ngầm tại vùng chọn trong 15s: địch đi qua bị sát thương nặng, giảm 50% tốc độ và hư hại giáp. Có cả hiệu ứng nước biển giảm xuống và cọc mọc lên"
+  }
+}

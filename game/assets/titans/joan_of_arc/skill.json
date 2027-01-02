@@ -1,0 +1,53 @@
+{
+  "code": "06",
+  "name": "Joan of Arc",
+  "title": "Orleans Paladin Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "joan_paladin_cleave",
+    "name": "Paladin Cleave",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9.0,
+    "range": 40.0,
+    "arc_deg": 100.0,
+    "damage": 1000,
+    "true_damage_ratio": 0.4,
+    "self_shield_restore": 500,
+    "vfx_preset": "paladin_arc_slash",
+    "vfx_color": "#38E4FF",
+    "description": "Chém trọng kiếm plasma theo hình quạt gây sát thương chuẩn nhẹ và hồi một phần giáp cho bản thân."
+  },
+  "titan_skill_2": {
+    "id": "joan_banner_of_orleans",
+    "name": "Banner of Orleans",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 12.0,
+    "radius": 50.0,
+    "duration": 6.0,
+    "ally_damage_buff": 0.35,
+    "ally_armor_buff": 0.5,
+    "stun_immune": true,
+    "vfx_preset": "holo_banner_aura",
+    "vfx_color": "#38E4FF",
+    "description": "Cắm đại kỳ hologram xuống đất trong 6s, đồng minh xung quanh tăng +35% sát thương, +50% giáp và miễn nhiễm choáng."
+  },
+  "commander_skill": {
+    "id": "joan_rallying_standard",
+    "name": "Rallying Standard",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 100,
+    "duration": 7.0,
+    "ally_heal_per_sec": 175,
+    "ally_speed_buff": 0.25,
+    "ally_shootspeed_buff": 0.5,
+    "hq_anim_clip": "fire_joan_of_arc",
+    "vfx_preset": "banner_drop_zone",
+    "vfx_color": "#38E4FF",
+    "description": "Thả đại kỳ năng lượng xuống vùng giao tranh trong 7s, hồi máu theo giây, tăng +25% tốc độ chạy cho quân ta và +50% tốc bắn của quân ta."
+  }
+}

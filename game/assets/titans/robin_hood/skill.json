@@ -1,0 +1,50 @@
+{
+  "code": "22",
+  "name": "Robin Hood",
+  "title": "Sherwood Ranger Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "robin_piercing_rail_arrow",
+    "name": "Piercing Rail-Arrow",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9.0,
+    "range": 100.0,
+    "width": 10.0,
+    "damage": 1200,
+    "no_pierce_falloff": true,
+    "vfx_preset": "piercing_cyan_arrow",
+    "vfx_color": "#38E4FF",
+    "description": "Bắn mũi tên xuyên thấu tốc độ cao đi xuyên qua hàng loạt địch theo đường thẳng, sát thương không giảm theo mục tiêu."
+  },
+  "titan_skill_2": {
+    "id": "robin_sherwood_camouflage",
+    "name": "Sherwood Camouflage",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 16.0,
+    "duration": 7.0,
+    "stealth": true,
+    "speed_buff": 0.65,
+    "next_shot_damage_mult": 3.0,
+    "vfx_preset": "optical_cloak_shimmer",
+    "vfx_color": "#2E64B5",
+    "description": "Bật áo choàng quang học ẩn thân 7s kèm tăng +65% tốc độ chạy; phát bắn tiếp theo gây gấp ba sát thương, lúc tàn hình dù có bị radar hay bản thân gây dame cũng không thể bị nhìn thấy"
+  },
+  "commander_skill": {
+    "id": "robin_outlaw_ambush",
+    "name": "Outlaw Ambush",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 20.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 5.0,
+    "dot_dps": 200,
+    "enemy_range_debuff": 0.6,
+    "hq_anim_clip": "fire_robin_hood",
+    "vfx_preset": "smoke_jam_arrow_zone",
+    "vfx_color": "#38E4FF",
+    "description": "Thả màn khói nhiễu cảm biến + mưa tên năng lượng xuống vùng chọn trong 5s, giảm tầm bắn của địch bên trong đi 60%."
+  }
+}

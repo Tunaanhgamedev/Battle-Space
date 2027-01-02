@@ -1,0 +1,81 @@
+{
+  "slug": "nikola_tesla",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "nikola_tesla",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_nikola_tesla",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_nikola_tesla",
+          "deploy_nikola_tesla",
+          "fold_nikola_tesla"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_nikola_tesla",
+          "deploy_nikola_tesla",
+          "fold_nikola_tesla"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_nikola_tesla",
+          "deploy_nikola_tesla",
+          "fold_nikola_tesla"
+        ]
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "plasma_ball_orb": [
+      "BallLightningOrigin"
+    ],
+    "chain_arc_lightning": [
+      "WardenclyffeOrigin",
+      "BackCoilTipL",
+      "BackCoilTipR"
+    ],
+    "emp_spire_zone": [
+      "EmpStormOrigin",
+      "HQCoilTipL",
+      "HQCoilTipR"
+    ]
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "slug": "quetzalcoatl",
+  "source": "game/battle/skills/data/group_17_24_world_legends.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "quetzalcoatl",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_quetzalcoatl",
+      "lod": {
+        "0": "commander.glb",
+        "1": "commander_lod1.glb",
+        "2": "commander_lod2.glb"
+      },
+      "fallback": {},
+      "animations": {
+        "commander.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_quetzalcoatl",
+          "deploy_quetzalcoatl",
+          "fold_quetzalcoatl"
+        ],
+        "commander_lod1.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_quetzalcoatl",
+          "deploy_quetzalcoatl",
+          "fold_quetzalcoatl"
+        ],
+        "commander_lod2.glb": [
+          "idle_loop",
+          "move_loop",
+          "fire_ground",
+          "fire_air",
+          "deploy",
+          "fold",
+          "fire_quetzalcoatl",
+          "deploy_quetzalcoatl",
+          "fold_quetzalcoatl"
+        ]
+      },
+      "portrait": "commander.png"
+    },
+    "flight": {
+      "source": "quetzalcoatl_flight",
+      "lod": {
+        "0": "flight.glb"
+      },
+      "fallback": {
+        "1": "flight.glb",
+        "2": "flight.glb"
+      },
+      "animations": {
+        "flight.glb": []
+      }
+    }
+  },
+  "vfx": {
+    "feathered_serpent_ascend": [
+      "MacuahuitlTipL",
+      "MacuahuitlTipR"
+    ],
+    "serrated_plasma_rend": [
+      "MacuahuitlTipL",
+      "MacuahuitlTipR"
+    ],
+    "feathered_cyclone_wave": [
+      "FeatheredGaleOrigin"
+    ],
+    "sky_serpent_blade_dive": [
+      "SkyDiveOrigin"
+    ],
+    "aerial_feather_rain": [
+      "FeatherRainOrigin"
+    ],
+    "moving_feather_tornado": [
+      "AztecTempestOrigin",
+      "QuetzalTempestCrown"
+    ]
+  }
+}

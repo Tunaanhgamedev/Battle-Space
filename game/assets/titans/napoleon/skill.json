@@ -1,0 +1,53 @@
+{
+  "code": "05",
+  "name": "Napoleon",
+  "title": "Imperial Artillery Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "napoleon_imperial_volley",
+    "name": "Imperial Volley",
+    "slot": "titan_top",
+    "targeting": "ground_aoe",
+    "cooldown": 10.0,
+    "range": 80.0,
+    "radius": 30.0,
+    "damage": 1600,
+    "armor_shred": 0.2,
+    "duration": 6.0,
+    "vfx_preset": "twin_artillery_blast",
+    "vfx_color": "#38E4FF",
+    "description": "Khai hỏa đồng loạt 2 đại bác công thành gắn vai xuống vị trí trước mặt, gây nổ AOE và phá 20% giáp."
+  },
+  "titan_skill_2": {
+    "id": "napoleon_artillery_barrage_mode",
+    "name": "Artillery Barrage Mode",
+    "slot": "titan_g",
+    "targeting": "self_instant",
+    "cooldown": 20.0,
+    "duration": 10.0,
+    "self_root": true,
+    "range_buff": 0.5,
+    "fire_rate_buff": 0.8,
+    "fire_damage_buff": 0.5,
+    "vfx_preset": "siege_anchor_holo",
+    "vfx_color": "#2E64B5",
+    "description": "Bật lưới định vị cổ tay 10s, đứng cố định tăng +50% tầm bắn, +80% tốc độ nã pháo cho 2 đại bác vai và tăng 50% dame của 2 pháo đại bác."
+  },
+  "commander_skill": {
+    "id": "napoleon_grand_battery",
+    "name": "Grand Battery",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 30.0,
+    "range": "global",
+    "radius": 50.0,
+    "shells_count": 6,
+    "damage_per_shell": 300,
+    "shells_damage_buff": 0.5,
+    "building_damage_mult": 1.4,
+    "hq_anim_clip": "fire_napoleon",
+    "vfx_preset": "artillery_rain",
+    "vfx_color": "#38E4FF",
+    "description": "Gọi đợt pháo kích 6 quả đạn công thành dội liên tiếp xuống vùng chọn, gây sát thương cực lớn lên công trình và xe nặng, tăng 50% dame khi quân địch là titan."
+  }
+}

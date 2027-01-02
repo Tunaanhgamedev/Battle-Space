@@ -1,0 +1,69 @@
+{
+  "code": "07",
+  "name": "Da Vinci",
+  "title": "Renaissance Inventor Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "davinci_clockwork_gatling",
+    "name": "Clockwork Gatling",
+    "slot": "titan_top",
+    "targeting": "line_skillshot",
+    "cooldown": 9,
+    "range": 70.0,
+    "duration": 2.0,
+    "bullets_count": 20,
+    "damage_per_bullet": 100,
+    "vfx_preset": "rotary_plasma_stream",
+    "vfx_color": "#38E4FF",
+    "description": "Xả loạt đạn plasma liên thanh từ pháo xoay bánh răng tay phải, chuyên quét bộ binh và drone áp sát."
+  },
+  "titan_skill_2": {
+    "id": "davinci_ornithopter_glide",
+    "name": "Ornithopter Glide",
+    "slot": "titan_g",
+    "targeting": "ground_aoe",
+    "cooldown": 15.0,
+    "range": 100.0,
+    "mines_dropped": 3,
+    "mine_damage": 500,
+    "mine_radius": 20.0,
+    "vfx_preset": "wing_glide_mines",
+    "vfx_color": "#38E4FF",
+    "description": "Xòe đôi cánh năng lượng bay lướt nhanh qua địa hình tới vị trí mới, đồng thời thả 3 mìn quang học dọc đường bay."
+  },
+  "commander_skill": {
+    "id": "davinci_vitruvian_repair_dome",
+    "name": "Vitruvian Repair Dome",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 6.0,
+    "ally_repair": {
+      "enabled": true,
+      "heal_per_sec": 200,
+      "affects_vehicles": true,
+      "affects_mechs": true,
+      "affects_buildings": true
+    },
+    "enemy_defense_system": {
+      "enabled": true,
+      "trigger": "enemy_enter_zone",
+      "damage_per_sec": 150,
+      "damage_type": "energy_pulse",
+      "stun_duration": 6.0,
+      "stun_effect": true,
+      "prevent_movement": true,
+      "prevent_attack": true,
+      "affects_vehicles": true,
+      "affects_mechs": true,
+      "affects_infantry": true,
+      "affects_buildings": false
+    },
+    "hq_anim_clip": "fire_da_vinci",
+    "vfx_preset": "vitruvian_repair_sphere",
+    "vfx_color": "#38E4FF",
+    "description": "Da Vinci triển khai khối cầu hologram Vitruvian xuống vùng chiến trường được chỉ định trong 6 giây. Hệ thống drone kỹ thuật liên tục sửa chữa 200 HP mỗi giây cho xe tăng, Mecha và công trình đồng minh. Khi quân địch tiến vào bán kính 50 mét, hệ thống tự động khóa mục tiêu, gây 150 sát thương mỗi giây và kích hoạt trường năng lượng làm choáng, khiến kẻ địch không thể di chuyển hoặc tấn công trong 6 giây."
+  }
+}

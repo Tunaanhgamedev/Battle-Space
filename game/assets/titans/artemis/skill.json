@@ -1,0 +1,50 @@
+{
+  "code": "08",
+  "name": "Artemis",
+  "title": "Lunar Huntress Titan",
+  "has_mount_form": false,
+  "titan_skill_1": {
+    "id": "artemis_lunar_snipe",
+    "name": "Lunar Snipe",
+    "slot": "titan_top",
+    "targeting": "single_target",
+    "cooldown": 9.5,
+    "range": 120.0,
+    "damage": 1000,
+    "crit_multiplier": 1.35,
+    "vfx_preset": "lunar_rail_arrow",
+    "vfx_color": "#38E4FF",
+    "description": "Kéo căng đại cung bắn mũi tên railgun tầm siêu xa, gây sát thương chí mạng lên mục tiêu đơn lẻ."
+  },
+  "titan_skill_2": {
+    "id": "artemis_moonlight_rain",
+    "name": "Moonlight Rain",
+    "slot": "titan_g",
+    "targeting": "ground_aoe",
+    "cooldown": 16.0,
+    "range": 200.0,
+    "radius": 50.0,
+    "duration": 5.0,
+    "damage": 1200,
+    "slow_pct": 0.45,
+    "vfx_preset": "arrow_rain_cyan",
+    "vfx_color": "#38E4FF",
+    "description": "Bắn loạt tên năng lượng lên cao rồi dội mưa tên xuống vùng trước mặt, gây sát thương diện rộng và làm chậm 45% trong 5s."
+  },
+  "commander_skill": {
+    "id": "artemis_silver_volley",
+    "name": "Silver Volley",
+    "slot": "commander_top",
+    "targeting": "ground_aoe",
+    "cooldown": 25.0,
+    "range": "global",
+    "radius": 50.0,
+    "duration": 6.0,
+    "dot_dps": 180,
+    "air_bonus_mult": 1.35,
+    "hq_anim_clip": "fire_artemis",
+    "vfx_preset": "lunar_sky_volley",
+    "vfx_color": "#38E4FF",
+    "description": "Dội cơn mưa tên plasma xanh cyan xuống vùng chọn trong 6s, gây sát thương liên tục cực mạnh lên bộ binh và đơn vị bay."
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "slug": "napoleon",
+  "source": "game/battle/skills/data/group_01_08_myth_pioneers.json",
+  "skill": "skill.json",
+  "models": {
+    "titan": {
+      "source": "napoleon",
+      "lod": {
+        "0": "titan.glb"
+      },
+      "fallback": {
+        "1": "titan.glb",
+        "2": "titan.glb"
+      },
+      "animations": {
+        "titan.glb": []
+      },
+      "portrait": "titan.png"
+    },
+    "commander": {
+      "source": "hq_napoleon",
+      "lod": {
+        "0": "commander.glb"
+      },
+      "fallback": {
+        "1": "commander.glb",
+        "2": "commander.glb"
+      },
+      "animations": {
+        "commander.glb": []
+      },
+      "portrait": "commander.png"
+    }
+  },
+  "vfx": {
+    "twin_artillery_blast": [
+      "CannonLMuzzle",
+      "CannonRMuzzle"
+    ],
+    "siege_anchor_holo": [
+      "HoloGridOrigin",
+      "SaberTip"
+    ],
+    "artillery_rain": [
+      "GrandBatteryOrigin",
+      "HQCannonLMuzzle",
+      "HQCannonRMuzzle"
+    ]
+  }
+}
