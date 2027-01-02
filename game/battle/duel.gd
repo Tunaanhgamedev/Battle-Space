@@ -1474,6 +1474,9 @@ func _action(id: String) -> void:
 		"secondary":
 			if board.watching:
 				return
+			if state.commander(0).titan and state.sides[0].historical_top:
+				_action("skill")
+				return
 			var k := state.secondary(0)
 			if not k or k.ready_at>state.time:
 				var raw_k := state.sides[0].second
@@ -1523,7 +1526,7 @@ func _action(id: String) -> void:
 				else:
 					audio.cue("order")
 		"skill":
-			if state.commander(0).titan and state.sides[0].commander_skill:
+			if state.commander(0).titan and state.sides[0].commander_skill and not state.sides[0].historical_top:
 				return
 			if board.tactical_aim or board.secondary_aim or board.launcher>=0 or board.landing_ship>=0:
 				board.aiming = false
@@ -1536,6 +1539,13 @@ func _action(id: String) -> void:
 				var issue := state.use_skill(0)
 				if not issue.is_empty():
 					_message(issue)
+		"historical_form":
+			var error := state.transform_historical(0)
+			if error.is_empty():
+				board.aiming = false
+				zone.reset()
+			else:
+				_message(error)
 		"morph":
 			board.aiming = false
 			zone.reset()
@@ -1630,7 +1640,7 @@ func _key(event: InputEventKey) -> void:
 			_train(line[key-KEY_1])
 
 	else:
-		var shortcuts := {KEY_V:"secondary",KEY_G:"tactical",KEY_J:"automine",KEY_U:"upgrade",KEY_N:"harbor",KEY_R:"site10",KEY_D:"workers",KEY_C:"leader",KEY_Q:"site6",KEY_W:"site7",KEY_E:"site8",KEY_I:"site"+str(R.BARRACKS),KEY_B:"build",KEY_T:"produce",
+		var shortcuts := {KEY_V:"secondary",KEY_G:"tactical",KEY_K:"historical_form",KEY_J:"automine",KEY_U:"upgrade",KEY_N:"harbor",KEY_R:"site10",KEY_D:"workers",KEY_C:"leader",KEY_Q:"site6",KEY_W:"site7",KEY_E:"site8",KEY_I:"site"+str(R.BARRACKS),KEY_B:"build",KEY_T:"produce",
 			KEY_F:"attack",KEY_S:"stop",KEY_HOME:"home",KEY_END:"enemy",KEY_TAB:"planet",
 			KEY_SPACE:"focus",KEY_0:"all",KEY_P:"pause"}
 		if shortcuts.has(key):
@@ -1703,7 +1713,8 @@ func _release(p: Vector2,shift: bool,_double: bool,touch: bool) -> void:
 			if not board.selected_power():
 				board.aiming = false
 				return
-			if state.tactical(0).code!="mark":
+			var tac := state.tactical(0)
+			if tac.code!="mark" and String(tac.historical.get("targeting",""))!="single_target":
 				target = view.pick(p)
 			issue = state.use_tactical(0,board.cursor_target(target))
 		elif board.launcher<0:

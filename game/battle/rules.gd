@@ -205,6 +205,9 @@ const BUILTIN_SKILLS = {
 	"Titan gốc": preload("res://assets/titans/classic/skill.gd"),
 }
 const TITAN_ROOT := "res://assets/titans/"
+const HistoricalConfig = preload("res://battle/skills/titan_skill_config.gd")
+static var historical := HistoricalConfig.new()
+static var historical_slugs: Dictionary = {}
 static var TITAN_SKILLS := BUILTIN_SKILLS.duplicate()
 static var TITANS := BUILTIN_SKILLS.keys()
 static var titan_folders := {}
@@ -263,6 +266,10 @@ static func _static_init() -> void:
 	var known := {}
 	for name: String in TITANS:
 		known[name.to_lower()] = true
+	# Thư mục của các gói mới đã có nguồn đăng ký riêng bên dưới.
+	for slug: String in historical.titans:
+		known[slug] = true
+		known[String(historical.titans[slug].name).to_lower()] = true
 	for entry in entries:
 		if not entry.ends_with("/") or entry.begins_with("_") or entry.begins_with("."):
 			continue
@@ -282,6 +289,11 @@ static func _static_init() -> void:
 		TITANS.append(title)
 		TITAN_SKILLS[title] = script
 		titan_folders[title] = TITAN_ROOT + entry
+
+	for slug: String in historical.titans:
+		var title: String = historical.titans[slug].name
+		historical_slugs[TITANS.size()] = slug
+		TITANS.append(title)
 
 const Skill = preload("res://battle/skills/skill.gd")
 const CLASSIC = 8
@@ -471,6 +483,8 @@ static func weapon_set(kind: int,level:=1,titan:=false) -> Dictionary:
 
 
 static func new_skill(variant: int) -> Skill:
+	if historical_slugs.has(variant):
+		return Skill.new()
 	var skill: Skill = TITAN_SKILLS[TITANS[variant]].new()
 	if variant == CLASSIC:
 		skill.reach = CLASSIC_STRIKE_RANGE

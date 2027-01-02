@@ -50,6 +50,8 @@ const Secondary = preload("res://battle/skills/secondary.gd")
 signal secondary_fx(event: Dictionary)
 var powers := preload("res://battle/skills/powers.gd").new()
 signal skill_used(id: int)
+const HistoricalEffects = preload("res://battle/skills/historical_effects.gd")
+var historical_effects := HistoricalEffects.new()
 signal strike(start: Vector3, point: Vector3, team: int, seconds: float)
 signal launched(id: int)
 signal embarked(id: int)
@@ -74,7 +76,7 @@ class Body:
 	var platform: Platform
 	var hidden := false:
 		get:
-			return (hidden or cloaked) and not radar_revealed
+			return historical_stealth or ((hidden or cloaked) and not radar_revealed)
 
 	func target_layer() -> int:
 		if melee or burrow:
@@ -238,6 +240,17 @@ class Body:
 	var skill_time := 0.
 	var stunned := 0.
 	var slow := 0.
+	var historical_modifiers: Dictionary = {}
+	var historical_companion := false
+	var historical_form_hp := 0.0
+	var historical_bonus_hp := 0.0
+	var historical_bonus_max := 0.0
+	var historical_bonus_end := 0.0
+	var historical_shield := 0.0
+	var historical_shield_end := 0.0
+	var historical_shield_break: Dictionary = {}
+	var historical_next_shot := 1.0
+	var historical_stealth := false
 	var fragile := 0.
 	var marked := 0.
 	var cursed := 0.
@@ -249,11 +262,33 @@ class Body:
 	var surge_until := 0.
 
 	func fire_rate_factor(now: float) -> float:
+		var historical_rate := (1.0+historical_modifier("fire_rate",now))*(1.0-clampf(historical_modifier("fire_penalty",now),0,1))
 		if surge_until>now:
-			return .5
+			return .5*historical_rate
 		if disarmed_until>now:
-			return .6
-		return .65 if emp_until>now else 1.
+			return .6*historical_rate
+		return (.65 if emp_until>now else 1.)*historical_rate
+
+	func set_historical_modifier(key: String,value: float,until: float) -> void:
+		if value <= 0:
+			return
+		var entries: Dictionary = historical_modifiers.get(key,{})
+		entries[value] = maxf(entries.get(value,0.0),until)
+		historical_modifiers[key] = entries
+
+	func historical_modifier(key: String,now: float) -> float:
+		if not historical_modifiers.has(key):
+			return 0.0
+		var entries: Dictionary = historical_modifiers[key]
+		var best := 0.0
+		for value: float in entries.keys():
+			if entries[value] > now:
+				best = maxf(best,value)
+			else:
+				entries.erase(value)
+		if entries.is_empty():
+			historical_modifiers.erase(key)
+		return best
 	var decoy := false
 	var guard_until := 0.
 	var illusion := false
@@ -328,6 +363,10 @@ class Body:
 		rows[k] = p.x
 		rows[k+1] = p.y
 		rows[k+2] = p.z
+		if not historical_modifiers.is_empty():
+			var range_scale := maxf(0.0,1.0+historical_modifier("range",now)-historical_modifier("range_penalty",now))
+			rows[k+9] *= range_scale
+			rows[k+10] *= range_scale
 		if built<1. or demolishing or transition>0 or stunned>now:
 			rows[k+9] = 0.
 			rows[k+10] = 0.
@@ -344,6 +383,7 @@ class Body:
 				speed *= .75
 		if titan and sim.is_player(team):
 			speed *= sim.sides[team].skill.speed_factor
+			speed *= sim.historical_form_config(team).get("speed_multiplier",1.0)
 		if charging:
 			speed *= melee.boost if melee else (burrow.boost if burrow else 1.)
 		if layer==Rules.LAND:
@@ -354,6 +394,8 @@ class Body:
 			speed *= .75
 		if rally>now:
 			speed *= 1.25
+		if not historical_modifiers.is_empty():
+			speed *= (1.0+historical_modifier("speed",now))*(1.0-clampf(historical_modifier("slow",now),0,1))
 		return speed
 
 	func engaged(bodies: Dictionary) -> bool:
@@ -637,7 +679,7 @@ class Body:
 		var tick_dt := dt
 		if lock_until>now:
 			dt *= 1.8 if titan else 1.6
-		if surge_until>now or disarmed_until>now or emp_until>now:
+		if surge_until>now or disarmed_until>now or emp_until>now or not historical_modifiers.is_empty():
 			dt *= fire_rate_factor(now)
 		if tactical_buff:
 			dt *= 1.15
@@ -686,7 +728,8 @@ class Body:
 				continue
 			var gun: Array = guns[key]
 			var distance := turret.target_distance if turret and ground else up.angle_to(target.up)*Sphere.R
-			if distance>gun[0]:
+			var range_scale := 1.0+historical_modifier("range",now)-historical_modifier("range_penalty",now)
+			if distance>gun[0]*maxf(0.0,range_scale):
 				continue
 			if kind==Rules.MORTAR and distance<Installation.DEAD_ZONE:
 				continue
@@ -734,9 +777,10 @@ class Body:
 				sim.fired.emit(id,key,target.id,duration+.12)
 
 	func healing_scale(now: float) -> float:
+		var scale := 1.0-clampf(historical_modifier("anti_heal",now),0,1)
 		if missile_wound_until>now:
-			return .2
-		return .5 if wounded_until>now else 1.
+			return .2*scale
+		return (.5 if wounded_until>now else 1.)*scale
 
 	func mobile() -> bool:
 		return titan or (kind!=Rules.COMMANDER and not structure)
@@ -766,6 +810,12 @@ class Base:
 	var second := Secondary.new("Titan gốc")
 	var commander_skill: Forms
 	var titan_skill := Forms.new("Titan gốc",true)
+	var historical_top: Forms
+	var historical_ground: Array[Forms] = []
+	var historical_alternate: Array[Forms] = []
+	var historical_form := ""
+	var historical_form_time := 0.0
+	var historical_clip := ""
 	var skill := Rules.new_skill(Rules.CLASSIC)
 	var variant := Rules.CLASSIC:
 		set(value):
@@ -775,6 +825,24 @@ class Base:
 			second = Secondary.new(hero) if Secondary.DATA.has(hero) else null
 			commander_skill = Forms.new(hero,false) if Forms.commander_skills.has(hero) else null
 			titan_skill = Forms.new(hero,true) if Forms.titan_skills.has(hero) else null
+			historical_top = null
+			historical_ground.clear()
+			historical_alternate.clear()
+			historical_form = ""
+			historical_form_time = 0.0
+			historical_clip = ""
+			var slug: String = Rules.historical_slugs.get(value,"")
+			if not slug.is_empty():
+				var package := Rules.historical.packages[slug]
+				commander_skill = package.create_skill("commander")
+				historical_top = package.create_skill("titan",1)
+				titan_skill = package.create_skill("titan",2)
+				historical_ground.assign([historical_top,titan_skill])
+				var alternate := "flight" if Rules.historical.titans[slug].get("has_flight_form",false) else "mounted"
+				for slot in [1,2]:
+					var alternate_skill := package.create_skill(alternate,slot)
+					if alternate_skill:
+						historical_alternate.append(alternate_skill)
 	var metal := 500.0:
 		set(value): metal = clampf(value,0.,metal_cap)
 	var power := 500.0:
@@ -1070,6 +1138,25 @@ func building_ids(team: int,kind: int,finished:=true) -> Array[int]:
 		if b.kind==kind and (not finished or b.complete()):
 			result.append(id)
 	return result
+
+func spawn_historical_companion(team: int,point: Vector3,hp: float) -> int:
+	var body := Body.new()
+	body.id = _serial
+	_serial += 1
+	body.kind = Rules.DRONE
+	body.team = team
+	body.layer = Rules.AIR
+	body.up = point
+	body.goal = point
+	body.forward = Sphere.tangent(point,Vector3.RIGHT)
+	body.radius = 1.0
+	body.hp = hp
+	body.maximum = hp
+	body.built = 1.0
+	body.historical_companion = true
+	bodies[body.id] = body
+	created.emit(body.id)
+	return body.id
 
 func nearest_ore(point: Vector3) -> int:
 	var best := -1
@@ -1820,7 +1907,7 @@ func _economy(team: int,dt: float) -> void:
 			continue
 		var kind: int = b.jobs.front()
 		if b.progress<1.:
-			b.progress += work/b.training_seconds(kind)
+			b.progress += work*(1.0-clampf(b.historical_modifier("production_penalty",time),0,1))/b.training_seconds(kind)
 			b.work_active = work>0. and b.progress<1.-.0000001
 			if b.progress>=1.-.0000001:
 				b.progress = 1.
@@ -2003,6 +2090,19 @@ func _refresh_commander_guns(cmd: Body) -> void:
 	cmd.guns = Rules.weapon_set(cmd.kind,cmd.level,cmd.titan)
 	if cmd.titan:
 		sides[cmd.team].skill.configure_attacks(cmd.guns)
+		var form_config := historical_form_config(cmd.team)
+		if not form_config.is_empty():
+			if form_config.get("attack_type") == "melee":
+				cmd.guns.erase("air")
+				cmd.guns.ground[0] = sides[cmd.team].skill.melee_range
+			if form_config.has("attack_range_m"):
+				for gun in cmd.guns.values():
+					gun[0] = float(form_config.attack_range_m)
+			cmd.guns.ground[0] += float(form_config.get("melee_range_bonus",0.0))
+			if form_config.has("melee_damage_bonus"):
+				var mult := 1.0 + float(form_config.melee_damage_bonus)
+				for gun in cmd.guns.values():
+					gun[2] *= mult
 		if not cmd.guns.has("air"):
 			cmd.air_wait = 0.
 
@@ -2020,8 +2120,11 @@ func _charge(team: int,dt: float) -> void:
 			regen_rate += .003
 		cmd.hp = minf(cmd.maximum,cmd.hp+cmd.maximum*regen_rate*dt*cmd.healing_scale(time))
 	if cmd.transition>0 and cmd.transition-time<=.000001:
+		historical_effects.expire_bonus(cmd,time,true)
 		cmd.transition = 0.
 		cmd.titan = not cmd.titan
+		if not cmd.titan and not base.historical_form.is_empty():
+			_set_historical_form(team,"")
 		if not cmd.titan and is_player(team):
 			powers.leave_titan()
 		cmd.salvo = 0.0
@@ -2101,8 +2204,64 @@ func is_player(team: int) -> bool:
 func is_player_controlled(b: Body) -> bool:
 	return b != null and is_player(b.team)
 
+func historical_form_config(team: int) -> Dictionary:
+	var base := sides[team]
+	if base.historical_form.is_empty():
+		return {}
+	var slug: String = Rules.historical_slugs[base.variant]
+	var entry: Dictionary = Rules.historical.titans[slug]
+	return entry.get("flight_config" if base.historical_form == "flight" else "mount_config",{})
+
+func _set_historical_form(team: int,form: String) -> void:
+	var base := sides[team]
+	var cmd := commander(team)
+	if cmd.historical_form_hp > 0.0:
+		cmd.maximum = maxf(1.0,cmd.maximum - cmd.historical_form_hp)
+		if cmd.hp > 0.0:
+			cmd.hp = clampf(cmd.hp - cmd.historical_form_hp,1.0,cmd.maximum)
+		cmd.historical_form_hp = 0.0
+	base.historical_form = form
+	var slots := base.historical_ground if form.is_empty() else base.historical_alternate
+	base.historical_top = slots[0]
+	base.titan_skill = slots[1]
+	cmd.layer = Rules.AIR if form == "flight" else Rules.LAND
+	cmd.altitude = 8.0 if form == "flight" else 0.0
+	cmd.goal = cmd.up
+	if not form.is_empty():
+		var add_hp := float(historical_form_config(team).get("hp_bonus",0.0))
+		if add_hp > 0.0:
+			cmd.historical_form_hp = add_hp
+			cmd.maximum += add_hp
+			if cmd.hp > 0.0:
+				cmd.hp = minf(cmd.maximum,cmd.hp + add_hp)
+
+func transform_historical(team: int) -> String:
+	var cmd := commander(team)
+	var base := sides[team]
+	if not is_player_controlled(cmd) or not cmd.titan or cmd.hp <= 0 or winner >= 0 or cmd.transition > 0:
+		return "Dạng phụ chưa sẵn sàng."
+	if base.historical_alternate.size() != 2 or base.historical_form_time > time:
+		return "Dạng phụ chưa sẵn sàng."
+	var slug: String = Rules.historical_slugs[base.variant]
+	var entry: Dictionary = Rules.historical.titans[slug]
+	var config := Rules.historical.packages[slug].transformation()
+	if config.get("disable_toggle_while_stunned",true) and cmd.stunned > time:
+		return "Đang bị choáng."
+	var form := "" if not base.historical_form.is_empty() else ("flight" if entry.get("has_flight_form",false) else "mounted")
+	if form != "flight" and not nav.valid(Rules.LAND,cmd.up):
+		return "Cần vị trí đất liền."
+	_set_historical_form(team,form)
+	base.historical_form_time = time + float(config.cooldown)
+	_refresh_commander_guns(cmd)
+	obstacles_dirty = true
+	changed.emit(cmd.id)
+	historical_effects.burst.emit(config.vfx_preset,cmd.up,cmd.up,8.0,0.8,Color(config.vfx_color),-1,cmd.id)
+	return ""
+
 func primary(team: int) -> Rules.Skill:
 	var base := sides[team]
+	if base.historical_top and commander(team).titan:
+		return base.historical_top
 	if base.commander_skill:
 		return base.titan_skill if commander(team).titan else base.commander_skill
 	return base.skill
@@ -2145,6 +2304,7 @@ func use_tactical(team: int,point := Vector3.ZERO) -> String:
 	var result := k.cast(self,unit,point)
 	if result.is_empty():
 		k.ready_at = time+k.cooldown
+		sides[team].historical_clip = k.animation
 		skill_used.emit(unit.id)
 	return result
 
@@ -2165,11 +2325,12 @@ func use_skill(team: int,point := Vector3.ZERO) -> String:
 	var cmd := commander(team)
 	var skill := primary(team)
 	if skill is Forms:
-		if cmd.titan:
+		if cmd.titan and not sides[team].historical_top:
 			return use_tactical(team,point)
 		if winner>=0 or not skill.unlocked(cmd) or skill.ready_at>time:
 			return "Kỹ năng chưa sẵn sàng."
 		if skill.mode == Rules.Skill.Mode.POINT:
+			point = Ground.constrain(skill,cmd.up,point,Rules)
 			var error := Ground.check(skill,cmd.up,point,Rules)
 			if error!="":
 				return error
@@ -2177,6 +2338,7 @@ func use_skill(team: int,point := Vector3.ZERO) -> String:
 		var result := skill.cast(self,cmd,point)
 		if result.is_empty():
 			skill.ready_at = time + skill.cooldown
+			sides[team].historical_clip = skill.animation
 			skill_used.emit(cmd.id)
 		return result
 	# Classic và thư mục mẫu giữ nguyên cách kích hoạt cũ.
@@ -2200,6 +2362,8 @@ func use_skill(team: int,point := Vector3.ZERO) -> String:
 func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=Vector3.ZERO,attacker_up:=Vector3.ZERO,missile_hit:=false) -> void:
 	if b.riding>=0 or b.hp<=0 or not bodies.has(b.id) or winner>=0:
 		return
+	if b.historical_modifier("invulnerable",time)>0:
+		return
 	if attacker_up.is_zero_approx() and not blade_point.is_zero_approx():
 		attacker_up = blade_point.normalized()
 	if b.rooted>time:
@@ -2210,7 +2374,7 @@ func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=V
 		damage *= 1.2
 	if not pierce:
 		if b.platform:
-			damage *= b.platform.armor
+			damage *= lerpf(b.platform.armor,1.0,clampf(b.historical_modifier("armor_shred",time),0,1))
 		if b.kind==Rules.BURROWER:
 			damage *= Burrower.armor_scale(b,attacker_up)
 		elif b.kind==Rules.VANGUARD and not attacker_up.is_zero_approx() and b.forward.dot(Sphere.tangent(b.up,attacker_up))>=.5:
@@ -2230,6 +2394,15 @@ func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=V
 		damage *= .35 if guard else (sides[b.team].skill.damage_taken if is_player(b.team) else 1.0)
 	if b.team==0 and b.titan and powers.shield>0:
 		damage = powers.soak(self,b,damage)
+	if not b.historical_modifiers.is_empty():
+		damage *= 1.0+b.historical_modifier("vulnerability",time)
+		if not pierce:
+			damage *= 1.0-clampf(b.historical_modifier("damage_reduction",time),0,1)
+			if not attacker_up.is_zero_approx() and b.forward.dot(Sphere.tangent(b.up,attacker_up))>=0:
+				damage *= 1.0-clampf(b.historical_modifier("frontal_guard",time),0,1)
+	if b.historical_shield > 0 and b.historical_shield_end > time:
+		damage = historical_effects.soak(self,b,damage)
+	b.historical_bonus_hp = maxf(0.0,b.historical_bonus_hp-damage)
 	if missile_hit and b.team!=0:
 		b.missile_wound_until = time+10.
 		debuff_until = maxf(debuff_until,b.missile_wound_until)
@@ -2257,6 +2430,10 @@ func _impact(b: Body,damage: float,pierce:=false,light_hit:=false,blade_point:=V
 var splash_distance_sq := pow(2. * Sphere.R * sin(4.5 / Sphere.R), 2.)
 
 func projectile(source: Body,target: Body,damage: float,span: float,rifle: bool,blast_radius:=0.,pierce:=false,missile:=false) -> void:
+	damage *= 1.0+source.historical_modifier("damage",time)
+	if source.historical_next_shot>1.0:
+		damage *= source.historical_next_shot
+		source.historical_next_shot = 1.0
 	if _batch_shots:
 		var air := source.layer==Rules.AIR
 		var bypass := air and (source.cloaked or source.hidden or source.radar_revealed)
@@ -3435,6 +3612,7 @@ func tick(dt: float) -> void:
 		_mark = Time.get_ticks_usec()
 	time += dt
 	powers.tick(self)
+	historical_effects.tick(self)
 	if sides[0].second and is_player(0):
 		sides[0].second.tick(self)
 	if winner>=0:
@@ -3501,6 +3679,8 @@ func tick(dt: float) -> void:
 	var web_moves := web_motion!=null and not moves.is_empty()
 	var plan_limit := _plan_limit if _step_wasm and web_motion!=null else -1
 	for b: Body in units:
+		if b.historical_companion:
+			continue
 		if b.step(self,time,dt,moves,units,ghosts,web_moves,_bank_plans,plan_limit):
 			return
 	if measure:

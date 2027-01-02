@@ -18,6 +18,9 @@ var weapons: Dictionary = {}
 func _init(asset: PackedScene) -> void:
 	model = asset.instantiate()
 	motion = Anim.prepare(model)
+	if not motion:
+		controller = Anim.new(null,false)
+		return
 	var source := motion.get_animation_library(&"")
 	motion.remove_animation_library(&"")
 	var locomotion := AnimationLibrary.new()

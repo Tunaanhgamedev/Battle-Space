@@ -602,10 +602,10 @@ func _init(match_state: State,root_node: Node3D,fx: Node3D,sound: Sound,orbit: O
 	footprint = Geo.ring(ghost,ring,Vector3.UP*.23,1.,.026)
 	ghost.visible = false
 
-func _custom_scene(variant: int,titan: bool) -> PackedScene:
-	var key := Vector2i(variant,int(titan))
+func _custom_scene(variant: int,titan: bool,form := "",lod := 0) -> PackedScene:
+	var key := "%d:%d:%s:%d" % [variant,int(titan),form,lod]
 	if not custom_scenes.has(key):
-		var path := TitanArt.scene_path(variant,titan)
+		var path := TitanArt.scene_path(variant,titan,form,lod)
 		custom_scenes[key] = library.scene(path) if not path.is_empty() else null
 	return custom_scenes[key]
 
@@ -616,6 +616,20 @@ func _swap(id: int) -> void:
 func create(id: int,lod:=1) -> void:
 	var b: State.Body = state.bodies[id]
 	var model := {}
+	if b.historical_companion:
+		var base := art.root(world)
+		var holder := art.root(base)
+		holder.scale *= 0.42
+		var custom := TitanArt.new()
+		var owner_variant: int = state.sides[b.team].variant
+		var drone := _custom_scene(owner_variant,true,"scarab_drone",lod)
+		if drone and custom.attach(holder,drone,owner_variant,true,b.team,"scarab_drone"):
+			model = {"node":base,"custom":custom,"holder":holder,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
+			model.package_lod = lod
+			model.package_scene = drone
+			_register_model(model,b,id)
+			return
+		base.queue_free()
 	if not b.decoy and not b.illusion and state.bodies.size()>R.crowd_limit and (R.robot(b.kind) or b.kind>=R.TRUCK):
 		var pool_key := b.kind*2+b.team
 		if recycled.has(pool_key) and not recycled[pool_key].is_empty():
@@ -627,13 +641,17 @@ func create(id: int,lod:=1) -> void:
 	var command := b.kind==R.COMMANDER
 	var variant := state.sides[b.team].variant
 	var use_titan := b.titan or b.illusion
-	var scene := _custom_scene(variant,use_titan) if command or b.illusion else null
+	var form: String = state.sides[b.team].historical_form if use_titan else ""
+	var scene := _custom_scene(variant,use_titan,form,lod) if command or b.illusion else null
 	if scene:
 		var base := art.root(world)
 		var custom := TitanArt.new()
 		var holder := art.root(base)
-		if custom.attach(holder,scene,variant,use_titan,b.team):
+		if custom.attach(holder,scene,variant,use_titan,b.team,form):
 			model = {"node":base,"custom":custom,"holder":holder,"marker":Geo.ring(base,ring,Vector3.UP*.16,b.radius+.35,.058)}
+			if command and R.historical_slugs.has(variant):
+				model.package_lod = lod
+				model.package_scene = scene
 			if b.illusion:
 				holder.scale = Vector3.ONE*(1.85/3.95)
 			elif variant == R.CLASSIC and not b.titan:
@@ -989,7 +1007,16 @@ func _skill_used(id: int) -> void:
 	var unit = state.bodies.get(id)
 	var hero: String = R.TITANS[state.sides[unit.team].variant].to_lower() if unit else ""
 	if models[id].has("custom"):
-		if unit and not unit.titan and state.sides[unit.team].commander_skill:
+		if unit and state.sides[unit.team].historical_top:
+			var clip: String = state.sides[unit.team].historical_clip
+			if not unit.titan:
+				if not clip.is_empty() and models[id].custom.clips.has(clip):
+					models[id].custom.trigger(clip)
+				else:
+					models[id].custom.command_fire(hero)
+			else:
+				models[id].custom.trigger_any([clip,"skill","fire_ground","deploy"])
+		elif unit and not unit.titan and state.sides[unit.team].commander_skill:
 			models[id].custom.command_fire(hero)
 		else:
 			models[id].custom.trigger("skill")
@@ -1303,6 +1330,26 @@ func update(dt: float,selected: Array,inspected: int,speed: float,phase:=0.) -> 
 			create(id)
 			model = models[id]
 			swaps += 1
+		if visible and model.has("package_lod") and swaps<3 and b.transition<=0 and not model.custom.controller.pending:
+			# Không tạo lại rig khi các mức chi tiết cùng trỏ về LOD0.
+			var current: int = model.package_lod
+			var wanted := current
+			if view.distance>145.:
+				wanted = 2
+			elif view.distance<48.:
+				wanted = 0
+			elif (current==0 and view.distance>55.) or (current==2 and view.distance<105.):
+				wanted = 1
+			if wanted!=current:
+				var form: String = "scarab_drone" if b.historical_companion else state.sides[b.team].historical_form
+				var next := _custom_scene(state.sides[b.team].variant,b.titan or b.historical_companion,form,wanted)
+				if next and next!=model.package_scene:
+					remove(id)
+					create(id,wanted)
+					model = models[id]
+					swaps += 1
+				else:
+					model.package_lod = wanted
 		if visible and not crowded and b.kind!=R.COMMANDER and model.has("lod") and swaps<3:
 			# Xưởng tàu chiếm hàng trăm pixel ngay cả ở góc toàn bến.
 			var distance := view.distance*.45 if b.kind==R.DOCK else view.distance

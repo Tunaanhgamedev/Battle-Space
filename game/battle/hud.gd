@@ -8,6 +8,7 @@ const BLUE = Color("62aaff")
 const BG = Color("081728f5")
 const CommanderDisplay = preload("res://battle/commander_display.gd")
 const CardIcons = preload("res://battle/card_icons.gd")
+const TitanArt = preload("res://battle/titan_art.gd")
 var _display: CommanderDisplay
 var _icons: CardIcons
 var state: State:
@@ -140,6 +141,12 @@ func _start_menu() -> void:
 	_label(R.TITANS[variant],panel+Vector2(187,265),19,PAPER,true,1)
 	if State.Forms.commander_skills.has(R.TITANS[variant]):
 		_label("%s  /  %s" % [State.Forms.commander_skills[R.TITANS[variant]][0],State.Forms.titan_skills[R.TITANS[variant]][0]],panel+Vector2(187,291),12,SUB,true,1)
+	elif R.historical_slugs.has(variant):
+		var h_slug: String = R.historical_slugs[variant]
+		var h_t1: String = String(R.historical.skill(h_slug,"titan",1).get("name",""))
+		var h_pair := "%s  /  %s" % [display.skill().title,h_t1]
+		var h_px := 11 if bold.get_string_size(h_pair,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x>346. else 12
+		_label(h_pair,panel+Vector2(187,291),h_px,SUB,true,1)
 	elif State.Forms.titan_skills.has(R.TITANS[variant]):
 		var t_code: String = State.Forms.titan_skills[R.TITANS[variant]][1]
 		_label("%s  /  %s" % [display.skill().title,State.Forms.tips[t_code][0]],panel+Vector2(187,291),12,SUB,true,1)
@@ -395,26 +402,46 @@ func _commander(o: Vector2) -> void:
 			_paragraph(header,at+Vector2(14,20),348,14,k.tint)
 			_paragraph(k.tip,at+Vector2(14,58),348,14,PAPER)
 	elif skill is State.Forms:
+		var fskill := skill as State.Forms
 		var targeting := aiming and not tactical_aim and launcher < 0
-		var left := ceili(skill.ready_at-state.time)
+		var left := ceili(fskill.ready_at-state.time)
 		var box := Rect2(o+Vector2(136,79),Vector2(134,37))
-		var info: String = skill.tips[skill.code][0] if skill.tips.has(skill.code) else skill.title
-		if cmd.transition>0:
-			info = "Đang đổi dạng"
-		elif cmd.level<skill.level:
-			info += " · C%d" % skill.level
-		elif left>0:
-			info += " · %ds" % left
-		if skill.unlocked(cmd) and left<=0:
-			_tiny_button("skill",box,"Hủy ngắm" if targeting else info,targeting,11)
+		var info: String = fskill.tips[fskill.code][0] if fskill.tips.has(fskill.code) else fskill.title
+		var ready: bool = fskill.unlocked(cmd) and left<=0 and cmd.transition<=0
+		if cmd.titan and state.sides[0].historical_top:
+			var hover_top := box.has_point(pointer)
+			buttons["skill"] = box
+			var top_tint: Color = CYAN if targeting else (fskill.tint if ready else BORDER)
+			var sub_col: Color = CYAN if targeting else (fskill.tint if ready else SUB)
+			_panel(box,Color("163d52") if targeting else (Color("123343") if ready and hover_top else BG),top_tint,5)
+			var cap := "Hủy ngắm" if targeting else ("Đang đổi dạng" if cmd.transition>0 else ("Sẵn sàng" if ready else ("Hồi %ds" % left if left>0 else "Đang khóa")))
+			var t_px := 10 if bold.get_string_size(info,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x>122. else 11
+			_label(info,box.position+Vector2(67,15),t_px,PAPER if ready or targeting else SUB,true,1)
+			_label("[V]  "+cap,box.position+Vector2(67,30),11,sub_col,true,1)
 		else:
-			_panel(box,BG,BORDER)
-			_label(info,o+Vector2(203,102),10,SUB,true,1)
-		if box.has_point(pointer) and skill.tips.has(skill.code):
+			if cmd.transition>0:
+				info = "Đang đổi dạng"
+			elif cmd.level<fskill.level:
+				info += " · C%d" % fskill.level
+			elif left>0:
+				info += " · %ds" % left
+			var c_px := 10 if bold.get_string_size(info,HORIZONTAL_ALIGNMENT_LEFT,-1,11).x>120. else 11
+			if ready:
+				_tiny_button("skill",box,"Hủy ngắm" if targeting else info,targeting,c_px)
+			else:
+				_panel(box,BG,BORDER)
+				_label(info,o+Vector2(203,102),10,SUB,true,1)
+		if box.has_point(pointer) and (fskill.tips.has(fskill.code) or not fskill.historical.is_empty()):
 			var origin := o+Vector2(280,79)
-			var tip := "%s (%s)   ·   Hồi %ds\n%s" % [skill.tips[skill.code][0],skill.title,skill.cooldown,skill.tips[skill.code][1]]
-			_panel(Rect2(origin,Vector2(360,118)),BG,skill.tint,8)
-			_paragraph(tip,origin+Vector2(12,21),336,14,PAPER)
+			var has_vi: bool = fskill.tips.has(fskill.code)
+			var details: Array = fskill.tips.get(fskill.code,[fskill.title,fskill.historical.get("description","")])
+			var hdr := ("%s (%s)" % [details[0],fskill.title] if has_vi else fskill.title) + ("   ·   Hồi %ds" % roundi(fskill.cooldown))
+			if fskill.reach > 0:
+				hdr += "   ·   Tầm %d m" % roundi(fskill.reach)
+			var body_h := regular.get_multiline_string_size(String(details[1]),HORIZONTAL_ALIGNMENT_LEFT,348,14).y
+			_panel(Rect2(origin,Vector2(376,maxf(116.,58.+body_h))),BG,fskill.tint,8)
+			_paragraph(hdr,origin+Vector2(14,20),348,14,fskill.tint)
+			_paragraph(String(details[1]),origin+Vector2(14,48),348,14,PAPER)
 
 	else:
 		var timer := ceili(cmd.skill_time-state.time)
@@ -440,29 +467,49 @@ func _commander(o: Vector2) -> void:
 		_tiny_button("workers",Rect2(o+Vector2(0,122),Vector2(270,36)),"[D]  Drone     %d/%d rảnh" % [state.drones(0,true).size(),total],false,15)
 
 	var power := selected_power()
+	var power_y := 205
+	var base := state.sides[0]
+	if cmd.titan and base.historical_alternate.size() == 2:
+		var left := ceili(base.historical_form_time-state.time)
+		var caption := "Đổi dạng Titan" if base.historical_form.is_empty() else "Trở về dạng Titan"
+		if left > 0:
+			caption += " · %ds" % left
+		_tiny_button("historical_form",Rect2(o+Vector2(0,205),Vector2(270,34)),"[K]  "+caption,left<=0,14)
+		power_y += 41
 	if power:
-		_power_card(power,o+Vector2(0,205))
+		_power_card(power,o+Vector2(0,power_y))
 
 func _power_card(k: State.Forms,pos: Vector2) -> void:
 	var rect := Rect2(pos,Vector2(270,59))
 	var hover := rect.has_point(pointer)
 	var seconds := maxf(0.,k.ready_at-state.time)
 	var color := k.tint if seconds<=0 else SUB
+	var has_vi := k.tips.has(k.code)
+	var details: Array = k.tips.get(k.code,[k.title,k.historical.get("description","")])
 	buttons["tactical"] = rect
 	_panel(rect,Color("123343") if hover or tactical_aim else BG,color,8)
 	var center := pos+Vector2(31,29)
 	draw_circle(center,22,INK)
-	draw_texture_rect(_commander_display(state.sides[0].variant).titan(),Rect2(center-Vector2.ONE*16,Vector2.ONE*32),false,Color.WHITE if seconds<=0 else Color(.35,.35,.35))
+	var base := state.sides[0]
+	var icon := _commander_display(base.variant).titan()
+	if not base.historical_form.is_empty():
+		icon = TitanArt.portrait(base.variant,base.historical_form,icon)
+	draw_texture_rect(icon,Rect2(center-Vector2.ONE*16,Vector2.ONE*32),false,Color.WHITE if seconds<=0 else Color(.35,.35,.35))
 	draw_arc(center,23,-PI*.5,TAU*(1.-seconds/k.cooldown)-PI*.5,54,color,3,true)
 	if seconds>0:
 		_label(str(ceili(seconds)),center+Vector2(0,6),18,PAPER,true,1)
-	_label("[G]  "+("Hủy ngắm" if tactical_aim else k.tips[k.code][0]),pos+Vector2(64,24),14,color,true)
-	_label(k.title,pos+Vector2(64,44),13,PAPER,true)
+	_label("[G]  "+("Hủy ngắm" if tactical_aim else String(details[0])),pos+Vector2(64,24),14,color,true)
+	var sub_line := k.title if has_vi else ("Sẵn sàng · Hồi %ds" % roundi(k.cooldown) if seconds<=0 else "Hồi %ds / %ds" % [ceili(seconds),roundi(k.cooldown)])
+	_label(sub_line,pos+Vector2(64,44),13,PAPER if has_vi or seconds<=0 else SUB,true)
 	if hover:
 		var origin := pos+Vector2(280,0)
-		var tip := "%s   ·   Hồi %ds\n%s" % [k.title,k.cooldown,k.tips[k.code][1]]
-		_panel(Rect2(origin,Vector2(340,96)),BG,k.tint,8)
-		_paragraph(tip,origin+Vector2(12,21),316,14,PAPER)
+		var hdr := "%s   ·   Hồi %ds" % [String(details[0]),roundi(k.cooldown)]
+		if k.reach > 0:
+			hdr += "   ·   Tầm %d m" % roundi(k.reach)
+		var body_h := regular.get_multiline_string_size(String(details[1]),HORIZONTAL_ALIGNMENT_LEFT,332,14).y
+		_panel(Rect2(origin,Vector2(360,maxf(96.,56.+body_h))),BG,k.tint,8)
+		_paragraph(hdr,origin+Vector2(12,20),332,14,k.tint)
+		_paragraph(String(details[1]),origin+Vector2(12,46),332,14,PAPER)
 
 func _zone(up: Vector3,radius: float,tint: Color) -> void:
 	var offset := Sim.tangent(up,view.axes.x)*radius

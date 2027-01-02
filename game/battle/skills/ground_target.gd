@@ -15,19 +15,56 @@ static func preview(hud,skill,origin: Vector3,point: Vector3,rules) -> void:
 		hud._zone(origin,skill.reach,Color.CYAN)
 	if point.is_zero_approx():
 		return
-	var valid := check(skill,origin,point,rules).is_empty()
+	var hist: Dictionary = skill.get("historical") if skill is Object and "historical" in skill else {}
+	var targeting := String(hist.get("targeting",""))
+	var aimed := constrain(skill,origin,point,rules)
+	var valid: bool = check(skill,origin,aimed,rules).is_empty()
 	var tint: Color = skill.tint if valid else Color.RED
-	if skill.radius > 0:
-		hud._zone(point,skill.radius,tint)
-	hud._label("%d m" % roundi(rules.dist(origin,point)),hud.pointer+Vector2(12,-16),16,tint,true)
+	if targeting == "line_skillshot" and skill.reach > 0 and not origin.is_equal_approx(aimed):
+		var s = rules.Sphere
+		var fwd: Vector3 = s.tangent(origin,aimed)
+		var arc_deg := float(hist.get("arc_deg",hist.get("cone_deg",hist.get("spread_deg",0.0))))
+		if arc_deg > 0.0:
+			var half_rad := deg_to_rad(arc_deg * 0.5)
+			var tip_a: Vector3 = s.point_on_sphere(origin,fwd.rotated(origin,-half_rad)*skill.reach)
+			var tip_b: Vector3 = s.point_on_sphere(origin,fwd.rotated(origin,half_rad)*skill.reach)
+			_sphere_line(hud,origin,tip_a,tint,2.1)
+			_sphere_line(hud,origin,tip_b,tint,2.1)
+			var last_arc := Vector3.ZERO
+			for i in 17:
+				var ang := lerpf(-half_rad,half_rad,i/16.0)
+				var edge_n: Vector3 = s.point_on_sphere(origin,fwd.rotated(origin,ang)*skill.reach)
+				var eq: Vector3 = hud.state.terrain.surface(edge_n,.65)
+				if i>0 and hud.view.visible(last_arc) and hud.view.visible(eq):
+					hud.draw_line(hud.view.screen(last_arc),hud.view.screen(eq),tint,2.2,true)
+				last_arc = eq
+		else:
+			var end_n: Vector3 = aimed if hist.has("dash_range") or String(hist.get("id","")) in ["ares_berserker_charge","guanyu_mounted_qua_ngu_quan"] else s.point_on_sphere(origin,fwd*skill.reach)
+			var axis: Vector3 = origin.cross(end_n).normalized()
+			var half_w := maxf(1.5,float(hist.get("width",5.0))*0.5)
+			if not axis.is_zero_approx():
+				for sign_x in [-1.0,1.0]:
+					var a_side: Vector3 = s.point_on_sphere(origin,axis*(half_w*sign_x))
+					var b_side: Vector3 = s.point_on_sphere(end_n,axis*(half_w*sign_x))
+					_sphere_line(hud,a_side,b_side,tint,2.0)
+			_sphere_line(hud,origin,end_n,Color(tint,.75),1.8)
+	elif targeting == "single_target":
+		hud._zone(aimed,3.2,tint)
+	elif skill.radius > 0:
+		hud._zone(aimed,skill.radius,tint)
+	hud._label("%d m" % roundi(rules.dist(origin,aimed)),hud.pointer+Vector2(12,-16),16,tint,true)
 
 # 1 đơn vị = 1 mét. Cắt theo độ dài cung, không dùng dây cung xuyên hành tinh.
 static func constrain(skill,origin: Vector3,p: Vector3,rules) -> Vector3:
 	if not p.is_finite() or p.is_zero_approx():
 		return Vector3.ZERO
 	var q := p.normalized()
-	if skill.code in ["storm","vault"] and rules.dist(origin,q)>skill.reach:
-		return rules.Sphere.point_on_sphere(origin,rules.Sphere.tangent(origin,q)*skill.reach)
+	var hist: Dictionary = skill.get("historical") if skill is Object and "historical" in skill else {}
+	var line_aim: bool = String(hist.get("targeting","")) == "line_skillshot" and float(skill.reach) > 0.0
+	if (skill.code in ["storm","vault"] or line_aim) and rules.dist(origin,q)>float(skill.reach):
+		var dir: Vector3 = rules.Sphere.tangent(origin,q)
+		if not dir.is_zero_approx():
+			return rules.Sphere.point_on_sphere(origin,dir*float(skill.reach))
 	return q
 
 static func _sphere_line(hud,a_up: Vector3,b_up: Vector3,tint: Color,width:=2.0,lift:=.65) -> void:
